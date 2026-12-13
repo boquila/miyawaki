@@ -213,7 +213,7 @@ impl Scene {
         let mut mesh = Mesh::new(season);
         mesh.vertices = std::mem::take(&mut scratch.vertices);
         mesh.vertices.clear();
-        terrain::build(&mut mesh, park.path, park.site);
+        terrain::build(&mut mesh, park);
         terrain::litter(&mut mesh, park, cat, year);
         let ground_end = mesh.vertices.len();
         if let Some((at, yaw)) = scope.people {

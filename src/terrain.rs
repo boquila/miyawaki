@@ -6,6 +6,8 @@ use crate::{
 };
 use glam::{Vec3, vec3};
 
+pub mod garden;
+use garden::Garden;
 pub fn path_x(z: f32) -> f32 {
     -2.35 * (z * 0.43).cos()
 }
@@ -19,7 +21,8 @@ pub fn path_profile(z: f32, site: Site) -> (f32, f32) {
     )
 }
 
-pub fn build(m: &mut Mesh, path: bool, site: Site) {
+pub fn build(m: &mut Mesh, park: &Park) {
+    let (path, site) = (park.path, park.site);
     let (half_w, half_d) = (site.x(), site.z());
     let (turf, blade, tip, gravel) = match m.season {
         Season::Spring => (
@@ -88,7 +91,8 @@ pub fn build(m: &mut Mesh, path: bool, site: Site) {
             last = h;
         }
     }
-    if path {
+    park.garden.surface(m, site, path);
+    if path && park.garden == Garden::Meadow {
         let pt = |z: f32, t: f32| {
             vec3(
                 path_profile(z, site).0 + t * path_profile(z, site).1,
@@ -113,8 +117,11 @@ pub fn build(m: &mut Mesh, path: bool, site: Site) {
         let x = random.range(-half_w + 0.08, half_w - 0.08);
         let z = random.range(-half_d + 0.08, half_d - 0.08);
         let center = vec3(x, 0., z);
+        if park.garden != Garden::Meadow && park.garden.excludes(path, site, x, z) {
+            continue;
+        }
         let (middle, half) = path_profile(z, site);
-        if path && (x - middle).abs() < half * 1.04 {
+        if path && park.garden == Garden::Meadow && (x - middle).abs() < half * 1.04 {
             let r = random.range(0.012, 0.05);
             let p = center + Vec3::Y * 0.017;
             m.tri(

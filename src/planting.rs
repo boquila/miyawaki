@@ -1,6 +1,8 @@
 //! Editable boundaries and relative mix weights are the source of truth.
 //! A deterministic realization can be discarded and regenerated at any time.
-use crate::{catalog::Catalog, park::Park, terrain::path_profile};
+#[cfg(test)]
+use crate::terrain::path_profile;
+use crate::{catalog::Catalog, park::Park, terrain::garden::Garden};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
 
@@ -116,6 +118,8 @@ pub fn templates(c: &Catalog) -> Result<Vec<Recipe>, String> {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Patch {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_spacing: Option<[f32; 2]>,
     pub points: Vec<Point>,
     pub recipe: Recipe,
     pub seed: u32,
@@ -200,6 +204,13 @@ pub fn validate(p: &Park, c: &Catalog) -> Result<(), String> {
     let mut work = 0;
     for patch in &p.patches {
         patch.recipe.validate(c)?;
+        if let Some([density, cluster]) = patch.prior_spacing
+            && (p.prior_care.is_none()
+                || !(0.0..=4.).contains(&density)
+                || !(0.0..=30.).contains(&cluster))
+        {
+            return Err("Invalid original planting settings".into());
+        }
         if patch.points.iter().any(|&v| !p.site.contains(v)) {
             return Err("A patch extends beyond this site.".into());
         }
@@ -245,15 +256,21 @@ pub struct Plan {
     pub counts: Vec<Vec<usize>>,
     source: Vec<Patch>,
     path: bool,
+    garden: Garden,
     site: Site,
 }
 impl Plan {
     pub fn sync(&mut self, p: &Park, c: &Catalog) {
-        if self.path == p.path && self.site == p.site && self.source == p.patches {
+        if self.path == p.path
+            && self.garden == p.garden
+            && self.site == p.site
+            && self.source == p.patches
+        {
             return;
         }
         self.source = p.patches.clone();
         self.path = p.path;
+        self.garden = p.garden;
         self.site = p.site;
         // A camera worker can still be reading the last planting. On an
         // edit, reuse the allocation only if no snapshot still needs it.
@@ -291,10 +308,8 @@ impl Plan {
                     let u = x + (col as f32 + 0.12 + 0.76 * unit(seed ^ 1)) * dx;
                     let v = z + (row as f32 + 0.12 + 0.76 * unit(seed ^ 2)) * dz;
                     let at = [u, v];
-                    if (p.path && {
-                        let (path, half) = path_profile(v, p.site);
-                        (u - path).abs() < half * 1.09 + 0.16
-                    }) || !contains(&b.points, at)
+                    if p.garden.excludes(p.path, p.site, u, v)
+                        || !contains(&b.points, at)
                         || (i + 1..p.patches.len())
                             .any(|j| bounds[j].contains(at) && contains(&p.patches[j].points, at))
                     {
@@ -407,6 +422,7 @@ mod tests {
             ..Park::empty()
         };
         p.patches.push(Patch {
+            prior_spacing: None,
             points: p.site.corners(),
             recipe: templates(c).unwrap()[1].clone(),
             seed: 31,
@@ -490,6 +506,7 @@ mod tests {
         let mask = vec![[-10., -7.], [-1., -5.], [-4., -2.], [-1., 5.], [-10., 4.]];
         assert!(simple(&mask));
         p.patches.push(Patch {
+            prior_spacing: None,
             points: mask.clone(),
             recipe: templates(&c).unwrap().pop().unwrap(),
             seed: 4,

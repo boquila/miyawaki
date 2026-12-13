@@ -16,7 +16,7 @@ pub(super) struct Planner {
     pub drawing: bool,
     pub templates: Vec<Recipe>,
     pub custom: Vec<Recipe>,
-    recipe: Recipe,
+    pub(super) recipe: Recipe,
     selected: Option<usize>,
     points: Vec<Point>,
     pub drag: Option<Drag>,
@@ -155,6 +155,7 @@ impl Gui {
         self.commit_patch(
             ctx,
             Patch {
+                prior_spacing: None,
                 points,
                 recipe: self.planner.recipe.clone(),
                 seed,

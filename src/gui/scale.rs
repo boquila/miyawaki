@@ -66,7 +66,33 @@ impl Gui {
         at.z = at.z.clamp(1. - site.z(), site.z() - 1.);
         at.y = 0.;
         let mut yaw = cam.yaw + std::f32::consts::PI + 0.65;
-        if self.park.path {
+        use crate::terrain::garden::{Garden, deck};
+        if self.park.path && self.park.garden != Garden::Meadow {
+            match self.park.garden {
+                Garden::Lagoon => {
+                    let a = if self.walking {
+                        at.z.atan2(at.x / 1.36)
+                    } else {
+                        1.05
+                    };
+                    at = vec3(7.15 * 1.36 * a.cos(), 0.013, 7.15 * a.sin());
+                    yaw = (-1.36 * a.sin()).atan2(a.cos());
+                }
+                Garden::Plaza => {
+                    if !self.walking {
+                        at = vec3(3.1, 0., 2.1);
+                    }
+                    at.y = 0.016;
+                }
+                Garden::Boardwalk => {
+                    at.x = deck(at.z);
+                    yaw =
+                        std::f32::consts::PI + ((deck(at.z + 0.1) - deck(at.z - 0.1)) * 5.).atan();
+                    at.y = 0.025;
+                }
+                _ => {}
+            }
+        } else if self.park.path {
             let path = |z| path_profile(z, site).0;
             let (x, width) = path_profile(at.z, site);
             if (at.x - x).abs()

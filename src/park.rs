@@ -32,7 +32,11 @@ pub struct Park {
     pub name: String,
     pub path: bool,
     #[serde(default)]
+    pub garden: crate::terrain::garden::Garden,
+    #[serde(default)]
     pub care: crate::establishment::Care,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_care: Option<crate::establishment::Care>,
     pub items: Vec<Item>,
     #[serde(default)]
     pub site: crate::planting::Site,
@@ -56,8 +60,10 @@ impl Park {
         Self {
             name: "Untitled park".into(),
             path: false,
+            garden: Default::default(),
             items: vec![],
             care: Default::default(),
+            prior_care: None,
             site: Default::default(),
             patches: Vec::new(),
         }
@@ -65,6 +71,9 @@ impl Park {
     pub fn validate(&self, catalog: &Catalog) -> Result<(), String> {
         crate::planting::validate(self, catalog)?;
         self.care.validate(self.site.area())?;
+        if let Some(c) = self.prior_care {
+            c.validate(self.site.area())?;
+        }
         for item in &self.items {
             if item.id != BENCH && catalog.get(&item.id).is_none() {
                 return Err(format!("Missing species '{}' in catalog", item.id));
@@ -121,8 +130,10 @@ impl Park {
         let mut p = Self {
             name: "Parque Nativo".into(),
             path: true,
+            garden: Default::default(),
             items: vec![],
             care: Default::default(),
+            prior_care: None,
             site: Default::default(),
             patches: Vec::new(),
         };

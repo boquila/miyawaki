@@ -17,23 +17,83 @@ impl Soil {
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Summer {
+    pub dry: bool,
+    pub irrigate: bool,
+    pub weeks: u8,
+    pub litres: f32,
+}
+impl Summer {
+    pub fn delivered(self) -> f32 {
+        if self.irrigate {
+            self.weeks as f32 * self.litres
+        } else {
+            0.
+        }
+    }
+}
+#[derive(Clone, Copy, Default, PartialEq, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Layers {
+    pub work_cm: f32,
+    pub compost_cm: f32,
+    pub leaves_cm: f32,
+    pub humus_cm: f32,
+    pub mulch_cm: f32,
+}
+#[derive(Clone, Copy, Default, PartialEq, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Method {
+    pub density: f32,
+    pub summers: u8,
+    pub mulch_cm: f32,
+    pub weed_years: u8,
+}
+#[derive(Clone, Copy, Default, PartialEq, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Care {
     pub soil: Soil,
+    // Legacy files store consecutive watering and two dry establishment summers.
     pub dry: bool,
     pub silty: bool,
     pub summers: u8,
     pub bed_m2: Option<f32>,
+    pub layers: Option<Layers>,
+    pub schedule: Option<[Summer; LAST_YEAR]>,
+    pub weed_years: u8,
 }
 impl Care {
     pub fn validate(self, area: f32) -> Result<(), String> {
-        if self.summers > 2 || self.bed_m2.is_some_and(|a| !(0.01..=area).contains(&a)) {
+        if self.summers as usize > LAST_YEAR
+            || self.weed_years as usize > LAST_YEAR
+            || self.bed_m2.is_some_and(|a| !(0.01..=area).contains(&a))
+        {
             return Err("Check treatment area and irrigation years".into());
+        }
+        if let Some(s) = self.schedule
+            && s.iter()
+                .any(|a| !(1..=52).contains(&a.weeks) || !(0.01..=1000.).contains(&a.litres))
+        {
+            return Err("Check weekly irrigation and dose".into());
+        }
+        if let Some(l) = self.layers
+            && (!(0.0..=200.).contains(&l.work_cm)
+                || [l.compost_cm, l.leaves_cm, l.humus_cm, l.mulch_cm]
+                    .iter()
+                    .any(|v| !(0.0..=200.).contains(v)))
+        {
+            return Err("Check soil and mulch depths".into());
         }
         Ok(())
     }
     pub fn reference(self) -> bool {
-        self.soil == Soil::Intact && !self.dry && self.summers == 0
+        self.soil == Soil::Intact
+            && !self.dry
+            && self.summers == 0
+            && self.schedule.is_none()
+            && self.layers.is_none()
+            && self.weed_years == 0
     }
 }
 #[derive(Deserialize)]
@@ -47,7 +107,7 @@ pub struct Profile {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Response {
-    dry: [Option<f32>; 2],
+    dry: Vec<Option<f32>>,
     source: String,
 }
 #[derive(Default, Deserialize)]
@@ -57,7 +117,8 @@ pub struct Model {
     soil_years: usize,
     compacted_silt_height_ratio: f32,
     pub litres_per_plant_week: f32,
-    pub dry_weeks: [u8; 2],
+    pub dry_weeks: [u8; LAST_YEAR],
+    pub miyawaki: Method,
     dry_increment_ratio: f32,
     species: HashMap<String, Response>,
 }
@@ -67,6 +128,9 @@ pub struct Inputs {
     pub weeks: usize,
     pub compost_m3: f32,
     pub soil_m3: f32,
+    pub humus_m3: f32,
+    pub leaves_m3: f32,
+    pub mulch_m3: f32,
 }
 
 const DATA: &str = include_str!("../data/establishment.json");
@@ -80,7 +144,11 @@ impl Model {
     fn parse(json: &str) -> Result<Self, String> {
         let model: Self =
             serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
-        if !(1..=LAST_YEAR).contains(&model.soil_years)
+        if !(0.01..=4.).contains(&model.miyawaki.density)
+            || !(1..=10).contains(&model.miyawaki.summers)
+            || model.miyawaki.weed_years > 10
+            || !(0.0..=200.).contains(&model.miyawaki.mulch_cm)
+            || !(1..=LAST_YEAR).contains(&model.soil_years)
             || !(0.01..=1.).contains(&model.compacted_silt_height_ratio)
             || !(0.0..=1.).contains(&model.dry_increment_ratio)
             || !(0.01..=1000.).contains(&model.litres_per_plant_week)
@@ -88,6 +156,8 @@ impl Model {
             || model.species.iter().any(|(id, r)| {
                 id.is_empty()
                     || r.source.trim().is_empty()
+                    || r.dry.is_empty()
+                    || r.dry.len() > LAST_YEAR
                     || r.dry.iter().flatten().any(|x| !(0.0..=1.).contains(x))
             })
         {
@@ -106,54 +176,177 @@ impl Model {
                 return Err(format!("Check {soil:?} profile and depths"));
             }
         }
+        if model.soils[&Soil::Tilled].work_cm <= 0.
+            || model.soils[&Soil::Rebuilt].work_cm <= model.soils[&Soil::Tilled].work_cm
+            || model.soils[&Soil::Rebuilt].compost_cm <= 0.
+        {
+            return Err("Check shallow and deep work depths and leaf compost reference".into());
+        }
         Ok(model)
     }
+    pub fn schedule(&self, c: Care) -> [Summer; LAST_YEAR] {
+        c.schedule.unwrap_or_else(|| {
+            std::array::from_fn(|i| Summer {
+                dry: c.dry && i < 2,
+                irrigate: i < (c.summers as usize),
+                weeks: self.dry_weeks[i],
+                litres: self.litres_per_plant_week,
+            })
+        })
+    }
+    pub fn layers(&self, c: Care) -> Layers {
+        let p = &self.soils[&c.soil];
+        c.layers.unwrap_or(Layers {
+            work_cm: p.work_cm,
+            compost_cm: p.compost_cm,
+            ..Default::default()
+        })
+    }
     pub fn inputs(&self, care: Care, woody: usize, area: f32) -> Inputs {
-        let soil = &self.soils[&care.soil];
-        let weeks = self
-            .dry_weeks
+        let l = self.layers(care);
+        let schedule = self.schedule(care);
+        let weeks = schedule
             .iter()
-            .take(care.summers as usize)
-            .map(|&w| w as usize)
+            .filter(|s| s.irrigate)
+            .map(|s| s.weeks as usize)
             .sum();
         Inputs {
-            water_l: f64::from(self.litres_per_plant_week) * woody as f64 * weeks as f64,
+            water_l: schedule
+                .iter()
+                .map(|s| f64::from(s.delivered()))
+                .sum::<f64>()
+                * woody as f64,
             weeks,
-            compost_m3: area * soil.compost_cm / 100.,
-            soil_m3: area * soil.work_cm / 100.,
+            compost_m3: area * l.compost_cm / 100.,
+            soil_m3: area * l.work_cm / 100.,
+            humus_m3: area * l.humus_cm / 100.,
+            leaves_m3: area * l.leaves_cm / 100.,
+            mulch_m3: area * l.mulch_cm / 100.,
+        }
+    }
+    /// Interpolate between tested packages. Shallow work alone cannot
+    /// earn the full spread response of deep work with leaf compost.
+    pub fn rooting(&self, c: Care) -> (f32, f32) {
+        if c.soil == Soil::Intact {
+            return (1., 1.);
+        }
+        let l = self.layers(c);
+        let till = &self.soils[&Soil::Tilled];
+        let full = &self.soils[&Soil::Rebuilt];
+        let compact = &self.soils[&Soil::Compacted];
+        let shallow = (l.work_cm / till.work_cm).min(1.);
+        let deep = ((l.work_cm - till.work_cm) / (full.work_cm - till.work_cm)).clamp(0., 1.);
+        let organic = ((l.compost_cm + l.leaves_cm) / full.compost_cm).min(1.);
+        let spread = compact.spread_ratio
+            + shallow * (till.spread_ratio - compact.spread_ratio)
+            + deep * organic * (full.spread_ratio - till.spread_ratio);
+        let height = if c.silty {
+            self.compacted_silt_height_ratio + deep * (1. - self.compacted_silt_height_ratio)
+        } else {
+            1.
+        };
+        (spread, height)
+    }
+    pub fn relief(&self, index: usize, summer: Summer) -> f32 {
+        (summer.weeks as f32 / self.dry_weeks[index] as f32).min(1.)
+            * (summer.litres / self.litres_per_plant_week).min(1.)
+            * u8::from(summer.irrigate) as f32
+    }
+    pub fn dry_site(&self, current: Care, soil: Soil, summers: u8) -> Care {
+        let mut c = Care {
+            soil,
+            dry: true,
+            summers,
+            bed_m2: current.bed_m2,
+            silty: current.silty,
+            ..Default::default()
+        };
+        let mut s = self.schedule(c);
+        s[2].dry = true;
+        c.schedule = Some(s);
+        c
+    }
+    pub fn method(&self, old: Care) -> Care {
+        let mut schedule = self.schedule(old);
+        for (i, s) in schedule.iter_mut().enumerate() {
+            s.irrigate = i < (self.miyawaki.summers as usize);
+            s.litres = self.litres_per_plant_week;
+            s.weeks = self.dry_weeks[i];
+        }
+        let mut c = Care {
+            soil: Soil::Rebuilt,
+            layers: None,
+            summers: self.miyawaki.summers,
+            schedule: Some(schedule),
+            weed_years: self.miyawaki.weed_years,
+            ..old
+        };
+        c.layers = Some(Layers {
+            mulch_cm: self.miyawaki.mulch_cm,
+            ..self.layers(c)
+        });
+        c
+    }
+    fn height_factor(&self, s: &Species, ratio: f32) -> f32 {
+        let end = s.height_m[self.soil_years];
+        let start = s.height_m[0];
+        if ratio < 1. && s.group == Group::Tree && end > start {
+            ((end * ratio - start) / (end - start)).max(0.)
+        } else {
+            1.
         }
     }
 
+    fn retention(&self, id: &str, i: usize) -> Option<f32> {
+        *self.species.get(id)?.dry.get(i)?
+    }
+    /// Change in end-of-year height for this dose versus no irrigation.
+    /// Use the original nursery curve, even if the timeline is at a different age.
+    pub fn water_gain(&self, s: &Species, care: Care, i: usize) -> (f32, bool) {
+        let summer = self.schedule(care)[i];
+        let retained = self.retention(&s.id, i);
+        if !summer.dry || s.group == Group::Flower {
+            return (0., false);
+        }
+        let factor = if i < self.soil_years {
+            self.height_factor(s, self.rooting(care).1)
+        } else {
+            1.
+        };
+        let gain = (s.height_m[i + 1] - s.height_m[i]).max(0.)
+            * factor
+            * (1. - retained.unwrap_or(self.dry_increment_ratio))
+            * self.relief(
+                i,
+                Summer {
+                    irrigate: true,
+                    ..summer
+                },
+            );
+        (gain, retained.is_none())
+    }
+
     /// Propagate only differences in annual extension. No change to nursery
-    /// size, no compounding, and no new benefit beyond the study horizon.
+    /// size or compounding. Soil effects stop after the study horizon.
     fn apply(&self, s: &mut Species, care: Care) {
         if s.group == Group::Flower || care.reference() || self.soils.is_empty() {
             return;
         }
-        let soil = self.soils[&care.soil].spread_ratio;
-        let response = self.species.get(&s.id);
-        // Ampoorter et al. report a ratio of total heights. Convert it
-        // to extension relative to each species' original planting stock.
-        let end = s.height_m[self.soil_years];
-        let start = s.height_m[0];
-        let silt = if care.silty
-            && s.group == Group::Tree
-            && matches!(care.soil, Soil::Compacted | Soil::Tilled)
-            && end > start
-        {
-            ((end * self.compacted_silt_height_ratio - start) / (end - start)).max(0.)
-        } else {
-            1.
-        };
+        let (soil, ratio) = self.rooting(care);
+        let schedule = self.schedule(care);
+        let silt = self.height_factor(s, ratio);
+        let mut fallback = false;
         let mut dh = 0.;
         let mut dw = 0.;
         let (mut h, mut w) = s.size(0.);
-        for year in 1..=LAST_YEAR {
-            let water = if care.dry && year > care.summers as usize && year <= self.dry_weeks.len()
-            {
-                response
-                    .and_then(|r| r.dry[year - 1])
-                    .unwrap_or(self.dry_increment_ratio)
+        for (i, &summer) in schedule.iter().enumerate() {
+            let year = i + 1;
+            let water = if summer.dry {
+                let retained = self.retention(&s.id, i).unwrap_or_else(|| {
+                    fallback = true;
+                    self.dry_increment_ratio
+                });
+                retained + (1. - retained) * self.relief(i, summer)
             } else {
                 1.
             };
@@ -172,7 +365,13 @@ impl Model {
         }
         if dh != 0. || dw != 0. {
             let source = s.growth_source.as_deref().unwrap_or("Illustrative curve");
-            let evidence = response.map_or("Transferred drought response", |r| r.source.as_str());
+            let evidence = if fallback {
+                "Includes extrapolated drought response"
+            } else if schedule.iter().any(|a| a.dry) {
+                &self.species[&s.id].source
+            } else {
+                "Rain covers demand"
+            };
             s.growth_source = Some(format!(
                 "Site scenario. Base: {source}\nWater: {evidence}. Soil: tree spread and optional silt height proxy. See docs/establishment.md"
             ));
@@ -187,9 +386,199 @@ impl Model {
     }
 }
 
+impl crate::planting::Recipe {
+    pub fn woody_patch(&self, c: &Catalog) -> bool {
+        self.density > 0.
+            && self
+                .mix
+                .iter()
+                .all(|(id, _)| c.get(id).is_some_and(|s| s.group != Group::Flower))
+    }
+}
+
+impl crate::park::Park {
+    pub fn enable_method(&mut self, c: &Catalog, model: &Model) -> Result<(), String> {
+        if self.prior_care.is_some() {
+            return Ok(());
+        }
+        if model.soils.is_empty() {
+            return Err("Correct establishment.json first".into());
+        }
+        let mut candidate = self.clone();
+        candidate.prior_care = Some(self.care);
+        candidate.care = model.method(self.care);
+        for p in &mut candidate.patches {
+            let r = &mut p.recipe;
+            if r.woody_patch(c) {
+                p.prior_spacing = Some([r.density, r.cluster_m]);
+                r.density = model.miyawaki.density;
+                r.cluster_m = 0.;
+            }
+        }
+        candidate.validate(c)?;
+        *self = candidate;
+        Ok(())
+    }
+    pub fn finish_method(&mut self, restore: bool) {
+        if let Some(old) = self.prior_care.take()
+            && restore
+        {
+            self.care = old;
+        }
+        for p in &mut self.patches {
+            if let Some([density, cluster]) = p.prior_spacing.take()
+                && restore
+                && p.recipe.density > 0.
+            {
+                p.recipe.density = density;
+                p.recipe.cluster_m = cluster;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn marginal_irrigation_matches_actual_curves_in_all_ten_summers() {
+        let m = Model::bundled().unwrap();
+        let base = Catalog::embedded();
+        let mut c = m.dry_site(Care::default(), Soil::Compacted, 0);
+        c.silty = true;
+        for i in 0..LAST_YEAR {
+            let mut off = m.schedule(c);
+            off[i] = Summer {
+                dry: true,
+                irrigate: false,
+                weeks: 11,
+                litres: 1.,
+            };
+            let mut on = off;
+            on[i].irrigate = true;
+            c.schedule = Some(off);
+            let unwatered = m.scenario(&base, c);
+            c.schedule = Some(on);
+            let watered = m.scenario(&base, c);
+            for ((s, a), b) in base
+                .plants
+                .iter()
+                .zip(&unwatered.plants)
+                .zip(&watered.plants)
+            {
+                let (gain, _) = m.water_gain(s, c, i);
+                assert_eq!(a.size(i as f32), b.size(i as f32));
+                assert!(
+                    (b.height_m[i + 1] - a.height_m[i + 1] - gain).abs() < 1e-5,
+                    "{}",
+                    s.id
+                );
+            }
+            if i >= 2 {
+                assert_eq!(m.relief(i, on[i]), 0.25);
+                assert_eq!(
+                    m.relief(
+                        i,
+                        Summer {
+                            litres: 10.,
+                            weeks: 44,
+                            ..on[i]
+                        }
+                    ),
+                    1.
+                );
+                let s = base.get("arrayan").unwrap();
+                let (gain, estimated) = m.water_gain(s, c, i);
+                assert!(estimated && gain > 0.);
+                on[i].dry = false;
+                c.schedule = Some(on);
+                assert_eq!(m.water_gain(s, c, i), (0., false));
+            }
+        }
+    }
+
+    #[test]
+    fn old_files_preserve_two_dry_years_and_new_data_accepts_longer_studies() {
+        let m = Model::bundled().unwrap();
+        let legacy: Care =
+            serde_json::from_str(r#"{"soil":"Tilled","dry":true,"summers":1}"#).unwrap();
+        assert_eq!(m.schedule(legacy).iter().filter(|s| s.dry).count(), 2);
+        assert_eq!(m.inputs(legacy, 1, 1.).water_l, 34.);
+        let study = Model::parse(&DATA.replace("[1,1]", "[1,1,0.7,null,0.95]")).unwrap();
+        assert_eq!(study.retention("quillay", 2), Some(0.7));
+        assert_eq!(study.retention("quillay", 3), None);
+        assert_eq!(study.retention("quillay", 4), Some(0.95));
+        assert!(Model::parse(&DATA.replace("[1,1]", "[1,1,1,1,1,1,1,1,1,1,1]")).is_err());
+        let mut c = m.method(legacy);
+        c.schedule.as_mut().unwrap()[9].weeks = 53;
+        assert!(c.validate(20.).is_err());
+        c.schedule = None;
+        c.layers.as_mut().unwrap().leaves_cm = -0.5;
+        assert!(c.validate(20.).is_err());
+    }
+
+    #[test]
+    fn material_quantities_and_intermediate_soil_response() {
+        let m = Model::bundled().unwrap();
+        let dry = m.dry_site(Care::default(), Soil::Compacted, 0);
+        let full = m.method(dry);
+        let mut mixed = full;
+        let layers = mixed.layers.as_mut().unwrap();
+        layers.compost_cm = 5.;
+        layers.leaves_cm = 5.;
+        layers.humus_cm = 1.;
+        assert_eq!(m.rooting(full), m.rooting(mixed));
+        let i = m.inputs(mixed, 60, 20.);
+        assert_eq!(
+            (
+                i.water_l,
+                i.weeks,
+                i.compost_m3,
+                i.leaves_m3,
+                i.humus_m3,
+                i.mulch_m3
+            ),
+            (8280., 69, 1., 1., 0.2, 1.52)
+        );
+        mixed.layers.as_mut().unwrap().work_cm = 30.;
+        assert!(m.rooting(dry).0 < m.rooting(mixed).0 && m.rooting(mixed).0 < m.rooting(full).0);
+        mixed.layers.as_mut().unwrap().leaves_cm = 0.;
+        let half = m.rooting(mixed).0;
+        mixed.layers.as_mut().unwrap().leaves_cm = 5.;
+        assert!(half < m.rooting(mixed).0);
+    }
+
+    #[test]
+    fn method_preserves_species_seeds_clearings_and_manual_placements() {
+        use crate::planting::{Patch, Recipe};
+        let catalog = Catalog::embedded();
+        let m = Model::bundled().unwrap();
+        let mut p = crate::park::Park::demo();
+        let bed = Patch {
+            points: p.site.corners(),
+            seed: 7,
+            prior_spacing: None,
+            recipe: Recipe {
+                name: "Local".into(),
+                density: 0.6,
+                cluster_m: 1.5,
+                mix: vec![("quillay".into(), 2), ("boldo".into(), 1)],
+            },
+        };
+        p.patches = vec![bed; 3];
+        p.patches[1].recipe.density = 0.;
+        p.patches[2].recipe.mix.push(("huilli".into(), 1));
+        let original = p.clone();
+        p.enable_method(&catalog, &m).unwrap();
+        assert_eq!(p.patches[0].prior_spacing, Some([0.6, 1.5]));
+        assert_eq!(p.patches[0].recipe.density, 3.);
+        assert_eq!(p.patches[0].recipe.mix, original.patches[0].recipe.mix);
+        assert_eq!(p.patches[1..], original.patches[1..]);
+        assert_eq!(p.items, original.items);
+        p.enable_method(&catalog, &m).unwrap();
+        p.finish_method(true);
+        assert_eq!(p, original);
+    }
     #[test]
     fn curves_preserve_stock_and_resume_reference_increments() {
         let model = Model::bundled().unwrap();
@@ -202,7 +591,7 @@ mod tests {
                         summers,
                         silty,
                         dry: true,
-                        bed_m2: None,
+                        ..Default::default()
                     };
                     let scenario = model.scenario(&base, choice);
                     for (s, t) in base.plants.iter().zip(scenario.plants) {
@@ -285,7 +674,7 @@ mod tests {
             (5640., 47, 2., 12.)
         );
         assert_eq!(m.inputs(c, 600_000, 200_000.).water_l, 56_400_000.);
-        assert!(Care { summers: 3, ..c }.validate(20.).is_err());
+        assert!(Care { summers: 11, ..c }.validate(20.).is_err());
         assert!(
             Care {
                 bed_m2: Some(21.),

@@ -6,7 +6,7 @@ impl Gui {
         logo(p, pos2(36., 34.));
         left(p, pos2(60., 32.), "Miyawaki", 23., INK, true);
         p.line_segment([pos2(185., 18.), pos2(185., 48.)], Stroke::new(1., LINE));
-        let project = rect(196., 14., 161., 38.);
+        let project = rect(196., 5., 161., 31.);
         let resp = hit(ui, project, "project").on_hover_text("Park settings and catalog");
         if resp.hovered() {
             p.rect_filled(project, 7, PALE);
@@ -18,13 +18,28 @@ impl Gui {
                     .shrink2(vec2(0., 2.))
                     .intersect(rect(194., 0., 132., 66.)),
             ),
-            pos2(206., 32.),
+            pos2(206., 20.),
             &self.park.name,
-            15.,
+            if self.park.name.chars().count() > 15 {
+                13.
+            } else {
+                15.
+            },
             INK,
             true,
         );
-        icon(p, pos2(341., 33.), Icon::Down, MUTED);
+        icon(p, pos2(341., 20.), Icon::Down, MUTED);
+        let link = rect(196., 36., 161., 25.);
+        let browse = hit(ui, link, "gallery");
+        if browse.hovered() {
+            p.rect_filled(link, 6, TINT);
+        }
+        left(p, pos2(206., 47.), "Scenarios   →", 13., GREEN, true);
+        if browse.clicked() {
+            self.gallery = true;
+            self.playing = false;
+            ui.ctx().request_repaint();
+        }
         if resp.clicked() {
             self.dimensions = self.park.site;
             self.settings = true;
@@ -233,7 +248,7 @@ impl Gui {
                     ui.text_edit_singleline(&mut self.park.name);
                     self.site_controls(ui);
                     let mut path = self.park.path;
-                    if ui.checkbox(&mut path, "Winding gravel path").changed() {
+                    if ui.checkbox(&mut path, "Show paths").changed() {
                         self.edit();
                         self.park.path = path;
                     }
@@ -249,12 +264,11 @@ impl Gui {
                                 });
                             }
                         }
-                        if ui.button("Load demo park").clicked() {
-                            let mut demo = Park::demo();
-                            demo.items
-                                .retain(|i| i.id == BENCH || self.catalog.get(&i.id).is_some());
-                            self.replace(demo);
-                            self.set_year(6.);
+                        if ui.button("Browse scenarios").clicked() {
+                            self.settings = false;
+                            self.gallery = true;
+                            self.playing = false;
+                            ctx.request_repaint();
                         }
                     });
                     ui.separator();

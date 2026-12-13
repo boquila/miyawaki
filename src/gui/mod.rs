@@ -6,6 +6,7 @@ mod library;
 mod planner;
 mod profile;
 mod scale;
+mod scenarios;
 mod seasons;
 mod study;
 mod style;
@@ -59,6 +60,8 @@ pub struct Gui {
     graphics: graphics::Graphics,
     profile: Option<profile::Profile>,
     settings: bool,
+    gallery: bool,
+    previews: Vec<TextureHandle>,
     help: bool,
     message: Option<(String, f64)>,
     capture: Option<String>,
@@ -184,6 +187,8 @@ impl Gui {
             profile,
             renderer: Renderer::default(),
             settings: false,
+            gallery: false,
+            previews: Vec::new(),
             help: false,
             message,
             capture,
@@ -191,6 +196,7 @@ impl Gui {
             restore_failed,
         };
         app.god = Camera::fit(app.park.site);
+        app.person = scenarios::garden_camera(app.park.garden);
         if matches!(
             view.as_str(),
             "site" | "forest" | "dense" | "grove" | "trail"
@@ -223,19 +229,51 @@ impl Gui {
             }
         }
         if view == "care" && app.capture.is_some() {
-            app.park.care = crate::establishment::Care {
-                dry: true,
-                soil: crate::establishment::Soil::Compacted,
-                ..Default::default()
-            };
+            app.park.care = app.care.model.dry_site(
+                Default::default(),
+                crate::establishment::Soil::Compacted,
+                0,
+            );
             app.apply_care();
             app.care.open = true;
             app.care.demo = true;
             app.year = 5.;
         }
-        if view == "dimensions" || view == "people" {
-            app.walking = view == "people";
-            app.scale.dimensions = !app.walking;
+        if let Some((example, _, _, _)) =
+            scenarios::EXAMPLES.iter().find(|(_, id, _, _)| *id == view)
+            && app.capture.is_some()
+        {
+            app.scenario(*example).expect("invalid scenario");
+            app.history = History::default();
+        }
+        if matches!(view.as_str(), "method" | "water" | "soil") && app.capture.is_some() {
+            if view == "method" {
+                app.scenario(scenarios::Example::Pocket).unwrap();
+                app.care.tab = care::editor::Tab::Changes;
+            } else {
+                app.park.care = app.care.model.dry_site(
+                    Default::default(),
+                    crate::establishment::Soil::Compacted,
+                    2,
+                );
+                app.care.tab = care::editor::Tab::Water;
+                if view == "soil" {
+                    app.park
+                        .enable_method(&app.catalog, &app.care.model)
+                        .unwrap();
+                    app.care.tab = care::editor::Tab::Soil;
+                }
+                app.apply_care();
+            }
+            app.care.open = true;
+            app.year = 5.;
+            app.history = History::default();
+        }
+        if view == "gallery" {
+            app.gallery = true;
+        }
+        if view == "dimensions" {
+            app.scale.dimensions = true;
             app.set_people();
         }
         if view == "inspect" {
@@ -321,7 +359,11 @@ impl Gui {
         }
         self.planner.close();
         self.comparison = None;
-        if walk && !self.walking && self.park.site.scale() > 1. {
+        if walk
+            && !self.walking
+            && self.park.site.scale() > 1.
+            && self.park.garden == crate::terrain::garden::Garden::Meadow
+        {
             self.person.focus.x = self.god.focus.x;
             self.person.focus.z = self.god.focus.z;
             self.person.yaw = self.god.yaw;
@@ -342,7 +384,7 @@ impl Gui {
         if self.park.site != old {
             self.scale = Default::default();
             self.god = Camera::fit(self.park.site);
-            self.person = Camera::walker();
+            self.person = scenarios::garden_camera(self.park.garden);
         }
         self.choose_patch(None);
         self.planner.fit = self.park.site != old;
@@ -356,7 +398,7 @@ impl Gui {
         self.apply_care();
         self.change_view(false);
         self.god = Camera::fit(self.park.site);
-        self.person = Camera::walker();
+        self.person = scenarios::garden_camera(self.park.garden);
         self.playing = false;
         self.settings = false;
     }
@@ -459,7 +501,20 @@ impl Gui {
             ctx.request_repaint();
             if self.frames == 5 {
                 let path = self.capture.take().unwrap();
+                let thumb = std::env::var_os("MIYAWAKI_THUMB").is_some();
                 ctx.request_screenshot(move |img| {
+                    if thumb {
+                        let buf = image::RgbaImage::from_raw(
+                            img.width() as u32,
+                            img.height() as u32,
+                            bytemuck::cast_slice(&img.pixels).to_vec(),
+                        )
+                        .unwrap();
+                        image::imageops::thumbnail(&buf, 480, 360)
+                            .save(path)
+                            .unwrap();
+                        return;
+                    }
                     image::save_buffer(
                         path,
                         bytemuck::cast_slice(&img.pixels),
@@ -512,6 +567,16 @@ impl Gui {
             self.set_year(self.year + ctx.input(|i| i.stable_dt.min(0.1)) * 0.84);
             self.playing = self.year < LAST_YEAR as f32;
             ctx.request_repaint();
+        }
+        if self.gallery {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+                self.gallery = false;
+                ctx.request_repaint();
+            }
+            self.gallery_view(ui, ui.max_rect());
+            self.show_message(ui, ui.max_rect());
+            self.capture(&ctx);
+            return;
         }
         self.shortcuts(&ctx);
         let full = ui.max_rect();

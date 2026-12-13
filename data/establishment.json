@@ -8,7 +8,8 @@
     "Rebuilt":   {"spread_ratio":1.0583, "bulk_density":1.49, "work_cm":60, "compost_cm":10}
   },
   "litres_per_plant_week": 2,
-  "dry_weeks": [17,30],
+  "dry_weeks": [17,30,22,22,22,22,22,22,22,22],
+  "miyawaki": {"density":3.0,"summers":3,"mulch_cm":7.6,"weed_years":3},
   "dry_increment_ratio": 0.4993,
   "species": {
     "quillay":  {"dry":[1,1],          "source":"Ovalle 2015, Fig. 3b"},
