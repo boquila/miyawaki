@@ -138,6 +138,21 @@ pub enum Form {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Fruit {
+    pub shape: FruitShape,
+    pub color: [u8; 3],
+    pub seasons: Vec<Season>,
+    #[serde(default = "one")]
+    pub scale: f32,
+}
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub enum FruitShape {
+    Berry,
+    Drupe,
+    Follicles,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Species {
     pub id: String,
     pub name: String,
@@ -194,6 +209,7 @@ pub struct Species {
     pub summer_retention: Option<f32>,
     pub rasgos_pollination: Option<String>,
     pub rasgos_fruit: Option<String>,
+    pub fruit: Option<Fruit>,
     pub rasgos_leaf_habit: Option<String>,
     pub rasgos_leaf: Option<String>,
     /// Reference trait only. It cannot predict the growth rate.
@@ -204,8 +220,17 @@ pub struct Species {
 }
 
 impl Species {
+    pub fn fruit_in(&self, season: Season) -> Option<&Fruit> {
+        self.fruit.as_ref().filter(|f| f.seasons.contains(&season))
+    }
     pub fn status(&self, season: Season) -> &'static str {
-        if self.bloom.contains(&season) {
+        if self.fruit_in(season).is_some() {
+            if self.bloom.contains(&season) {
+                "Bloom & fruit"
+            } else {
+                "In fruit"
+            }
+        } else if self.bloom.contains(&season) {
             if self.form == Form::Grass {
                 "Seed heads"
             } else {
@@ -264,6 +289,7 @@ impl Species {
             return Err(format!("{} needs a common and scientific name", self.id));
         }
         for (field, value) in [
+            ("fruit.scale", self.fruit.as_ref().map_or(1., |f| f.scale)),
             ("leaf_scale", self.leaf_scale),
             ("flower_scale", self.flower_scale),
             ("crown_density", self.crown_density),
@@ -280,6 +306,18 @@ impl Species {
             if value.is_some_and(|x| !(0. ..=1.).contains(&x)) {
                 return Err(format!("{} {field} must be between 0 and 1", self.id));
             }
+        }
+        if let Some(f) = &self.fruit
+            && (f.seasons.is_empty()
+                || !matches!(
+                    self.form,
+                    Form::Round | Form::Column | Form::Weeping | Form::Spreading | Form::Conifer
+                ))
+        {
+            return Err(format!(
+                "{} fruit needs a branched tree and at least one season",
+                self.id
+            ));
         }
         // A flower such as Azara serrata may have showy stamens but no petals.
         if self.petals == Some(0) && self.stamens.unwrap_or(0) == 0 {

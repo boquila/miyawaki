@@ -18,7 +18,7 @@ impl Tree<'_> {
     ) {
         let mut rng = Random::new(source.range(1., 1e8) as u32);
         let fullness = self.leafiness;
-        if fullness <= 0. && self.bloom.is_none() {
+        if fullness <= 0. && self.bloom.is_none() && self.s.fruit_in(m.season).is_none() {
             return;
         }
         let s = self.s;
@@ -34,9 +34,52 @@ impl Tree<'_> {
             } else {
                 1.
             };
-            crown::<5>(m, &mut rng, center, size * core, color);
+            let interior = if m.close && s.bipinnate {
+                0.34
+            } else if m.close {
+                0.72
+            } else {
+                0.95
+            };
+            crown::<5>(
+                m,
+                &mut rng,
+                center,
+                size * core * interior,
+                shade(color, if m.close { 0.79 } else { 0.96 }),
+            );
+            if m.close {
+                let mut shoots = Random::new(rng.range(1., 1e8) as u32);
+                self.sprays(m, &mut shoots, center, size, angle, color);
+            }
         }
         let length = (self.r * 0.119).min(self.h * 0.058) * s.leaf_scale.clamp(0.55, 1.31);
+        if let Some(fruit) = s.fruit_in(m.season)
+            && t > 0.04
+        {
+            let d = radial(angle);
+            let origin = center + size * (d - V::Y * 0.28) + d * length * 0.64;
+            let scale = self.r.min(self.h * 0.46) * 0.041 * fruit.scale;
+            limb(
+                m,
+                center,
+                origin,
+                self.trunk * 0.079,
+                scale * 0.083,
+                3,
+                s.bark,
+            );
+            let dry = fruit.shape == crate::catalog::FruitShape::Follicles;
+            let count = if dry { 1 } else { 2 };
+            for j in 0..count {
+                let direction = if dry {
+                    d + V::Y * 0.23
+                } else {
+                    d * 0.64 - V::Y + V::Y.cross(d) * (j as f32 - 0.5) * 1.59
+                };
+                crate::models::fruit::draw(m, fruit, origin, direction, scale, false);
+            }
+        }
         let shoots =
             if s.phyllotaxis == Phyllotaxis::Opposite && s.leaf_shape == LeafShape::Compound {
                 4
@@ -58,7 +101,7 @@ impl Tree<'_> {
             let u = V::Y.cross(dir);
             let v = axis.cross(u);
             let tint = mix(color, s.accent, rng.range(0.1, 0.76));
-            if fullness > 0. && s.leaf_shape == LeafShape::Compound {
+            if !m.close && fullness > 0. && s.leaf_shape == LeafShape::Compound {
                 let base = tip.lerp(center, 0.28);
                 let length = length * fullness.sqrt() * 1.52;
                 let midrib = (axis * 0.86 - V::Y * 0.25) * length;
@@ -89,7 +132,7 @@ impl Tree<'_> {
                         m.tri(p, q, end, leaf);
                     }
                 }
-            } else if fullness > 0. {
+            } else if !m.close && fullness > 0. {
                 let count = match s.phyllotaxis {
                     Phyllotaxis::Whorled | Phyllotaxis::Alternate => 3,
                     _ => 2,
@@ -115,12 +158,12 @@ impl Tree<'_> {
                     self.blade(m, base, span, width, light);
                 }
             }
-            if (j == 1 || j == 5)
+            if (j == 1 || j == 5 || (m.close && j == 2))
                 && t > 0.08
                 && rng.range(0., 1.) < 0.52
                 && let Some(petals) = self.bloom
             {
-                let p = tip + axis * length * 0.16;
+                let p = tip + axis * length * if m.close { 0.88 } else { 0.16 };
                 let side = u * self.r * 0.005;
                 m.tri(center - side, center + side, p, s.foliage);
                 self.flowers(m, p, axis, u, petals);
@@ -195,7 +238,19 @@ impl Tree<'_> {
                 let lateral = ray(theta + TAU * 0.25) * size * 0.094;
                 m.tri(tip - lateral, tip + lateral, center, s.bark);
                 let mut rng = Random::new(i as u32 + 42);
-                crown::<5>(m, &mut rng, center, V::splat(size * 0.93), color);
+                if m.close {
+                    crown::<8>(m, &mut rng, center, V::splat(size * 0.82), color);
+                    for k in 0..44 {
+                        let y = (k as f32 + 0.5) / 22. - 1.;
+                        let dir =
+                            radial(k as f32 * super::GOLDEN_ANGLE) * (1. - y * y).sqrt() + V::Y * y;
+                        let w = dir.cross(V::Y) * size * 0.113;
+                        let p = center + dir * size * 0.65;
+                        m.tri(p - w, p + w, center + dir * size, shade(color, 1.15));
+                    }
+                } else {
+                    crown::<5>(m, &mut rng, center, V::splat(size * 0.93), color);
+                }
                 continue;
             }
             let base = match s.inflorescence {
@@ -258,6 +313,31 @@ impl Tree<'_> {
                 continue;
             }
             let disk = base + axis * size * 0.32;
+            if m.close
+                && matches!(
+                    s.inflorescence,
+                    Inflorescence::Standard | Inflorescence::Star
+                )
+            {
+                for j in 0..n {
+                    let a = theta + j as f32 * TAU / n as f32;
+                    let dir = ray(a) * size;
+                    let w = ray(a + TAU * 0.25) * size * 0.46;
+                    let mid = base + dir * 0.63 + axis * size * 0.17;
+                    let tip = base + dir + axis * size * 0.34;
+                    m.quad(base, mid - w, tip, mid + w, color);
+                    m.tri(mid - w * 0.6, mid + w * 0.6, disk, center);
+                }
+                for j in 0..s.stamens.unwrap_or(n).min(24) {
+                    let a = j as f32 * super::GOLDEN_ANGLE;
+                    let w = ray(a + TAU * 0.25) * size * 0.055;
+                    let end =
+                        disk + (ray(a) * (0.48 + (a * 0.2).sin() * 0.22) + axis * 0.66) * size;
+                    m.tri(disk - w, disk + w, end, color);
+                    m.tri(end - w, end + w, end + axis * size * 0.13, center);
+                }
+                continue;
+            }
             for k in 0..n {
                 let a = theta + k as f32 * TAU / n as f32;
                 if s.inflorescence == Inflorescence::Cup {

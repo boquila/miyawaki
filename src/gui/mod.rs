@@ -206,13 +206,16 @@ impl Gui {
         if matches!(
             view.as_str(),
             "study" | "spines" | "lily" | "needle" | "blind"
-        ) {
+        ) || view
+            .strip_prefix("plant:")
+            .is_some_and(|id| app.catalog.get(id).is_some())
+        {
             let id = match view.as_str() {
                 "spines" => "espino",
                 "lily" => "amancay",
                 "needle" => "araucaria",
                 "blind" => "fuinque",
-                _ => "chilco",
+                _ => view.strip_prefix("plant:").unwrap_or("chilco"),
             };
             let mut study = study::Study::new(id, 87);
             study.blind = view == "blind";

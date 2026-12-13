@@ -7,8 +7,8 @@ impl Gui {
         self.plan.sync(&self.park, &self.catalog);
         let scope = crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
         if self.dirty || self.scene.scope != scope {
-            let mut scene = Scene::build(&self.park, &self.catalog, self.year, self.season);
-            scene.populate(&self.plan, &self.catalog, self.year, scope);
+            let mut scene = Scene::build(&self.park, &self.catalog, self.year, self.season, scope);
+            scene.populate(&self.plan, &self.catalog, self.year);
             self.scene = Arc::new(scene);
             self.dirty = false;
         }

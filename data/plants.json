@@ -2,6 +2,7 @@
   "plants": [
     {
       "id": "arrayan",
+      "fruit": {"shape": "Berry", "color": [51,31,64], "seasons": ["Autumn"], "scale": 0.76},
       "name": "Arrayán",
       "scientific": "Luma apiculata",
       "group": "Tree",
@@ -37,6 +38,7 @@
     },
     {
       "id": "quillay",
+      "fruit": {"shape": "Follicles", "color": [162,94,48], "seasons": ["Autumn","Winter"], "scale": 1.32},
       "name": "Quillay",
       "scientific": "Quillaja saponaria",
       "group": "Tree",
@@ -73,6 +75,7 @@
     },
     {
       "id": "peumo",
+      "fruit": {"shape": "Drupe", "color": [213,43,47], "seasons": ["Autumn"], "scale": 1.1},
       "name": "Peumo",
       "scientific": "Cryptocarya alba",
       "group": "Tree",
@@ -107,6 +110,7 @@
     },
     {
       "id": "boldo",
+      "fruit": {"shape": "Drupe", "color": [208,197,72], "seasons": ["Summer"], "scale": 0.84},
       "name": "Boldo",
       "scientific": "Peumus boldus",
       "group": "Tree",

@@ -15,10 +15,12 @@ pub struct Scope {
     pub center: Vec3,
     pub radius: f32,
     pub walk: bool,
+    pub near: bool,
 }
 impl Scope {
     pub fn new(cam: Camera, r: egui::Rect, site: Site, count: usize) -> Self {
-        if count <= 180 && site.scale() == 1. {
+        let near = cam.walk || cam.zoom >= 1.6;
+        if count <= 180 && site.scale() == 1. && !near {
             return Self::default();
         }
         let radius = if cam.walk {
@@ -28,7 +30,7 @@ impl Scope {
             let span = 0.5 * h * r.aspect_ratio().hypot(1. / cam.tilt.sin()) + 12. / cam.tilt.tan();
             (span * 1.12 + 5.).log2().ceil().exp2()
         };
-        let step = if cam.walk {
+        let step = if near {
             2.
         } else {
             (radius / 15.).clamp(2., 40.)
@@ -42,12 +44,30 @@ impl Scope {
             center,
             radius,
             walk: cam.walk,
+            near,
         }
     }
 }
+// Reserve detail for each stratum so a bed of flowers cannot crowd out trees.
+#[derive(Default)]
+pub(crate) struct DetailBudget([usize; 3]);
+impl DetailBudget {
+    pub fn take(&mut self, group: Group, distance_sq: f32) -> bool {
+        let (index, limit, reach) = match group {
+            Group::Tree => (0, 4, 9.0_f32),
+            Group::Shrub => (1, 4, 6.0),
+            Group::Flower => (2, 6, 5.0),
+        };
+        if self.0[index] >= limit || distance_sq > reach * reach {
+            return false;
+        }
+        self.0[index] += 1;
+        true
+    }
+}
 impl Scene {
-    pub fn populate(&mut self, plan: &Plan, cat: &Catalog, year: f32, scope: Scope) {
-        self.scope = scope;
+    pub fn populate(&mut self, plan: &Plan, cat: &Catalog, year: f32) {
+        let scope = self.scope;
         if self.site.scale() > 1. || scope.walk {
             self.shadow_extent = if scope.walk {
                 38.
@@ -97,6 +117,7 @@ impl Scene {
             .iter()
             .map(|n| (min_share as f32 / (*n).max(1) as f32 + retain).min(1.))
             .collect();
+        let mut budget = DetailBudget::default();
         for (index, (d, plant)) in visible.into_iter().enumerate() {
             let close = scope.radius == 0. || (index < detailed && (!scope.walk || d < 12. * 12.));
             let mid = index < medium && (!scope.walk || d < 34. * 34.);
@@ -106,7 +127,9 @@ impl Scene {
             }
             let start = self.mesh.vertices.len();
             if close {
+                self.mesh.close = scope.near && budget.take(cat.plants[plant.species].group, d);
                 self.mesh.item(&plant.item(cat), cat, year);
+                self.mesh.close = false;
             } else {
                 proxy(&mut self.mesh, plant, cat, year, mid);
             }

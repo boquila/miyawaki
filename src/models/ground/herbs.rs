@@ -141,7 +141,12 @@ pub(in super::super) fn flower(
                 let dir = radial(phase + a + i as f32);
                 let tip = b + dir * r * (0.52 - 0.21 * u) + y * 0.106;
                 let w = UP.cross(dir) * s.leaf_scale * r * 0.114;
-                leaf(m, s.leaf_shape, b, tip, w, shade(c, 0.74 + 0.28 * u));
+                let color = shade(c, 0.74 + 0.28 * u);
+                if m.close && s.leaf_shape == LeafShape::Lanceolate {
+                    crate::models::leaves::blade(m, s, b, tip, w * 0.69, color);
+                } else {
+                    leaf(m, s.leaf_shape, b, tip, w, color);
+                }
             }
         }
         let Some(color) = bloom else { continue };
@@ -190,7 +195,7 @@ pub(in super::super) fn flower(
             }
             if kind == Pouch {
                 let front = radial(-1.25 + (i as f32 - 1.) * 0.7);
-                super::macro_view::pouch(m, root, front, radius, color, core_color, false);
+                super::macro_view::pouch(m, root, front, radius, color, core_color, m.close);
             } else if kind == Rosette {
                 let tip = root + (UP * 1.4 + dir * (0.76 + 0.9 * t)) * radius;
                 limb(m, root, tip, radius * 0.25, radius * 0.028, 3, c);
@@ -308,6 +313,22 @@ fn corolla(m: &mut Mesh, s: &Species, root: Vec3, d: Vec3, r: f32, c: Color) {
             } else {
                 1.
             };
+        if m.close {
+            super::macro_view::Petal {
+                origin: root,
+                outward: (outward + normal * depth * 0.73) * r,
+                across: w,
+                axis: normal * r,
+                roll: depth * 0.82,
+                width: 1.,
+                pointed: matches!(kind, Star | Umbel | Orchid),
+                marked,
+                color: petal,
+                throat: inner,
+            }
+            .sample::<5>(m);
+            continue;
+        }
         let outer = mix(petal, [255, 246, 214], 0.27);
         let notch = root.lerp(tip, 0.89);
         let fold = mid - normal * r * 0.069;
@@ -344,6 +365,26 @@ fn corolla(m: &mut Mesh, s: &Species, root: Vec3, d: Vec3, r: f32, c: Color) {
         let anther =
             pistil + outward * r * 0.21 + normal * r * if kind == Cyme { 0.42 } else { 0. };
         let edge = (side * cos - up * sin) * r * 0.066;
+        if m.close {
+            let end = anther + normal * r * if kind == Lily { 0.26 } else { 0.05 };
+            limb(
+                m,
+                root,
+                end,
+                r * 0.026,
+                r * 0.016,
+                3,
+                mix(core, [255, 249, 193], 0.68),
+            );
+            bud(
+                m,
+                end - edge,
+                end + edge,
+                r * 0.054,
+                if kind == Lily { [99, 51, 33] } else { POLLEN },
+            );
+            continue;
+        }
         m.tri(
             root,
             anther - edge,

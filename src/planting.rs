@@ -451,8 +451,14 @@ mod tests {
         let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024., 720.));
         for cam in [Camera::fit(p.site), Camera::walker()] {
             let clock = std::time::Instant::now();
-            let mut scene = Scene::build(&p, &c, 6., Season::Spring);
-            scene.populate(&plan, &c, 6., Scope::new(cam, r, p.site, plan.plants.len()));
+            let mut scene = Scene::build(
+                &p,
+                &c,
+                6.,
+                Season::Spring,
+                Scope::new(cam, r, p.site, plan.plants.len()),
+            );
+            scene.populate(&plan, &c, 6.);
             eprintln!(
                 "20 ha generation {setup:?}, walk {}, mesh {:?}, {} visible models, {} vertices, {} bytes saved",
                 cam.walk,

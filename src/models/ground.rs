@@ -19,7 +19,7 @@ const GOLDEN_ANGLE: f32 = 2.399963;
 const POLLEN: Color = [255, 190, 43];
 
 /// Keep opposite pairs at the same node, rotating each pair a quarter turn.
-fn node(i: usize, order: Phyllotaxis) -> (usize, f32) {
+pub(super) fn node(i: usize, order: Phyllotaxis) -> (usize, f32) {
     match order {
         Phyllotaxis::Opposite => (i / 2, (i / 2 + 2 * (i % 2)) as f32 * TAU / 4.),
         Phyllotaxis::Whorled => (i / 3, (i / 3 + 2 * (i % 3)) as f32 * TAU / 6.),

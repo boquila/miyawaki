@@ -3,7 +3,9 @@
 mod bench;
 mod details;
 mod distance;
+pub(crate) mod fruit;
 mod ground;
+mod leaves;
 pub use distance::middle;
 mod shapes;
 mod trees;
@@ -96,6 +98,64 @@ mod tests {
                         s.id
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn fruit_is_seasonal_and_editable() {
+        let catalog = Catalog::embedded();
+        let original = catalog.get("peumo").unwrap();
+        let mut edited = original.clone();
+        edited.fruit = None;
+        let vertices = |s: &Species, season| {
+            let mut mesh = Mesh::new(season);
+            mesh.close = true;
+            plant(&mut mesh, s, 6., 87);
+            mesh.vertices
+        };
+        assert!(vertices(original, Season::Autumn).len() > vertices(&edited, Season::Autumn).len());
+        assert!(vertices(original, Season::Spring) == vertices(&edited, Season::Spring));
+        assert_eq!(original.status(Season::Autumn), "In fruit");
+        for s in &catalog.plants {
+            if let Some(f) = &s.fruit {
+                let mut m = Mesh::default();
+                fruit::draw(&mut m, f, glam::Vec3::ZERO, glam::Vec3::Z, 1., true);
+                assert!(
+                    !m.vertices.is_empty() && m.vertices.iter().flatten().all(|v| v.is_finite())
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn detailed_models_fit_their_envelope_and_budget() {
+        let mut mesh = Mesh::default();
+        mesh.close = true;
+        for s in &Catalog::embedded().plants {
+            let (h, d) = s.size(6.);
+            for season in Season::ALL {
+                mesh.season = season;
+                mesh.vertices.clear();
+                plant(&mut mesh, s, 6., 87);
+                let mut top = 0_f32;
+                let mut reach = 0_f32;
+                for v in &mesh.vertices {
+                    assert!(v.iter().all(|n| n.is_finite()), "{} {season:?}", s.id);
+                    top = top.max(v[1] / h);
+                    reach = reach.max(v[0].hypot(v[2]) * 2. / d);
+                }
+                assert!(
+                    !mesh.vertices.is_empty() && mesh.vertices.len() < 360_000,
+                    "{} {season:?} {} vertices",
+                    s.id,
+                    mesh.vertices.len()
+                );
+                assert!(
+                    top < 1.10 && reach < 1.27,
+                    "{} {season:?} {top} {reach}",
+                    s.id
+                );
             }
         }
     }

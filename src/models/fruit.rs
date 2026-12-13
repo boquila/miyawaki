@@ -1,0 +1,87 @@
+//! The study inset and the park share the same fruit morphology.
+use super::shapes::{limb, mix, shade};
+use crate::{
+    catalog::{Fruit, FruitShape},
+    mesh::Mesh,
+};
+use glam::Vec3 as V;
+use std::f32::consts::TAU;
+
+pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study: bool) {
+    let n = direction.normalize();
+    let x = n.any_orthonormal_vector();
+    let y = n.cross(x);
+    let ray = |a: f32| x * a.cos() + y * a.sin();
+    let c = fruit.color;
+    let foot = base + n * size * 0.86;
+    limb(m, base, foot, size * 0.086, size * 0.064, 5, [122, 100, 52]);
+    if fruit.shape == FruitShape::Follicles {
+        // Five woody boat-shaped follicles. A recessed seam separates
+        // the raised lips of each open chamber.
+        let dark = shade(c, 0.42);
+        for j in 0..5 {
+            let axis = ray(j as f32 * TAU / 5.) * size;
+            let w = n.cross(axis);
+            let length = 1.15 + 0.07 * (j as f32 * 2.4).cos();
+            let steps = if study { 15 } else { 4 };
+            for side in [-1., 1.] {
+                let mut prev = [foot; 5];
+                for i in 1..=steps {
+                    let t = i as f32 / steps as f32;
+                    let swell = (4. * t * (1. - t)).sqrt();
+                    let mid = foot + axis * length * t + n * size * (0.66 * t * t - 0.09 * swell);
+                    let up = n * size * swell;
+                    let across = w * side * swell;
+                    let next = [
+                        mid,
+                        mid + across * 0.095 + up * 0.36,
+                        mid + across * 0.16 + up * 0.37,
+                        mid + across * 0.35 + up * 0.14,
+                        mid - up * 0.21,
+                    ];
+                    let colors = [dark, mix(c, [254, 205, 127], 0.64), c, shade(c, 0.84)];
+                    for (k, color) in colors.into_iter().enumerate() {
+                        m.quad(prev[k], next[k], next[k + 1], prev[k + 1], color);
+                    }
+                    prev = next;
+                }
+            }
+        }
+        return;
+    }
+    let berry = fruit.shape == FruitShape::Berry;
+    let half = if berry { 0.91 } else { 1.19 };
+    let center = foot + n * half * size;
+    let (steps, slices) = if study { (16, 24) } else { (4, 6) };
+    for j in 0..slices {
+        let a = ray(TAU * j as f32 / slices as f32);
+        let b = ray(TAU * (j + 1) as f32 / slices as f32);
+        let point = |i: usize, d: V| {
+            let (r, h) = (TAU * 0.5 * i as f32 / steps as f32).sin_cos();
+            center + (n * (half * h) + d * r * if berry { 0.94 } else { 0.74 - 0.09 * h }) * size
+        };
+        for i in 0..steps {
+            let tint = if a.dot(V::X) > 0.42 && i == steps / 2 + 1 {
+                mix(c, [255, 246, 227], 0.27)
+            } else {
+                shade(c, 0.75 + 0.4 * i as f32 / steps as f32)
+            };
+            m.quad(
+                point(i, a),
+                point(i, b),
+                point(i + 1, b),
+                point(i + 1, a),
+                tint,
+            );
+        }
+    }
+    // Persistent calyx at the distal pole of the berry.
+    if berry {
+        let p = center + n * half * size;
+        for i in 0..4 {
+            let d = ray(i as f32 * TAU * 0.25) * size;
+            let w = n.cross(d) * 0.19;
+            m.tri(p - w, p + w, p + d * 0.32 + n * size * 0.25, shade(c, 0.68));
+        }
+    }
+}

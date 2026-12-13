@@ -158,6 +158,16 @@ pub(in super::super) fn shrub(
                 let tip =
                     (tip * vec3(1., 0., 1.)).clamp_length_max(r * 1.04) + UP * tip.y.min(h * 1.004);
                 let width = UP.cross(d) * r * length * if twiggy { 0.52 } else { 0.395 };
+                if m.close && !compound {
+                    let width = width
+                        * match s.leaf_shape {
+                            LeafShape::Lanceolate => 0.63,
+                            LeafShape::Linear | LeafShape::Needle => 0.26,
+                            _ => 1.,
+                        };
+                    crate::models::leaves::blade(m, s, b, tip, width, c);
+                    continue;
+                }
                 leaf(m, s.leaf_shape, b, tip, width, c);
                 if s.apiculate && k < 5 {
                     let w = width * 0.073;
@@ -295,6 +305,10 @@ fn cluster(m: &mut Mesh, s: &Species, origin: Vec3, dir: Vec3, scale: f32, c: Co
                 );
             }
             Pendant => {
+                if m.close {
+                    lantern(m, s, p, d, radius, c);
+                    continue;
+                }
                 let top = p + d * radius * 0.29;
                 let neck = top - UP * radius * 0.86;
                 let bowl = neck - UP * radius * 1.28;
@@ -385,4 +399,45 @@ fn rosette(m: &mut Mesh, p: Vec3, n: Vec3, r: f32, count: u8, c: Color) {
         m.tri(p, mid - edge, mid + edge, c);
         m.tri(tip, mid - edge, mid + edge, shade(c, 1.13));
     }
+}
+
+/// The four-part pendant form has a red hypanthium, reflexed sepals,
+/// a separate bell of petals, exserted stamens and a long central style.
+fn lantern(m: &mut Mesh, s: &Species, p: Vec3, d: Vec3, r: f32, c: Color) {
+    let throat = p + (d * 0.19 - UP * 0.97) * r;
+    let end = throat - UP * r * 1.04;
+    let inner = s.flower_center.unwrap_or(c);
+    limb(m, p, throat, r * 0.15, r * 0.38, 7, c);
+    for j in 0..4 {
+        let out = radial(j as f32 * TAU * 0.25);
+        let side = UP.cross(out) * r;
+        let base = throat + out * r * 0.28;
+        let knee = throat + (out * 0.76 - UP * 0.51) * r;
+        let tip = throat + (out * 1.11 - UP * 0.54) * r;
+        for sign in [-1., 1.] {
+            let edge = side * sign;
+            m.quad(base, base + edge * 0.31, knee + edge * 0.2, knee, c);
+            m.tri(knee, knee + edge * 0.2, tip, shade(c, 1.22));
+            let skirt = end + out * r * 0.41;
+            let mid = throat.lerp(end, 0.54) + out * r * 0.57;
+            m.quad(base, base + edge * 0.33, mid + edge * 0.5, mid, inner);
+            m.quad(
+                mid,
+                mid + edge * 0.5,
+                skirt + edge * 0.47 + UP * r * 0.18,
+                skirt,
+                shade(inner, 1.18),
+            );
+        }
+    }
+    let count = s.stamens.unwrap_or(8).min(12);
+    for i in 0..count {
+        let out = radial(i as f32 * TAU / count as f32);
+        let anther = end + (out * 0.37 - UP * (0.39 + 0.16 * (i % 2) as f32)) * r;
+        limb(m, throat, anther, r * 0.029, r * 0.021, 3, c);
+        bud(m, anther, anther - UP * r * 0.135, r * 0.065, POLLEN);
+    }
+    let style = end - UP * r * 0.87;
+    limb(m, throat, style, r * 0.045, r * 0.035, 4, c);
+    bud(m, style, style - UP * r * 0.14, r * 0.081, shade(c, 1.26));
 }

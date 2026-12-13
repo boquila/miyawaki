@@ -109,9 +109,9 @@ impl Tree<'_> {
         match self.s.bark_pattern {
             Bark::Mottled if rng.range(0., 1.) < 0.70 => {
                 let accent = self.s.bark_accent.unwrap_or([249, 194, 132]);
-                let tone = mix(bark, accent, rng.range(0.32, 0.95));
-                let w = rng.range(0.22, 0.41);
-                let h = rng.range(0.11, 0.28);
+                let tone = mix(bark, accent, rng.range(0.55, 1.));
+                let w = rng.range(0.32, 0.57);
+                let h = rng.range(0.15, 0.28);
                 let outline = [
                     (-0.77, -0.41),
                     (-0.2, -1.),

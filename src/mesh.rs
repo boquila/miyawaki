@@ -24,6 +24,7 @@ impl Season {
 #[derive(Default)]
 pub struct Mesh {
     pub season: Season,
+    pub close: bool,
     pub vertices: Vec<Vertex>,
     rotation: Quat,
 }
@@ -81,23 +82,49 @@ pub struct Scene {
     pub items: Vec<Range<usize>>,
 }
 impl Scene {
-    pub fn build(park: &Park, cat: &Catalog, year: f32, season: Season) -> Self {
+    pub fn build(
+        park: &Park,
+        cat: &Catalog,
+        year: f32,
+        season: Season,
+        scope: crate::landscape::Scope,
+    ) -> Self {
         let mut mesh = Mesh::new(season);
         terrain::build(&mut mesh, park.path, park.site);
         terrain::litter(&mut mesh, park, cat, year);
         let ground_end = mesh.vertices.len();
+        let mut nearest = Vec::new();
+        if scope.near {
+            for (i, item) in park.items.iter().enumerate() {
+                let d = item.center().distance_squared(scope.center);
+                if d <= 81. && item.id != BENCH {
+                    nearest.push((d, i));
+                }
+            }
+            nearest.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            let mut budget = crate::landscape::DetailBudget::default();
+            nearest.retain(|&(d, i)| {
+                cat.get(&park.items[i].id)
+                    .is_some_and(|s| budget.take(s.group, d))
+            });
+        }
         let items = park
             .items
             .iter()
-            .map(|item| mesh.item(item, cat, year))
+            .enumerate()
+            .map(|(i, item)| {
+                mesh.close = nearest.iter().any(|&(_, j)| i == j);
+                mesh.item(item, cat, year)
+            })
             .collect();
+        mesh.close = false;
         Self {
             mesh,
             site: park.site,
             sampled: false,
             shadow_extent: 19.,
             shadow_center: Vec3::ZERO,
-            scope: Default::default(),
+            scope,
             generated: vec![],
             ground_end,
             items,
@@ -175,6 +202,7 @@ pub fn specimen<const N: usize>(
     seed: u32,
 ) -> egui::ColorImage {
     let mut m = Mesh::new(season);
+    m.close = N > 200;
     if let Some(s) = species {
         models::plant(&mut m, s, year, seed);
     } else {
@@ -193,6 +221,11 @@ pub fn specimen<const N: usize>(
     )
 }
 
+pub fn fruit_view(f: &crate::catalog::Fruit) -> egui::ColorImage {
+    let mut m = Mesh::default();
+    models::fruit::draw(&mut m, f, Vec3::ZERO, vec3(0.24, -0.65, 0.86), 1., true);
+    raster::<384>(&m, Quat::IDENTITY, false)
+}
 pub fn macro_view(s: &Species) -> egui::ColorImage {
     let mut m = Mesh::default();
     models::blossom(&mut m, s);

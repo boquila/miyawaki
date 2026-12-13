@@ -9,6 +9,7 @@ pub(super) struct Study {
     reveal: bool,
     portrait: Option<(Season, f32, TextureHandle)>,
     flower: Option<TextureHandle>,
+    fruit: Option<TextureHandle>,
 }
 impl Study {
     pub fn new(id: &str, seed: u32) -> Self {
@@ -20,6 +21,7 @@ impl Study {
             reveal: false,
             portrait: None,
             flower: None,
+            fruit: None,
         }
     }
 }
@@ -158,11 +160,12 @@ impl Gui {
         };
         left(p, pos2(x, 111.), title, 28., INK, true);
         left(p, pos2(x, 146.), sub, 15., MUTED, false);
-        let has_flower = s.petals.is_some() && s.flower_color().is_some();
+        let fruit = s.fruit_in(self.season);
+        let has_detail = fruit.is_some() || (s.petals.is_some() && s.flower_color().is_some());
         let radius = (width * 0.229).min((h - 366.) * 0.35);
         let cy = 189. + radius;
         let leaf = pos2(
-            x + if has_flower {
+            x + if has_detail {
                 width * 0.24
             } else {
                 width * 0.5
@@ -189,11 +192,24 @@ impl Gui {
             MUTED,
             true,
         );
-        if has_flower {
-            let texture = study.flower.get_or_insert_with(|| {
-                ui.ctx()
-                    .load_texture("study-flower", mesh::macro_view(s), TextureOptions::LINEAR)
-            });
+        if has_detail {
+            let texture = if let Some(f) = fruit {
+                study.fruit.get_or_insert_with(|| {
+                    ui.ctx().load_texture(
+                        "study-fruit",
+                        mesh::fruit_view(f),
+                        TextureOptions::LINEAR,
+                    )
+                })
+            } else {
+                study.flower.get_or_insert_with(|| {
+                    ui.ctx().load_texture(
+                        "study-flower",
+                        mesh::macro_view(s),
+                        TextureOptions::LINEAR,
+                    )
+                })
+            };
             let bloom = pos2(x + width * 0.76, cy);
             p.circle_filled(bloom, radius, Color32::from_rgb(63, 87, 72));
             p.image(
@@ -205,7 +221,11 @@ impl Gui {
             center(
                 p,
                 bloom + vec2(0., radius + 22.),
-                "Flower study",
+                if fruit.is_some() {
+                    "Fruit study"
+                } else {
+                    "Flower study"
+                },
                 14.,
                 MUTED,
                 true,
@@ -265,7 +285,11 @@ impl Gui {
                 left(
                     p,
                     pos2(x, top + 84.),
-                    "Detail studies show reference traits year-round.",
+                    if fruit.is_some() {
+                        "Illustrative fruiting season. Maturity varies."
+                    } else {
+                        "Detail studies show reference traits year-round."
+                    },
                     13.,
                     MUTED,
                     false,

@@ -1,4 +1,4 @@
-//! A close look at the diagnostic flower parts. Unlike the park mesh, each
+//! A close look at the diagnostic flower parts. Each
 //! petal here is sampled across its length and width. Display units are
 //! arbitrary, independent of plant size. Camera faces along -Z.
 use super::*;
@@ -6,17 +6,17 @@ use super::*;
 use glam::vec3;
 
 #[derive(Clone, Copy)]
-struct Petal {
-    origin: Vec3,
-    outward: Vec3,
-    across: Vec3,
-    axis: Vec3,
-    width: f32,
-    roll: f32,
-    pointed: bool,
-    marked: bool,
-    color: Color,
-    throat: Color,
+pub(super) struct Petal {
+    pub(super) origin: Vec3,
+    pub(super) outward: Vec3,
+    pub(super) across: Vec3,
+    pub(super) axis: Vec3,
+    pub(super) width: f32,
+    pub(super) roll: f32,
+    pub(super) pointed: bool,
+    pub(super) marked: bool,
+    pub(super) color: Color,
+    pub(super) throat: Color,
 }
 
 impl Petal {
@@ -35,16 +35,22 @@ impl Petal {
     }
 
     fn draw(&self, m: &mut Mesh) {
-        const N: usize = 12;
-        let row = |t| std::array::from_fn::<_, 13, _>(|j| self.surface(t, j as f32 / 6. - 1.));
+        self.sample::<13>(m);
+    }
+
+    pub(super) fn sample<const ROW: usize>(&self, m: &mut Mesh) {
+        let n = ROW - 1;
+        let row = |t| {
+            std::array::from_fn::<_, ROW, _>(|j| self.surface(t, 2. * j as f32 / n as f32 - 1.))
+        };
         let mut last = row(0.);
-        for i in 1..=N {
-            let t = i as f32 / N as f32;
+        for i in 1..=n {
+            let t = i as f32 / n as f32;
             let next = row(t);
             let throat = if self.marked { 0.64 } else { 0.32 };
             let c = mix(self.throat, self.color, ((t - 0.09) / throat).clamp(0., 1.));
-            for j in 0..N {
-                let vein = if j == 5 || j == 6 {
+            for j in 0..n {
+                let vein = if j == n / 2 - 1 || j == n / 2 {
                     0.95
                 } else if j % 2 == 0 {
                     1.02
@@ -375,7 +381,13 @@ pub(super) fn pouch(
     let side = UP.cross(d);
     let at = |x, y, z| root + (d * z + side * x + UP * y) * r;
     let yellow = mix(c, [255, 211, 37], 0.48);
-    let (rows, segments) = if detail { (28, 44) } else { (7, 11) };
+    let (rows, segments) = if detail && m.close {
+        (13, 19)
+    } else if detail {
+        (28, 44)
+    } else {
+        (7, 11)
+    };
     // Draw the inflated lip with a deep central hollow, a smaller sheltering
     // hood, then the projecting band of white tissue.
     for part in 0..3 {
@@ -435,8 +447,14 @@ pub(super) fn pouch(
             for j in 0..15 {
                 let t = 0.16 + (j / 5) as f32 * 0.091;
                 let a = (j % 5) as f32 * 0.31 - 0.64 + (j as f32 * 3.1).cos() * 0.06;
-                let center = surface(t, a) + d * 0.019;
-                bud(m, center - UP * 0.041, center + UP * 0.041, 0.025, yellow);
+                let center = surface(t, a) + d * r * 0.019;
+                bud(
+                    m,
+                    center - UP * r * 0.041,
+                    center + UP * r * 0.041,
+                    r * 0.025,
+                    yellow,
+                );
             }
         }
     }

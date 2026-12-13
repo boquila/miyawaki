@@ -8,6 +8,7 @@ use glam::{Vec3 as V, vec3};
 const GOLDEN_ANGLE: f32 = 2.399963;
 
 mod canopy;
+mod sprays;
 mod stem;
 
 use stem::Stem;
@@ -277,8 +278,9 @@ pub(super) fn whorled(m: &mut Mesh, s: &Species, h: f32, r: f32, rng: &mut Rando
                 let axis = (q - p).normalize();
                 let tangent = axis.cross(V::Y).normalize();
                 let normal = tangent.cross(axis);
-                for j in 0..21 {
-                    let u = j as f32 / 21.;
+                let steps = if m.close { 70 } else { 21 };
+                for j in 0..steps {
+                    let u = j as f32 / steps as f32;
                     let (sn, cs) = (j as f32 * GOLDEN_ANGLE).sin_cos();
                     let d = tangent * cs + normal * sn;
                     let side = axis.cross(d) * thickness * 0.59;
