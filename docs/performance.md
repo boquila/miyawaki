@@ -1,0 +1,141 @@
+# Editor performance
+
+Keep eframe's Glow renderer for this desktop build. In the demo, regenerating
+the year initially took 22 ms on the CPU. Drawing a resident scene took less
+than 1 ms. The high-impact changes were parallel geometry generation, keeping
+the visible set across ages and reducing the bytes sent to the GPU. These
+measurements cover Glow only. A wgpu port would need a separate comparison.
+
+## Measurements
+
+Windows, Ryzen 9 9950X3D, GeForce RTX 5080, optimized builds. The comparison
+used the same earlier plant models, seeds and data in both runs to isolate
+the rendering changes from concurrent botanical revisions. Vertex counts
+matched in each pair. The current catalog and geometry can give different
+counts. These are local timings, with no frame rate guarantee.
+
+Synchronous CPU scene rebuilds in milliseconds at a fixed camera, including
+geometry and item ranges. The test used a 1085 × 718 viewport, spring,
+31 steps from year 6 through 6.60 and discarded the first three steps.
+
+| View | Final vertices | Median before | Median after | p95 before | p95 after |
+|---|---:|---:|---:|---:|---:|
+| Demo overhead | 1,090,797 | 22.26 | 3.22 | 23.76 | 3.43 |
+| Demo walking | 1,668,237 | 32.68 | 7.33 | 34.90 | 8.28 |
+| Dense site overhead | 1,116,024 | 35.30 | 1.94 | 38.82 | 2.27 |
+| Example site trail | 1,960,749 | 38.79 | 16.23 | 44.03 | 17.43 |
+
+The dense fixture applies a single 3 plants/m² patch across the 20 ha site.
+The measurements include the existing distance sampling policy. The initial
+planting plan and the initial layout had already been computed.
+
+A separate instrumented native run started playback, paused at frame 64
+and moved the walking camera by 8 cm per frame. Median times in milliseconds
+for frames 4–74 are grouped by whether geometry changed. The GL timer
+bracketed the park draw callback with a forced completion at the end,
+including any upload and shadow pass. The production renderer avoids this
+forced wait.
+
+| View | Changed GL before | Changed GL after | Resident GL after | Viewport CPU after |
+|---|---:|---:|---:|---:|
+| Demo overhead | 6.40 | 4.28 | 0.81 | 0.19 |
+| Demo walking | 16.03 | 6.25 | 0.86 | 0.13 |
+| Dense site overhead | 8.08 | 6.03 | 0.76 | 0.31 |
+| Example site trail | 20.05 | 7.91 | 0.96 | 0.13 |
+
+Viewport CPU time covers UI submission and excludes background mesh work,
+GPU rendering and presentation. It cannot be used to calculate FPS.
+
+## Current growth models
+
+With the revised branching, leaves and age-aware distant models, scheduling nearby plants individually and reserving room for new shoots reduced the cost of the longest batches. These are fresh release measurements on the same host. The fixture, camera and timeline match the tests above, but the additional botanical changes affect geometry counts.
+
+| View | Final vertices | Median CPU rebuild, ms | p95, ms |
+|---|---:|---:|---:|
+| Demo overhead | 1,137,864 | 3.22 | 3.73 |
+| Demo walking | 1,743,762 | 7.72 | 10.58 |
+| Dense site overhead | 1,116,024 | 2.04 | 2.39 |
+| Example site trail | 2,033,142 | 7.65 | 12.08 |
+
+These timings exclude presentation and GPU work. Walking results refer to rebuilding a year's geometry from an eye-level viewpoint. The idle camera does not repeat those builds.
+
+## Laptop mode measurements
+
+The following CPU comparison limits Rayon to four workers on the same desktop. This isolates the change in geometry cost. It does not simulate a mobile CPU, shared graphics memory or battery power limits. Times are milliseconds.
+
+| View | Laptop vertices | Detail median | Laptop median | Detail p95 | Laptop p95 |
+|---|---:|---:|---:|---:|---:|
+| Demo overhead | 500,991 | 5.56 | 2.47 | 5.84 | 3.53 |
+| Demo walking | 599,016 | 10.05 | 2.86 | 12.70 | 4.32 |
+| Dense site overhead | 413,118 | 4.87 | 1.84 | 5.15 | 2.22 |
+| Example site trail | 918,309 | 15.08 | 4.26 | 19.69 | 4.83 |
+
+The synchronized native draw test used the same desktop GPU for both modes, just before the final flower stalk refinement. The CPU tables include that refinement. The hidden window here was throttled by eframe, adding about 100 ms of idle time between frames. The table measures the park draw callback in milliseconds, excluding that idle time, UI and presentation. Each cell gives median / p95 across 34 samples. The growth run changes the scene in 33 or 34 of those samples. A camera run can include an occasional upload on crossing a visibility boundary. These timings do not establish laptop frame rates.
+
+| View | Camera, Detail | Camera, Laptop | Growth, Detail | Growth, Laptop |
+|---|---:|---:|---:|---:|
+| Demo overhead | 0.18 / 0.26 | 0.13 / 0.20 | 9.05 / 11.02 | 3.41 / 5.04 |
+| Demo walking | 0.25 / 0.30 | 0.19 / 0.23 | 14.06 / 16.10 | 5.63 / 6.81 |
+| Dense site overhead | 0.19 / 0.24 | 0.12 / 0.18 | 7.65 / 9.46 | 2.99 / 4.11 |
+| Example site trail | 0.23 / 0.29 | 0.18 / 0.22 | 15.14 / 16.96 | 6.82 / 8.78 |
+
+## Repeat the CPU benchmark
+
+Run in PowerShell from the repository root with the default season. To reproduce the four-worker run, first set `$env:RAYON_NUM_THREADS='4'` and `$env:MIYAWAKI_GRAPHICS='laptop'` or `'detail'` in a fresh shell.
+
+```powershell
+foreach ($view in '6', 'walk', 'dense', 'trail') {
+    $env:MIYAWAKI_VIEW = $view
+    cargo test --release --lib timing::rebuild_year -- --ignored --nocapture
+}
+Remove-Item Env:MIYAWAKI_VIEW
+```
+
+## Graphics and frame pacing
+
+The local graphics preference lives under the park name. Auto starts at Detail. If 12 of 20 consecutive motion intervals exceed 22 ms it switches to Laptop until restart. This avoids changing the crown detail back and forth during a walk. To override the choice, select either mode directly.
+
+- Laptop draws into a 1024² shadow map with one filtered comparison per fragment. Detail uses 2048² and nine comparisons. Both draw sky behind the opaque geometry and reuse the shadow map while the geometry is unchanged.
+- In a dense walking view Laptop reserves up to 20 regular patch models and uses simpler geometry for the rest. Detail allows 165, with individually cut leaves on selected nearby plants. The far sampling budget is about 14,000 versus 40,000 instances. Patch counts and exports of planting coordinates always include all positions.
+- In parks with more than 32 hand-placed items, Laptop reserves regular models for up to 24 trees, 12 shrubs and 24 flowers within range. Every manual placement keeps an individual pick target. Benches keep their complete geometry.
+- At playback speed the camera can move at display rate while geometry advances in steps of 1/30 or 1/60 of a simulated year. This limits the rate to approximately 25 or 50 geometry uploads per second at normal playback speed. Camera changes, edits and the final exact age can require separate updates. Clean PNG exports use Detail in both modes.
+
+## Repeat the native test
+
+Use the release executable and leave the window visible. This example writes a new CSV in the working directory. Change `trail` to `walk`, `6` or `dense` for the other fixtures. Set `MIYAWAKI_GRAPHICS` to `detail` for comparison.
+
+```powershell
+$env:MIYAWAKI_VIEW = 'trail'
+$env:MIYAWAKI_GRAPHICS = 'laptop'
+$env:MIYAWAKI_PROFILE = "run-$([guid]::NewGuid()).csv"
+& .\target\release\miyawaki.exe | Out-Null
+Import-Csv $env:MIYAWAKI_PROFILE | Group-Object phase | ForEach-Object {
+    $dt = $_.Group | ForEach-Object { [double]$_.interval_ms } | Sort-Object
+    "$($_.Name) median $($dt[50]) ms, p95 $($dt[94]) ms"
+}
+Remove-Item Env:MIYAWAKI_VIEW, Env:MIYAWAKI_GRAPHICS, Env:MIYAWAKI_PROFILE
+```
+
+The test requests vsync off and leaves autosave untouched. It first moves the camera, then advances the requested age on every frame during motion to stress geometry updates. Each phase discards 20 warm-up frames and records 100. `interval_ms` measures wall time between UI calls, including OS scheduling. `ui_ms` covers UI submission. `changed` indicates a new mesh was submitted. Check it alongside the displayed year to distinguish smooth camera movement from growth throughput.
+
+For a separate synchronized draw test set `MIYAWAKI_SYNC_GL=1` in the environment. This shortens each phase to 40 frames, discards six and records 34. In this mode only, `park_ms` measures the park draw callback with forced GL completion, including uploads and shadow generation when present. Its value is zero during the ordinary test. The additional waits change pacing. Use the ordinary run for interactive frame intervals.
+
+## Behavior and limits
+
+- Playback and camera navigation can show the last complete scene while a single
+  replacement builds. Obsolete ticks are skipped. Pausing, picking, edits
+  and export synchronize with the requested year. A new park, catalog,
+  season or camera scope invalidates earlier work.
+- Rayon batches are merged in input order for deterministic picking. The
+  renderer retains a weak identity for the uploaded scene and caches the
+  shadow pass. Geometry for hand-placed items is staged in groups of up to
+  192. Previous vertex allocations over 64 MiB are released on replacement.
+  Final mesh storage still scales with every manually placed item.
+- Each vertex now uses 16 bytes, down from 24. Positions keep full precision.
+  RGB uses ten bits per channel with headroom for sunlit colors. Portraits
+  decode the same values. The maximum packing error is below one 8-bit step.
+- Camera workers share a read-only planting list and compute visibility once per scope. Large site edits still regenerate the planting list synchronously. New years
+  still upload the scene and rebuild shadows. Before changing backends,
+  profile these paths on the target hardware. If transfer dominates,
+  instancing distant crowns or updating only changed buffers would be
+  useful candidates for a controlled prototype.

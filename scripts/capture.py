@@ -20,6 +20,12 @@ GALLERY = {
     "espino": ("spines", "Spring", False),
     "quillay": ("plant:quillay", "Winter", False),
     "arrayan": ("plant:arrayan", "Autumn", False),
+    "framework": ("plant:quillay", "Spring", False),
+    "seedling": ("plant:quillay", "Spring", False),
+    "palm": ("plant:palma-chilena", "Spring", False),
+    "araucaria": ("plant:araucaria", "Summer", False),
+    "blue": ("plant:azul-de-cordillera", "Spring", False),
+    "nalca": ("plant:nalca", "Summer", False),
     "litre": ("plant:litre", "Summer", False),
     "algarrobo": ("plant:algarrobo", "Summer", False),
     "patagua": ("plant:patagua", "Spring", False),
@@ -39,7 +45,13 @@ def capture(binary, output, views):
     for name in views:
         view, season, clean = GALLERY[name]
         env = os.environ.copy()
-        env.pop("MIYAWAKI_CLEAN", None)
+        for flag in ("CLEAN", "WOOD", "FIXED", "YEAR", "GRAPHICS", "PROFILE", "SYNC_GL"):
+            env.pop("MIYAWAKI_" + flag, None)
+        if name in ("framework", "seedling"):
+            env.update(MIYAWAKI_WOOD="1", MIYAWAKI_FIXED="1",
+                       MIYAWAKI_YEAR="3" if name == "seedling" else "10")
+        elif name == "palm":
+            env["MIYAWAKI_YEAR"] = "4"
         if clean:
             env["MIYAWAKI_CLEAN"] = "1"
         with tempfile.TemporaryDirectory() as work:

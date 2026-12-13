@@ -9,6 +9,12 @@ The [catalog](../data/plants.json) contains 34 trees, 20 shrubs and 20 grasses, 
 3. Record the source, location, stock size, density, watering regime and years measured in the optional `growth_source` string. Keep estimates distinguishable from measured values. Changes apply to every occurrence of the species, including those in saved parks.
 4. Save as UTF-8 and press **F5** in the app, or choose **Reload catalog** from the park name menu. The current park and camera stay in place. If validation fails, the previous catalog stays active. It checks `data/plants.json` in the working directory first, then beside the executable, then uses the bundled copy if neither file exists. Run `cargo test catalog` from the repository to check the edited data before distributing a new build.
 
+## Correct branch growth or flowering age
+
+Use `observations` to add measurements alongside an estimate and `growth_source` to identify the site. Use [the architecture guide](architecture.md) to adjust the optional `growth` object. It controls shoot initiation, branching delays, crown shape, stem thickness, leaf dimensions and lifespan, whorls and palm fronds. The [growth evidence](growth-research.md) and [leaf measurements](leaf-dimensions.md) list the source of each calibration. Most branching rates remain estimates.
+
+Use `first_bloom_year` and `first_fruit_year` at the species level for whole years **after planting**. Zero allows the trait at planting. A value above ten hides it throughout the timeline. Fruit defaults to the first bloom year. A fruit year given alone also sets the bloom threshold. With neither field, trees have an illustrative three-year delay while shrubs and herbs can flower from planting. The small reference studies remain available for identification.
+
 ## Add a species
 
 Copy a similar entry into the `plants` array. Use a unique, stable `id` with lowercase ASCII letters, digits and hyphens. The editor reserves `bench` and `patch`. Saved designs and the demo refer to IDs, so keep existing IDs even if a scientific name changes.
@@ -64,7 +70,7 @@ Copy this entry into a branched tree record in [plants.json](../data/plants.json
 "fruit": {"shape": "Berry", "color": [51, 31, 64], "seasons": ["Autumn"], "scale": 0.76, "calyx": true}
 ```
 
-Choose `Berry`, `Drupe`, `Follicles` or `Pod`. Set `round` to true for a spherical drupe and `calyx` to true for the persistent four-part crown on arrayán and chequén. Scale runs from 0.1 to 3 and defaults to 1. List at least one season. Omit the field for trees without a fruit model. In **Specimen study** the selected season controls the fruit inset. Age does not gate reproduction. The separate `rasgos_fruit` trait is preserved as a reference.
+Choose `Berry`, `Drupe`, `Follicles` or `Pod`. Set `round` to true for a spherical drupe and `calyx` to true for the persistent four-part crown on arrayán and chequén. Scale runs from 0.1 to 3 and defaults to 1. List at least one season. Omit the field for trees without a fruit model. In **Specimen study** the selected season controls the fruit inset. The full plant observes both age and season. The separate `rasgos_fruit` trait is preserved as a reference.
 
 ## Adjust seasons
 
@@ -76,7 +82,7 @@ Choose `Berry`, `Drupe`, `Follicles` or `Pod`. Set `round` to true for a spheric
 
 ## Rasgos-CL trait mapping
 
-We matched the 54 woody binomials exactly to `accepted_species` in the [Rasgos-CL species table](https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv). We copied 258 aggregate trait values. Missing observations are omitted. The annual profiles, dimensions of individual leaves, seasonal windows, colors and geometry are separate estimates. For example, the 25 m reference for arrayán gives no age at which that height is attained.
+We matched the 54 woody binomials exactly to `accepted_species` in the [Rasgos-CL species table](https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv). We copied 258 aggregate trait values. Missing observations are omitted. The annual profiles, leaf dimensions, seasonal windows, colors and geometry use separate sources and estimates. For example, the 25 m reference for arrayán gives no age at which that height is attained.
 
 | Catalog field | Source trait | Matches | Interpretation |
 |---|---|---:|---|
@@ -96,7 +102,7 @@ Credit to Alfaro, Pérez-Tello, Acevedo, Ovalle, Segovia & Craven (2023), [Rasgo
 - For coigüe, roble and raulí, year-10 heights of 7.7, 8.4 and 8.46 m are rounded, unweighted averages of four open-plot means per species in [Bosque 24(3), table 5](https://www.scielo.cl/pdf/bosque/v24n3/Art02.pdf#page=7). Those mixed plantations near Lake Maihue are a size reference for the mockup. Conditions in a dense urban planting will differ. All intermediate years and crown diameters are estimates.
 - For alerce, the [Universidad Austral de Chile arboretum study](https://arboretumuach.cl/Descargas/art10.pdf) measured two stands in Valdivia ten years after planting three-year-old nursery stock. Averaging the two stand means gives a year-10 height of 2.75 m rounded and crown diameter of 1.74 m. Earlier points in both curves are estimates.
 - [INFOR's avellano plantations](https://revista.infor.cl/index.php/infor/article/view/466) provide a growth scale check for older trees. The [ODEPA pasture guide](https://www.odepa.gob.cl/wp-content/uploads/2010/02/Manejo_sostenible_de_praderas.pdf#page=93) describes 1–1.5 m stems in junquillo. The demo uses the midpoint for a mature clump.
-- Araucaria's relatively slow increase follows the [Ministry of the Environment species account](https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Araucaria_araucana_14RCE_FINAL.pdf). Early vigor for romerillo reflects a [Santiago urban planting trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC12526016/), which measured seasonal shoot growth. The app uses neither measurement as an annual height increment. Height descriptions in [Alstroemerias chilenas](https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf) provide a scale check for the three *Alstroemeria* species.
+- Araucaria uses the sun-grown juvenile rate in the [growth notes](growth-research.md), consistent with the [Ministry of the Environment species account](https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Araucaria_araucana_14RCE_FINAL.pdf). Early vigor for romerillo reflects a [Santiago urban planting trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC12526016/), which measured seasonal shoot growth. The app does not equate seasonal shoot growth of romerillo with its annual increase in height. Height descriptions in [Alstroemerias chilenas](https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf) provide a scale check for the three *Alstroemeria* species.
 - Site effects can be large. For example, [INFOR's quillay study](https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/18862/26578.pdf?isAllowed=y&sequence=1#page=27) reports height gains around 10–15 cm per year in its study area, much lower than this demo's favorable scenario. Replace the illustrative curves with local measurements before making field decisions.
 
 ## Regional starting points

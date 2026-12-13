@@ -19,6 +19,12 @@ Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder ne
 
 ![Eye-level view of the same planting](../assets/screenshots/walk.png)
 
+## Graphics
+
+Click the park name and find **Graphics**. **Auto** starts with full detail and switches to **Laptop** for the session if motion stays slow. Choose **Laptop** directly to reduce geometry, shadow resolution and the frequency of growth updates. **Detail** keeps the highest park quality. The preference stays on this computer.
+
+All modes keep the planting list, growth curves and positions unchanged. A distant plant can have a simpler crown or be part of a sampled patch. Open **Specimen study** for identification. Clean PNG exports use Detail and can take longer. The [performance notes](performance.md) explain the measurements and how to repeat them.
+
 ## Plan a large site
 
 Open **Patch planner → 20 ha example**. Draw a rectangle or polygon, set plants per square metre and species weights, and decide how strongly plants cluster. Later patches override earlier areas. Save reusable mixes, double-click the plan to visit a spot, and export quantities or individual coordinates to CSV. [See the planner guide](patches.md) for all controls and the [template file](../data/templates.json) for editable defaults.
@@ -35,7 +41,9 @@ Pause over a plant in either view to see its names and seasonal state. Choose **
 
 ![Arrayán and Quillay in the botanical comparison](../assets/screenshots/compare.png)
 
-Portraits fit each specimen independently. Read the dimensions below them for scale, or place both in the park to compare at true relative size. Library images show the reference plant in bloom when available. The comparison and park follow the selected season, while the leaf and flower insets stay available year-round for identification. In Specimen study the flower inset switches to a fruit study during the configured fruiting season. The models show representative structures and simplify anatomy. See the [flower comparison](../assets/screenshots/flowers.png).
+In **Specimen study** drag along the height chart to change the year. Switch on **Fixed scale** to hold the camera steady. On branching trees **Wood only** isolates the stem and branches. Ochre rings mark field observations. Hover over the chart to compare them with model values. Hover over the size estimate to check the source. See [how plants develop](architecture.md) for an example.
+
+By default portraits fit each specimen independently. Read the dimensions below them for scale, or place both in the park to compare at true relative size. Library images show the reference plant in bloom when available. The comparison and park follow the selected season, while the leaf and flower insets stay available year-round for identification. In Specimen study the flower inset switches to a fruit study during the configured fruiting season. The models show representative structures and simplify anatomy. See the [flower comparison](../assets/screenshots/flowers.png).
 
 ## Four seasons at year 10
 
@@ -72,4 +80,4 @@ See [development and CI](development.md) to run local checks, refresh all screen
 
 Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
 
-For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `walk`, `inspect`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `walk`, `inspect`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.

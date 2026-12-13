@@ -14,6 +14,12 @@ python scripts/capture.py
 
 The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture script launches the native binary, checks for distinct PNGs from four views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
 
+## Check growth and performance
+
+Run `cargo test --release --locked --lib growth_plates -- --ignored --nocapture` to write seven tree, four shrub and four herb contact sheets under `target/`. Each row shows the same seed at years 0, 2, 6, 10 and year 10 in winter. The test log names the species in order. Compare shape and branching in these individually framed portraits. Use **Fixed scale** in the app to check relative size.
+
+The [performance notes](performance.md) explain the scene builder and the separate CPU benchmark.
+
 ## Refresh the gallery
 
 ```sh

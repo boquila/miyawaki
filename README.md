@@ -20,7 +20,7 @@ Design a park with native Chilean plants and walk through its first ten years in
 
 - Place plants and benches, or [draw planting patches](docs/patches.md) with reusable species mixes.
 - Switch between an overhead plan and an [eye-level walk](assets/screenshots/walk.png).
-- Preview estimated growth through year 10 and all four Chilean seasons.
+- Preview [estimated growth](docs/architecture.md) through year 10 and all four Chilean seasons.
 - [Compare species](assets/screenshots/compare.png) and inspect leaves, flowers and fruit.
 - Save layouts as JSON and export images, quantities and planting coordinates.
 
