@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || vars.MIYAWAKI_CI == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-15]
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: miyawaki.exe
+            platform: windows
+            ext: zip
+            arch: x86_64
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            artifact: miyawaki
+            platform: linux
+            ext: tar.gz
+            arch: x86_64
+          - os: macos-15
+            target: aarch64-apple-darwin
+            artifact: miyawaki
+            platform: macos
+            ext: tar.gz
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      BUNDLE: miyawaki-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.ext }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Build and test release
+        shell: bash
+        run: |
+          cargo test --locked --release --target ${{ matrix.target }}
+          cargo build --locked --release --target ${{ matrix.target }}
+
+      - name: Package and test extracted executable
+        run: python scripts/package.py target/${{ matrix.target }}/release/${{ matrix.artifact }} target/${{ env.BUNDLE }}
+
+      - name: Save verified archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BUNDLE }}
+          path: target/${{ env.BUNDLE }}
+          if-no-files-found: error
+          compression-level: 0
+
+  attach:
+    needs: build
+    if: github.event_name == 'release' && vars.MIYAWAKI_CI == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: miyawaki-*
+          merge-multiple: true
+          path: bundles
+      - name: Attach verified bundles to the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" bundles/* --repo "$GITHUB_REPOSITORY"
