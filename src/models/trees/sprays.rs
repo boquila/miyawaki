@@ -53,7 +53,7 @@ impl Tree<'_> {
                     let tint = mix(self.s.foliage, self.s.accent, t.powi(3) * 0.84);
                     let end = base + blade.with_y(blade.y.min(self.h * 1.013 - base.y));
                     if m.close && (self.year < 2. || rank % 4 == 0) {
-                        leaves::blade(m, self.s, base, end, edge, tint);
+                        leaves::blade(m, &self.s, base, end, edge, tint);
                     } else {
                         m.quad(
                             base,
@@ -118,7 +118,7 @@ impl Tree<'_> {
             // Retain every node. Limit the cost of serrated margins to the
             // tip and a sample along each long shoot in the close model.
             if m.close && (rows.is_none() || count <= 12 || i + 4 >= count || i % 5 == 0) {
-                leaves::blade(m, self.s, base, base + span, width, tint);
+                leaves::blade(m, &self.s, base, base + span, width, tint);
             } else {
                 m.quad(
                     base,
@@ -141,7 +141,7 @@ impl Tree<'_> {
         color: Color,
     ) {
         use LeafShape::*;
-        let s = self.s;
+        let s = &self.s;
         let compound = s.leaf_shape == Compound;
         let sprays = if s.leaf_shape == Scale {
             12
@@ -228,15 +228,33 @@ impl Tree<'_> {
                     center,
                     rank as f32 * step * if self.year < 2. { 2.1 } else { 1. },
                 );
-                let (sin, cos) = (phase + rotation).sin_cos();
-                let lateral = u * cos + v * sin;
+
+                let ranked = s.growth.node_curve.is_some();
+                let lateral = if ranked {
+                    // Two ranks on the lateral branchlets of these beeches.
+                    (u * phase.cos() + v * phase.sin()) * if i % 2 == 0 { 1. } else { -1. }
+                } else {
+                    let (sin, cos) = (phase + rotation).sin_cos();
+                    u * cos + v * sin
+                };
                 let forward = rng.range(0.32, 0.89);
+                let fall = s.growth.secondary_drop.unwrap_or(0.) * 2.;
                 let span =
-                    (axis * forward + lateral * 0.85 + V::Y * rng.range(-0.34, 0.22)).normalize();
-                let edge = axis.cross(lateral);
+                    (axis * forward + lateral * 0.85 + V::Y * (rng.range(-0.34, 0.22) - fall))
+                        .normalize_or_zero();
+                let edge = if ranked {
+                    V::Y.cross(span).normalize_or_zero()
+                } else {
+                    axis.cross(lateral)
+                };
                 let scale = length * rng.range(0.79, 1.12);
                 let tint = if edge.y > 0.67 {
-                    s.leaf_underside.unwrap_or(tint)
+                    let underside = s.leaf_underside.unwrap_or(tint);
+                    if s.leaf_margin != crate::catalog::LeafMargin::Standard {
+                        mix(tint, underside, 0.54)
+                    } else {
+                        underside
+                    }
                 } else {
                     tint
                 };
@@ -334,7 +352,7 @@ mod tests {
         let s = catalog.get("coigue").unwrap();
         let (h, diameter) = s.size(1.);
         let mut tree = Tree {
-            s,
+            s: Seasonal::new(s, crate::catalog::Season::Spring, 1.),
             h,
             r: diameter * 0.5,
             trunk: s.collar_radius(1.),

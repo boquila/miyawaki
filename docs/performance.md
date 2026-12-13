@@ -52,12 +52,25 @@ With the revised branching, leaves and age-aware distant models, scheduling near
 
 | View | Final vertices | Median CPU rebuild, ms | p95, ms |
 |---|---:|---:|---:|
-| Demo overhead | 1,137,864 | 3.22 | 3.73 |
-| Demo walking | 1,743,762 | 7.72 | 10.58 |
-| Dense site overhead | 1,116,024 | 2.04 | 2.39 |
-| Example site trail | 2,033,142 | 7.65 | 12.08 |
+| Demo overhead | 1,165,179 | 2.55 | 2.81 |
+| Demo walking | 1,780,683 | 6.45 | 9.71 |
+| Dense site overhead | 1,116,024 | 2.00 | 2.24 |
+| Example site trail | 2,231,058 | 7.06 | 12.31 |
 
 These timings exclude presentation and GPU work. Walking results refer to rebuilding a year's geometry from an eye-level viewpoint. The idle camera does not repeat those builds.
+
+### Allocation profile
+
+An instrumented build counted system allocator calls (allocations plus reallocations) during each synchronous rebuild. These medians exclude setup, UI, driver work and profiling output. The earlier snapshot used the preceding tree shapes. The counts measure calls, not bytes allocated.
+
+| View | Earlier snapshot | Current |
+|---|---:|---:|
+| Demo overhead | 3,233 | 5 |
+| Demo walking | 3,253 | 11 |
+| Dense site overhead | 793 | 4 |
+| Example site trail | 795 | 4 |
+
+The largest remaining source after removing per-instance copies was the final short batch. Truncating the buffer pool discarded the allocations needed for the start of the next frame. In an isolated comparison with matching vertex and pick-range hashes, retaining inactive slots reduced the demo from 1,477 calls to 5. Other changes include aligned vector math for normals and placement, direct writes to disjoint picking ranges, borrowing seasonal traits, sharing visible positions and using stack storage for the leaders.
 
 ## Laptop mode measurements
 
@@ -65,12 +78,12 @@ The following CPU comparison limits Rayon to four workers on the same desktop. T
 
 | View | Laptop vertices | Detail median | Laptop median | Detail p95 | Laptop p95 |
 |---|---:|---:|---:|---:|---:|
-| Demo overhead | 500,991 | 5.56 | 2.47 | 5.84 | 3.53 |
-| Demo walking | 599,016 | 10.05 | 2.86 | 12.70 | 4.32 |
-| Dense site overhead | 413,118 | 4.87 | 1.84 | 5.15 | 2.22 |
-| Example site trail | 918,309 | 15.08 | 4.26 | 19.69 | 4.83 |
+| Demo overhead | 528,306 | 4.46 | 2.43 | 4.85 | 3.53 |
+| Demo walking | 626,331 | 8.46 | 2.73 | 11.60 | 4.16 |
+| Dense site overhead | 413,118 | 4.00 | 1.64 | 4.27 | 1.69 |
+| Example site trail | 942,105 | 14.77 | 3.94 | 20.17 | 4.39 |
 
-The synchronized native draw test used the same desktop GPU for both modes, just before the final flower stalk refinement. The CPU tables include that refinement. The hidden window here was throttled by eframe, adding about 100 ms of idle time between frames. The table measures the park draw callback in milliseconds, excluding that idle time, UI and presentation. Each cell gives median / p95 across 34 samples. The growth run changes the scene in 33 or 34 of those samples. A camera run can include an occasional upload on crossing a visibility boundary. These timings do not establish laptop frame rates.
+The synchronized native draw test used the same desktop GPU for both modes, before the latest crown and flower stalk refinements. The CPU tables include those changes. The hidden window here was throttled by eframe, adding about 100 ms of idle time between frames. The table measures the park draw callback in milliseconds, excluding that idle time, UI and presentation. Each cell gives median / p95 across 34 samples. The growth run changes the scene in 33 or 34 of those samples. A camera run can include an occasional upload on crossing a visibility boundary. These timings do not establish laptop frame rates.
 
 | View | Camera, Detail | Camera, Laptop | Growth, Detail | Growth, Laptop |
 |---|---:|---:|---:|---:|

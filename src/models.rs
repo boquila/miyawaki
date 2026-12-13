@@ -10,7 +10,7 @@ pub(crate) use distance::proxy;
 mod shapes;
 mod trees;
 
-use crate::catalog::{Form, Group, Habit, LAST_YEAR, Season, Species};
+use crate::catalog::{Form, Fruit, Group, Habit, LAST_YEAR, Season, Species};
 use crate::mesh::Mesh;
 pub use bench::bench;
 pub fn blossom(mesh: &mut Mesh, species: &Species) {
@@ -19,6 +19,35 @@ pub fn blossom(mesh: &mut Mesh, species: &Species) {
     }
 }
 use shapes::{Random, mix};
+
+/// One instance borrows its full botanical record. Only these three values
+/// vary at draw time, so strings, growth observations and seasons stay shared.
+#[derive(Clone, Copy)]
+struct Seasonal<'a> {
+    species: &'a Species,
+    foliage: [u8; 3],
+    accent: [u8; 3],
+    fruit: Option<&'a Fruit>,
+}
+
+impl std::ops::Deref for Seasonal<'_> {
+    type Target = Species;
+    fn deref(&self) -> &Species {
+        self.species
+    }
+}
+
+impl<'a> Seasonal<'a> {
+    fn new(species: &'a Species, season: Season, year: f32) -> Self {
+        let (foliage, accent) = seasonal_colors(species, season);
+        Self {
+            species,
+            foliage,
+            accent,
+            fruit: species.fruit_at(season, year),
+        }
+    }
+}
 
 /// Keep annual structure, seasonal foliage and reproductive timing independent.
 pub fn seasonal_colors(s: &Species, season: Season) -> ([u8; 3], [u8; 3]) {
@@ -54,8 +83,12 @@ pub fn display(m: &mut Mesh, original: &Species, year: f32, seed: u32, wood_only
         && original.group == Group::Tree
         && !matches!(original.form, Form::Whorled | Form::Palm)
     {
-        let mut wood = original.clone();
-        wood.fruit = None;
+        let wood = Seasonal {
+            species: original,
+            foliage: original.foliage,
+            accent: original.accent,
+            fruit: None,
+        };
         let (h, d) = wood.size(year);
         trees::broadleaf(
             m,
@@ -70,12 +103,7 @@ pub fn display(m: &mut Mesh, original: &Species, year: f32, seed: u32, wood_only
         return;
     }
     let season = m.season;
-    let mut adjusted = original.clone();
-    (adjusted.foliage, adjusted.accent) = seasonal_colors(original, season);
-    if original.fruit_at(season, year).is_none() {
-        adjusted.fruit = None;
-    }
-    let species = &adjusted;
+    let species = &Seasonal::new(original, season, year);
     let bloom = original
         .flower_color()
         .filter(|_| original.blooms(season, year));

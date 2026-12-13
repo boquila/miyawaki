@@ -136,17 +136,29 @@ impl Tree<'_> {
             + b.slope
             + 0.045 * (b.angle + age).sin())
         .clamp(0.06, 0.79);
-        let goal = direction * reach + V::Y * (b.base.y + (height - b.base.y) * rise);
+        let level = b.base.y + (height - b.base.y) * rise;
+        // The width at the growing tip controls the outer silhouette. In
+        // an ovoid crown, the upper branches stop well inside the equator.
+        let reach = if let Some(widest) = self.s.growth.crown_widest_at {
+            let t = (level / height - widest).max(0.) / (1. - widest);
+            reach * (1. - mature * t * t * 0.91).max(0.09).sqrt()
+        } else {
+            reach
+        };
+        let goal = direction * reach + V::Y * level;
         b.base.lerp(goal, expansion)
     }
 
     pub(super) fn grow(&self, m: &mut Mesh) {
-        let count = if self.s.architecture == Architecture::MultiStem {
-            3
+        let single;
+        let multi;
+        let stems: &[Stem] = if self.s.architecture == Architecture::MultiStem {
+            multi = [self.leader(0), self.leader(1), self.leader(2)];
+            &multi
         } else {
-            1
+            single = self.leader(0);
+            std::slice::from_ref(&single)
         };
-        let stems: Vec<_> = (0..count).map(|i| self.leader(i)).collect();
         for (i, stem) in stems.iter().enumerate() {
             if stem.emergence >= self.year {
                 continue;
@@ -185,7 +197,7 @@ impl Tree<'_> {
                     self.trunk * 0.085 * growth,
                     self.trunk * 0.032 * growth,
                     3,
-                    self.s.bark,
+                    self.s.twig_color(),
                 );
                 if self
                     .s
@@ -247,7 +259,7 @@ impl Tree<'_> {
                 );
             }
         }
-        for b in self.branches(&stems) {
+        for b in self.branches(stems) {
             self.axis(m, b);
         }
     }
@@ -284,7 +296,7 @@ impl Tree<'_> {
             let d = dir * 0.72 + axis * 0.54 + V::Y * 0.18;
             let tip = start + d * (len * 0.34).min(0.135) * (1. - t * 0.56);
             let girth = (len * 0.014).min(self.trunk * 0.13);
-            limb(m, start, tip, girth, girth * 0.24, 3, self.s.bark);
+            limb(m, start, tip, girth, girth * 0.24, 3, self.s.twig_color());
             if age < self.s.growth.leaf_life_years.unwrap_or(1.) {
                 self.flush(m, start, tip, angle);
             }
@@ -295,7 +307,10 @@ impl Tree<'_> {
         let age = self.year - b.born;
         let strength = (age * 1.34).min(1.);
         let senescence = ((b.life - age) / 1.35).min(1.);
-        let girth = self.trunk * (0.14 + 0.36 * (age / 5.).min(1.)) * strength.sqrt();
+        let girth = self.trunk
+            * (0.14 + 0.36 * (age / 5.).min(1.))
+            * strength.sqrt()
+            * self.s.growth.branch_girth.unwrap_or(1.);
         let lateral = V::Y.cross(radial(b.angle));
         let mut a = b.base;
         let mut buds = [a; 3];
@@ -346,6 +361,7 @@ impl Tree<'_> {
             Form::Conifer => 0.087,
             _ => 0.155,
         };
+        let depth = depth * self.s.growth.spray_depth.unwrap_or(1.);
         let size = vec3(width * 0.29, self.h * depth, width * 0.29)
             * self.s.crown_density.clamp(0.65, 1.22)
             * strength
@@ -385,11 +401,28 @@ impl Tree<'_> {
                 let w = (1. - 0.38 * (leader.y / h).clamp(0., 1.).powi(2)) * dia * 0.5;
                 let amount = 1. - (1. - (time / 1.26).min(1.)).powi(2);
                 let dir = d + lateral * (time * 1.87 + b.angle).sin() * 0.066;
-                let target =
-                    dir * w * range + V::Y * (leader.y + up * h).max(joint.y * 0.86).min(h * 0.94);
+                // Secondary axes can arch down from ascending limbs. The
+                // drop develops after establishment and is strongest on
+                // outside twigs. The upper continuation remains upright.
+                let drop = self.s.growth.secondary_drop.unwrap_or(0.)
+                    * (time / 2.5).min(1.).powi(2)
+                    * sign.abs();
+                let target = dir * w * range
+                    + V::Y
+                        * (leader.y + (up - drop) * h)
+                            .max(joint.y * 0.86)
+                            .min(h * 0.94);
                 let next = joint.lerp(target, amount);
                 let taper = |t: f32| twig * (1. - 0.73 * t / since);
-                limb(m, end, next, taper(k as f32), taper(time), 3, self.s.bark);
+                limb(
+                    m,
+                    end,
+                    next,
+                    taper(k as f32),
+                    taper(time),
+                    3,
+                    self.s.twig_color(),
+                );
                 if k == 0 {
                     elbow = end.lerp(next, 0.52);
                 }
@@ -398,7 +431,15 @@ impl Tree<'_> {
                     let out = radial(b.angle + if (j + k) % 2 == 0 { 1.37 } else { -1.37 });
                     let length = (since - k as f32).min(1.) * dia * 0.075;
                     let tip = end + (out + V::Y * 0.74) * length;
-                    limb(m, end, tip, twig * 0.49, twig * 0.12, 3, self.s.bark);
+                    limb(
+                        m,
+                        end,
+                        tip,
+                        twig * 0.49,
+                        twig * 0.12,
+                        3,
+                        self.s.twig_color(),
+                    );
                     if k == since.ceil() as usize - 1 {
                         self.flush(m, end, tip, b.angle);
                     }

@@ -6,6 +6,7 @@ use crate::{catalog::Bark, mesh::Mesh};
 const N: usize = crate::catalog::LAST_YEAR + 2;
 pub(super) struct Stem {
     points: [V; N],
+    curved: bool,
     pub(super) emergence: f32,
 }
 
@@ -13,7 +14,18 @@ impl Stem {
     pub(super) fn at(&self, year: f32) -> V {
         let u = (year + 1.).clamp(0., (N - 1) as f32);
         let i = (u as usize).min(N - 2);
-        self.points[i].lerp(self.points[i + 1], u - i as f32)
+        let t = u - i as f32;
+        let a = self.points[i];
+        let b = self.points[i + 1];
+        let p = a.lerp(b, t);
+        if self.curved && i > (self.emergence + 1.) as usize {
+            // A bend eases out of the preceding year's direction. Use only
+            // the two known segments, never a future bud. Keep height linear.
+            let bend = ((a - self.points[i - 1]) - (b - a)).with_y(0.);
+            p + bend * (0.63 * t * (1. - t))
+        } else {
+            p
+        }
     }
 }
 
@@ -31,6 +43,12 @@ impl Tree<'_> {
             Open => (0.17, 0.07),
             Standard => (0.095, 0.041),
             Umbrella => (0.13, 0.051),
+        };
+        let wave = self.s.growth.leader_wave.unwrap_or(wave);
+        let sweep = if self.s.growth.leader_wave.is_some() {
+            self.stream(47 + index as u32).range(0.82, 1.14)
+        } else {
+            1.
         };
         let emergence = match index {
             0 => -1.,
@@ -60,12 +78,21 @@ impl Tree<'_> {
             } else {
                 (height - self.s.size(emergence).0) * vigor
             };
-            let bend = angle + age * (1.12 + 0.07 * index as f32);
+            // Bend away from the stool early, then straighten. Use the
+            // growth unit's own length so an old fork never slides upwards.
+            let splay = self.s.growth.basal_splay.unwrap_or(0.);
+            let foot = dir * (extension * splay).min(spread * 0.39) * (1. - age.max(0.) / 18.);
+            let bend = angle + age * (1.12 + 0.07 * index as f32) * sweep;
             let lateral = dir * (reach + wave * bend.sin())
                 + side * wave * (bend.cos() + rng.range(-0.4, 0.4));
-            origin + V::Y * extension + lateral * spread.min(extension * 0.68)
+            let delta = foot + lateral * spread.min(extension * 0.68);
+            origin + V::Y * extension + delta.clamp_length_max(spread * 0.68)
         });
-        Stem { points, emergence }
+        Stem {
+            points,
+            emergence,
+            curved: wave > 0.14,
+        }
     }
 
     pub(super) fn wood(&self, m: &mut Mesh, stem: &Stem, index: usize) {
@@ -87,8 +114,9 @@ impl Tree<'_> {
             })
         };
         let mut prev = ring(root, &mut random);
-        for i in (stem.emergence as i32 + 1)..=self.year.ceil() as i32 {
-            let age = self.year.min(i as f32);
+        let steps = if stem.curved { 2. } else { 1. };
+        for i in ((stem.emergence * steps) as i32 + 1)..=(self.year * steps).ceil() as i32 {
+            let age = self.year.min(i as f32 / steps);
             let p = stem.at(age);
             let next = ring(p, &mut random);
             for j in 0..8 {
@@ -97,7 +125,10 @@ impl Tree<'_> {
                 let color = shade(self.s.bark, random.range(0.91, 1.06));
                 m.quad(face[0], face[1], face[2], face[3], color);
                 // Hold each patch on its own growth unit as the bark ages.
-                let mut pattern = self.stream(1000 + index as u32 * 200 + i as u32 * 8 + j as u32);
+                let mut pattern = self.stream(
+                    1000 + index as u32 * 200
+                        + ((i + i32::from(stem.curved)) * 8 + j as i32) as u32,
+                );
                 if self.year - age >= 1. {
                     self.pattern(m, &mut pattern, face, color);
                 }
@@ -135,6 +166,37 @@ impl Tree<'_> {
         let x = rng.range(0.27, 0.73);
         let y = rng.range(0.28, 0.67);
         match self.s.bark_pattern {
+            Bark::Exfoliating => {
+                let accent = self.s.bark_accent.unwrap_or([244, 194, 139]);
+                // Peeling bark exposes broad, irregular patches of fresh
+                // periderm. Vary their size independently of face length.
+                let probability = rng.range(0., 1.);
+                if probability < 0.18 {
+                    return;
+                }
+                let w = rng.range(0.33, 0.84);
+                let h = rng.range(0.13, 0.48);
+                let point =
+                    |u: f32, v: f32| p((x + u * w).clamp(0., 1.), (y + v * h).clamp(0., 1.));
+                let tone = mix(bark, accent, rng.range(0.52, 0.99));
+                let center = point(0., 0.);
+                let rim = [
+                    point(-0.96, -0.28),
+                    point(-0.22, -0.95),
+                    point(0.65, -0.77),
+                    point(0.94, 0.19),
+                    point(0.37, 0.34),
+                    point(0.48, 0.97),
+                    point(-0.9, 0.62),
+                ];
+                for j in 0..rim.len() {
+                    m.tri(center, rim[j], rim[(j + 1) % rim.len()], tone);
+                }
+                if m.close && probability > 0.52 {
+                    m.tri(rim[2], rim[3], point(0.96, -0.61), shade(bark, 0.74));
+                    m.tri(rim[0], rim[1], point(-0.95, -0.72), mix(bark, accent, 0.31));
+                }
+            }
             Bark::Mottled if rng.range(0., 1.) < 0.70 => {
                 let accent = self.s.bark_accent.unwrap_or([249, 194, 132]);
                 let tone = mix(bark, accent, rng.range(0.55, 1.));

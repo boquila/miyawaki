@@ -71,7 +71,7 @@ pub(super) fn draw(m: &mut Mesh, s: &Species) -> bool {
     match s.floral_detail {
         Standard => return false,
         Trumpet => super::ground::corm::trumpet(m, s, o, vec3(0.18, 0.28, 1.).normalize(), 1., c),
-        LobedBell => lobed_bell(m, s, o, vec3(0.17, -0.87, 0.58), 1., true),
+        LobedBell => lobed_bell(m, s, s.foliage, o, vec3(0.17, -0.87, 0.58), 1., true),
         Pompon | Globe => head(m, s.floral_detail == Pompon, c, core),
         Stellate => {
             // Narrow petals in the gaps between five broader green sepals.
@@ -247,14 +247,22 @@ pub(super) fn draw(m: &mut Mesh, s: &Species) -> bool {
 
 /// Free petals form a bell. Each flared rim ends in three lobes.
 /// https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2023/01/Crinodendron_patagua_18RCE_FINAL.pdf
-pub(super) fn lobed_bell(m: &mut Mesh, s: &Species, base: V, direction: V, size: f32, study: bool) {
+pub(super) fn lobed_bell(
+    m: &mut Mesh,
+    s: &Species,
+    foliage: Color,
+    base: V,
+    direction: V,
+    size: f32,
+    study: bool,
+) {
     let n = direction.normalize();
     let x = n.any_orthonormal_vector();
     let y = n.cross(x);
     let at = |a: f32| x * a.cos() + y * a.sin();
     let c = s.flower_color().unwrap_or(s.accent);
     let root = base + n * size * 0.58;
-    limb(m, base, root, size * 0.052, size * 0.077, 5, s.foliage);
+    limb(m, base, root, size * 0.052, size * 0.077, 5, foliage);
     let count = s.petals.unwrap_or(5).clamp(3, 10);
     let rows = if study { 10 } else { 3 };
     let cols = if study { 24 } else { 6 };
@@ -266,7 +274,7 @@ pub(super) fn lobed_bell(m: &mut Mesh, s: &Species, base: V, direction: V, size:
             root - side * size * 0.26,
             root + side * size * 0.26,
             root + (d * 0.61 + n * 0.39) * size,
-            s.foliage,
+            foliage,
         );
         let point = |i: usize, j: usize| {
             let t = i as f32 / rows as f32;

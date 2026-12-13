@@ -43,3 +43,37 @@ fn growth_plates() {
         }
     }
 }
+
+/// Check silhouettes without species labels, differences in framing, or
+/// identifying fruit. Keep angle, season and seed fixed across revisions.
+#[test]
+#[ignore = "writes tree comparison sheets to target/"]
+fn crown_plates() {
+    const N: usize = 352;
+    let catalog = Catalog::embedded();
+    std::fs::create_dir_all("target").unwrap();
+    let ids = [
+        "arrayan", "quillay", "peumo", "boldo", "coigue", "lenga", "roble", "nirre",
+    ];
+    for (view, seed, angle, season) in [
+        ("crown", 87, -0.47, Season::Spring),
+        ("reverse", 321, 1.53, Season::Summer),
+        ("winter", 87, -0.47, Season::Winter),
+    ] {
+        let mut plate = RgbImage::new(4 * N as u32, 2 * N as u32);
+        for (i, id) in ids.iter().enumerate() {
+            let s = catalog.get(id).unwrap();
+            let portrait = mesh::specimen::<N>(Some(s), season, 8., angle, seed);
+            for (j, pixel) in portrait.pixels.iter().enumerate() {
+                let [r, g, b, a] = pixel.to_array();
+                let color = if a == 0 { [241, 244, 237] } else { [r, g, b] };
+                plate.put_pixel(
+                    ((i % 4) * N + j % N) as u32,
+                    ((i / 4) * N + j / N) as u32,
+                    Rgb(color),
+                );
+            }
+        }
+        plate.save(format!("target/trees-{view}.png")).unwrap();
+    }
+}

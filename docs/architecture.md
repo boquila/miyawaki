@@ -21,7 +21,7 @@ Edit the species in [plants.json](../data/plants.json) and press **F5**. Keep th
     "branches_per_year": 2,
     "branch_life_years": 6.5,
     "crown_opening_years": 8,
-    "branch_rise": 0.59,
+    "branch_rise": 0.48,
     "leaf_length_cm": 3,
     "leaf_width_cm": 1.75
   }
@@ -42,6 +42,11 @@ All fields in `growth` are optional. Start with `height_m` and `spread_m`. They 
 | `bud_delay_years` | Delay from node formation to a long lateral branch. Default 0.38 years plus a seeded offset of up to 0.12. Secondary branches wait for the corresponding parent segment and the same base delay. |
 | `branch_life_years` | Typical time to retirement of a primary axis. Default 7. Lower nursery branches retire earlier. Foliage thins in the last 1.35 years and then the limb drops. Dead snags and wounds are omitted. |
 | `crown_opening_years`, `branch_rise` | Duration of the transition to the later habit, and the typical fraction of remaining leader height that a scaffold rises. Both affect future extensions. A larger rise makes branches more upright. |
+| `crown_widest_at` | Relative height where the upper crown begins to narrow. Accepts 0.25 to 0.85. Omit for the default envelope. |
+| `leader_wave`, `basal_splay` | Lateral bend amplitude as a fraction of crown radius (0–0.38) and outward lean per metre of stem extension near the base (0–0.65). Strong bends use an intermediate section that preserves earlier branch junctions. |
+| `branch_girth` | Radius multiplier for scaffold branches, 0.5–1.65. The root collar retains its own calibration. |
+| `spray_depth` | Vertical thickness multiplier for foliage on side branches, 0.35–1.5. Smaller values make flatter tiers. |
+| `secondary_drop` | Downward deflection of outer secondary branches as a fraction of height, 0–0.26. Develops over 2.5 years and inclines the outer leaves. |
 | `leaf_length_cm`, `leaf_width_cm` | Blade length and full width. See the [34-species measurement table](leaf-dimensions.md). Close shoots limit leaves to the available space. Exposed crown clusters magnify some blades to represent overlapping foliage. |
 | `leaf_life_years` | Retention of leaves on dated annual shoots, or the life of a palm frond. Season settings can remove leaves earlier. Interior foliage and distant crowns simplify this history. |
 | `shoot` | Optional node and lateral model for opposite leaves. See the arrayán example below. |

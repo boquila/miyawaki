@@ -8,6 +8,7 @@ mod rosette;
 pub use macro_view::blossom;
 mod shrubs;
 
+use super::Seasonal;
 use super::shapes::{Color, Random, limb, mix, radial, shade};
 use crate::catalog::{Inflorescence as Head, LeafShape, Phyllotaxis, Species};
 use crate::mesh::Mesh;
@@ -162,7 +163,7 @@ fn bud(m: &mut Mesh, base: Vec3, tip: Vec3, width: f32, c: Color) {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn grass(
     m: &mut Mesh,
-    s: &Species,
+    s: &Seasonal<'_>,
     h: f32,
     r: f32,
     year: f32,
@@ -333,7 +334,7 @@ mod tests {
                 m.vertices.clear();
                 draw(
                     &mut m,
-                    &s,
+                    &Seasonal::new(&s, crate::catalog::Season::Spring, step as f32 * 0.5),
                     1.,
                     0.4,
                     step as f32 * 0.5,
@@ -388,7 +389,16 @@ mod tests {
             };
             let render = |year| {
                 let mut m = Mesh::default();
-                draw(&mut m, s, 1., 0.4, year, &mut Random::new(73), 1., None);
+                draw(
+                    &mut m,
+                    &Seasonal::new(s, crate::catalog::Season::Spring, year),
+                    1.,
+                    0.4,
+                    year,
+                    &mut Random::new(73),
+                    1.,
+                    None,
+                );
                 m.vertices
             };
             let middle = render(4.);
@@ -469,7 +479,16 @@ mod tests {
         s.flowers_per_cluster = Some(6);
         let vertices = |s: &Species, bloom| {
             let mut mesh = Mesh::default();
-            grass(&mut mesh, s, 1., 0.4, 6., &mut Random::new(17), 1., bloom);
+            grass(
+                &mut mesh,
+                &Seasonal::new(s, crate::catalog::Season::Spring, 6.),
+                1.,
+                0.4,
+                6.,
+                &mut Random::new(17),
+                1.,
+                bloom,
+            );
             mesh.vertices
         };
         let bloom = Some(POLLEN);

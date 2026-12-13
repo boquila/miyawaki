@@ -8,7 +8,7 @@ use glam::vec3;
 #[allow(clippy::too_many_arguments)]
 pub(in super::super) fn shrub(
     m: &mut Mesh,
-    s: &Species,
+    s: &Seasonal<'_>,
     h: f32,
     r: f32,
     year: f32,
@@ -275,7 +275,7 @@ pub(in super::super) fn shrub(
                 let d = radial(a);
                 cluster(m, s, start, d, rad, color);
             }
-            if let Some(fruit) = &s.fruit
+            if let Some(fruit) = s.fruit
                 && maturity > 0.90
                 && (j == 1 || (j == 0 && s.inflorescence != Head::Raceme))
             {
@@ -299,7 +299,7 @@ pub(in super::super) fn shrub(
     }
 }
 
-fn cluster(m: &mut Mesh, s: &Species, origin: Vec3, dir: Vec3, scale: f32, c: Color) {
+fn cluster(m: &mut Mesh, s: &Seasonal<'_>, origin: Vec3, dir: Vec3, scale: f32, c: Color) {
     use Head::*;
     let axis = match s.inflorescence {
         _ if s.floral_detail == FloralDetail::Urn
@@ -486,7 +486,7 @@ fn rosette(m: &mut Mesh, p: Vec3, n: Vec3, r: f32, count: u8, c: Color) {
 
 /// The four-part pendant form has a red hypanthium, reflexed sepals,
 /// a separate bell of petals, exserted stamens and a long central style.
-fn lantern(m: &mut Mesh, s: &Species, p: Vec3, d: Vec3, r: f32, c: Color) {
+fn lantern(m: &mut Mesh, s: &Seasonal<'_>, p: Vec3, d: Vec3, r: f32, c: Color) {
     let throat = p + (d * 0.19 - UP * 0.97) * r;
     let end = throat - UP * r * 1.04;
     let inner = s.flower_center.unwrap_or(c);

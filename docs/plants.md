@@ -41,7 +41,8 @@ The design draws on PlantStudio’s separate controls for [leaf arrangement and 
 | Input | Meaning |
 |---|---|
 | `architecture` | Branch layout. Choose `Standard`, `MultiStem`, `Umbrella`, `Open` or `Layered`. |
-| `bark_pattern`, `bark_accent` | Choose `Smooth`, `Mottled` or `Fissured` and an optional contrasting RGB color. |
+| `bark_pattern`, `bark_accent`, `twig_bark` | Choose `Smooth`, `Mottled`, `Exfoliating` or `Fissured`. Optionally set a contrasting RGB color and a separate color for thin branches. |
+| `leaf_margin` | Choose `Standard` (default), `Revolute` for rolled-under edges, `Undulate` for waves, `PairedCrenate` for paired rounded teeth or `Biserrate` for two sizes of teeth. The close 3D leaves use a few representative teeth per side. |
 | `phyllotaxis` | Leaf arrangement. Choose `Alternate`, `Opposite`, `Basal` or `Whorled`. Alternate also covers spiral placement. Araucaria has whorled branches and spirally attached leaves. |
 | `leaf_shape` | Choose `Oval`, `Lanceolate`, `Linear`, `Round`, `Lobed`, `Compound`, `Scale`, `Needle`, `Strap`, `Heart` or `Spiny`. Pick the most recognizable trait if several apply. |
 | `bipinnate` | Use `true` for twice-divided foliage on a `Compound` leaf. The close-up draws paired pinnae carrying smaller leaflets, as in [espino](https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&epi=186&id=122228) and [fuinque](https://www.chilebosque.cl/fac/fac_lomatia_ferruginea.html). The twig diagram represents the opposite upper leaves of fuinque. Counts are schematic. |

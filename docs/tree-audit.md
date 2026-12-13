@@ -39,6 +39,16 @@ The fruit studies distinguish [dark berries on arrayán](https://cifag.cl/wp-con
 
 ## Repeating the checks
 
+Run `cargo test --release --lib crown_plates -- --ignored` to compare eight trees in `target/trees-crown.png`, `target/trees-reverse.png` and `target/trees-winter.png`. Each is eight years after planting and individually framed. Spring and winter share a placement seed. Summer changes both seed and angle.
+
+The upper row shows arrayán, quillay, peumo and boldo. The lower row shows coigüe, lenga, roble and ñirre. These plates help catch overly similar silhouettes. They provide no expert recognition score.
+
+- [Arrayán](https://www.chilebosque.cl/fac/fac_luma_apiculata.html) has peeling cinnamon bark, light exposed areas and brown side twigs. Its multiple stems spread near the ground. [Quillay](https://www.corma.cl/wp-content/uploads/2024/04/Guia-de-Campo-Arboles-de-Santiago-2023-para-PDF-baja-1.pdf#page=82) carries a spreading crown on a more upright grey trunk.
+- [Peumo](https://www.corma.cl/wp-content/uploads/2024/04/Guia-de-Campo-Arboles-de-Santiago-2023-para-PDF-baja-1.pdf#page=69) has ascending primary branches and somewhat drooping secondary branches. The lighter undersides of [slightly wavy blades](https://expedientes.mma.gob.cl/storage/2025/05/30/expedientes/pdf/doc_6_20250530141839.pdf#page=243) show through dark foliage. [Boldo](https://www.chilebosque.cl/fac/fac_peumus_boldus.html) keeps more low branches and carries blunt, paired leaves with rolled edges.
+- [Coigüe](https://chilebosque.cl/fac/fac_nothofagus_dombeyi.html) has strong horizontal branches. [Lenga](https://www.chilebosque.cl/fac/fac_nothofagus_pumilio.html) has thick ascending branches and rounded pairs of teeth. [Roble](https://www.chilebosque.cl/fac/fac_nothofagus_obliqua.html) has a pale smooth juvenile trunk and asymmetric leaves with irregular double teeth. The park models young trees, so the bark stays pale through year ten. Ñirre has a more sinuous leader.
+
+The [architecture controls](architecture.md) express these descriptions. The numeric amounts of branch curvature, foliage depth, bark contrast and droop are art direction. The sources establish qualitative traits and do not calibrate those coefficients.
+
 Run `cargo test --lib models` after changing tree geometry. Tests compare growth dimensions with the data, check finite vertices across seasons and verify that the bare branch geometry remains present in the flowering tree.
 
 For a visual check, compare arrayán with boldo, maitén with fuinque, and coigüe with alerce. Turn the model around to inspect the branch junctions. Scrub roble through autumn and winter at the same age. The foliage should fall away while the leader and fine branches stay fixed.

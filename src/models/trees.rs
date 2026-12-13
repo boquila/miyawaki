@@ -1,7 +1,8 @@
 use std::f32::consts::TAU;
 
+use super::Seasonal;
 use super::shapes::{Color, Random, crown, limb, mix, radial, shade};
-use crate::catalog::{Architecture, Form, LeafShape, Species};
+use crate::catalog::{Architecture, Form, LeafShape};
 use crate::mesh::Mesh;
 use glam::{Vec3 as V, vec3};
 
@@ -17,7 +18,7 @@ use stem::Stem;
 /// Dimensions are always the full crown envelope. Dropping leaves never
 /// shrinks the wood or reseeds it, even when flowers are also present.
 struct Tree<'a> {
-    s: &'a Species,
+    s: Seasonal<'a>,
     h: f32,
     r: f32,
     trunk: f32,
@@ -31,7 +32,7 @@ struct Tree<'a> {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn broadleaf(
     m: &mut Mesh,
-    s: &Species,
+    s: &Seasonal<'_>,
     h: f32,
     r: f32,
     age: f32,
@@ -47,7 +48,7 @@ pub(super) fn broadleaf(
     let seed = id_hash ^ rng.range(1., 1e8) as u32;
     let mut skeleton = Random::new(seed);
     let tree = Tree {
-        s,
+        s: *s,
         h,
         r,
         seed,
@@ -77,7 +78,7 @@ impl Tree<'_> {
 }
 
 /// Araucaria-like spokes terminating in upturned, scale-leaved branchlets.
-pub(super) fn whorled(m: &mut Mesh, s: &Species, h: f32, r: f32, year: f32, rng: &mut Random) {
+pub(super) fn whorled(m: &mut Mesh, s: &Seasonal<'_>, h: f32, r: f32, year: f32, rng: &mut Random) {
     let y = V::Y * h;
     let trunk = h * 0.019;
     let mut phase = rng.range(0., TAU);
@@ -185,7 +186,7 @@ pub(super) fn whorled(m: &mut Mesh, s: &Species, h: f32, r: f32, year: f32, rng:
 }
 
 /// Feather-shaped palm fronds. Each leaf has a curved ridge with paired pinnae.
-pub(super) fn palm(m: &mut Mesh, s: &Species, h: f32, r: f32, year: f32, rng: &mut Random) {
+pub(super) fn palm(m: &mut Mesh, s: &Seasonal<'_>, h: f32, r: f32, year: f32, rng: &mut Random) {
     let stem = V::Y * h * (0.038 + year * 0.004);
     let trunk = (h * 0.038).min(r * 0.10);
     limb(m, V::ZERO, stem, trunk, trunk * 0.83, 10, s.bark);
@@ -323,12 +324,12 @@ pub(super) fn palm(m: &mut Mesh, s: &Species, h: f32, r: f32, year: f32, rng: &m
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::{Catalog, Group};
+    use crate::catalog::{Catalog, Group, Season, Species};
 
     fn tree(s: &Species, year: f32) -> Tree<'_> {
         let (h, d) = s.size(year);
         Tree {
-            s,
+            s: Seasonal::new(s, Season::Spring, year),
             year,
             seed: 87,
             h,
@@ -375,6 +376,40 @@ mod tests {
     }
 
     #[test]
+    fn species_traits_change_silhouettes_without_editing_size_or_identity() {
+        let c = Catalog::embedded();
+        let draw = |s: &Species, wood| {
+            let mut m = Mesh::default();
+            m.close = true;
+            crate::models::display(&mut m, s, 8., 87, wood);
+            m.vertices
+        };
+        for id in ["peumo", "boldo", "lenga", "roble"] {
+            let s = c.get(id).unwrap();
+            let mut edited = s.clone();
+            edited.leaf_margin = crate::catalog::LeafMargin::Standard;
+            assert!(
+                draw(s, false) != draw(&edited, false),
+                "{id} needs a distinctive margin"
+            );
+            assert!(
+                draw(s, true) == draw(&edited, true),
+                "{id} leaf setting changed wood"
+            );
+        }
+        let s = c.get("arrayan").unwrap();
+        let mut edited = s.clone();
+        edited.growth.basal_splay = None;
+        edited.growth.leader_wave = None;
+        assert_ne!(
+            tree(s, 8.).leader(1).at(2.5),
+            tree(&edited, 8.).leader(1).at(2.5)
+        );
+        assert_eq!(s.size(8.), edited.size(8.));
+        assert!(draw(s, true) != draw(&edited, true));
+    }
+
+    #[test]
     fn species_parameters_control_branching_independently_of_size() {
         let catalog = Catalog::embedded();
         let mut s = catalog.get("boldo").unwrap().clone();
@@ -412,7 +447,14 @@ mod tests {
         let vertices = |s: &Species, year| {
             let mut m = Mesh::default();
             let (h, d) = s.size(year);
-            palm(&mut m, s, h, d * 0.5, year, &mut Random::new(87));
+            palm(
+                &mut m,
+                &Seasonal::new(s, Season::Spring, year),
+                h,
+                d * 0.5,
+                year,
+                &mut Random::new(87),
+            );
             m.vertices
         };
         let early = vertices(&s, 1.);
@@ -473,7 +515,7 @@ mod tests {
                 let mut m = Mesh::default();
                 broadleaf(
                     &mut m,
-                    s,
+                    &Seasonal::new(s, Season::Spring, 6.),
                     h,
                     d * 0.5,
                     0.6,

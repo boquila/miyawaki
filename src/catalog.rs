@@ -51,7 +51,17 @@ pub enum Bark {
     #[default]
     Smooth,
     Mottled,
+    Exfoliating,
     Fissured,
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum LeafMargin {
+    #[default]
+    Standard,
+    Revolute,
+    Undulate,
+    PairedCrenate,
+    Biserrate,
 }
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
 pub enum Phyllotaxis {
@@ -171,6 +181,7 @@ pub struct Species {
     pub foliage: [u8; 3],
     pub accent: [u8; 3],
     pub bark: [u8; 3],
+    pub twig_bark: Option<[u8; 3]>,
     pub leaf_underside: Option<[u8; 3]>,
     pub leaf_vein: Option<[u8; 3]>,
     pub petiole: Option<[u8; 3]>,
@@ -184,6 +195,8 @@ pub struct Species {
     pub growth: Growth,
     #[serde(default)]
     pub bark_pattern: Bark,
+    #[serde(default)]
+    pub leaf_margin: LeafMargin,
     pub bark_accent: Option<[u8; 3]>,
     #[serde(default)]
     pub phyllotaxis: Phyllotaxis,
@@ -240,6 +253,9 @@ pub struct Species {
 }
 
 impl Species {
+    pub fn twig_color(&self) -> [u8; 3] {
+        self.twig_bark.unwrap_or(self.bark)
+    }
     // Uncalibrated tree reproduction is a seasonal illustration. Leave
     // newly installed nursery stock vegetative for the first three years.
     pub fn bloom_start(&self) -> u16 {

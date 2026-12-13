@@ -18,10 +18,10 @@ impl Tree<'_> {
     ) {
         let mut rng = Random::new(source.range(1., 1e8) as u32);
         let fullness = self.leafiness;
-        if fullness <= 0. && self.bloom.is_none() && self.s.fruit_in(m.season).is_none() {
+        if fullness <= 0. && self.bloom.is_none() && self.s.fruit.is_none() {
             return;
         }
-        let s = self.s;
+        let s = &self.s;
         let color = shade(
             mix(s.foliage, s.accent, rng.range(0., 0.38)),
             0.85 + t * 0.21,
@@ -43,6 +43,8 @@ impl Tree<'_> {
                 0.31
             } else if m.close {
                 0.29
+            } else if s.leaf_shape != LeafShape::Scale {
+                0.81 - 0.25 * self.year.min(1.)
             } else {
                 0.81
             };
@@ -64,6 +66,18 @@ impl Tree<'_> {
             if s.leaf_shape != LeafShape::Scale && self.year > 0. {
                 let mut inner = self.stream(angle.to_bits());
                 let rays = if m.close { 24 } else { 9 };
+                let half_width = if m.close {
+                    0.16
+                } else {
+                    s.blade_ratio(0.32).clamp(0.14, 0.44) * 0.63
+                };
+                let nodes: &[f32] = if m.close {
+                    &[1. / 7., 2. / 7., 3. / 7., 4. / 7., 5. / 7., 6. / 7.]
+                } else if s.phyllotaxis == Phyllotaxis::Opposite {
+                    &[0.5, 0.5, 0.75]
+                } else {
+                    &[0.25, 0.5, 0.75]
+                };
                 for i in 0..rays {
                     let d = radial(angle + i as f32 * super::GOLDEN_ANGLE);
                     let slope = inner.range(-0.88, 0.93);
@@ -74,18 +88,25 @@ impl Tree<'_> {
                     } else {
                         1.
                     };
-                    let axis = v * size * inner.range(0.51, 0.94) * self.year.min(1.) * girth;
+                    // The park has fewer triangles. Keep them on the visible
+                    // surface instead of burying the blades inside the core.
+                    let reach = if m.close {
+                        inner.range(0.51, 0.94)
+                    } else {
+                        inner.range(0.82, 1.04)
+                    };
+                    let axis = v * size * reach * self.year.min(1.) * girth;
                     let tint = shade(color, inner.range(0.76, 1.08) + slope * 0.12);
-                    let n = if m.close { 6 } else { 3 };
-                    for j in 0..n {
-                        let amount = (j as f32 + 1.) / (n + 1) as f32;
+                    let edge = side.cross(v) * size * half_width;
+                    let highlight = shade(tint, 1.18);
+                    for (j, &amount) in nodes.iter().enumerate() {
                         let base = center + axis * amount * 0.74;
                         let turn = side * if j % 2 == 0 { 1. } else { -1. };
                         let point = base + axis * 0.35 + turn * size * 0.24;
-                        let edge = turn.cross(v) * size * 0.16;
+                        let edge = if j % 2 == 0 { edge } else { -edge };
                         let mid = base.lerp(point, 0.48);
                         m.tri(base, mid + edge, point, tint);
-                        m.tri(base, mid - edge, point, shade(tint, 1.18));
+                        m.tri(base, mid - edge, point, highlight);
                     }
                 }
             }
@@ -103,7 +124,7 @@ impl Tree<'_> {
             let len = radius.max_element() * rng.range(0.08, 0.84);
             rng.range(0., 1.) < profile.reproductive_probability[profile.class(len)]
         });
-        if let Some(fruit) = s.fruit_in(m.season)
+        if let Some(fruit) = s.fruit
             && fertile
             && t > 0.04
         {
@@ -264,10 +285,18 @@ impl Tree<'_> {
     }
 
     fn flowers(&self, m: &mut Mesh, tip: V, axis: V, u: V, color: Color) {
-        let s = self.s;
+        let s = &self.s;
         let size = self.r.min(self.h * 0.42).min(1.4) * 0.037 * s.flower_scale.clamp(0.28, 1.65);
         if s.floral_detail == crate::catalog::FloralDetail::LobedBell {
-            crate::models::details::lobed_bell(m, s, tip, axis * 0.18 - V::Y, size, false);
+            crate::models::details::lobed_bell(
+                m,
+                s,
+                s.foliage,
+                tip,
+                axis * 0.18 - V::Y,
+                size,
+                false,
+            );
             return;
         }
         let count = s.flowers_per_cluster.unwrap_or(2).clamp(1, 8);

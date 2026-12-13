@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) fn draw(
     m: &mut Mesh,
-    s: &Species,
+    s: &Seasonal<'_>,
     h: f32,
     r: f32,
     phase: f32,
@@ -93,7 +93,7 @@ fn strap(m: &mut Mesh, anchor: Vec3, mid: Vec3, tip: Vec3, width: Vec3, c: Color
 
 /// A branching Puya clump produces small basal rosettes at different
 /// times. Only the leading rosette carries a flowering stalk in this model.
-fn offsets(m: &mut Mesh, s: &Species, h: f32, r: f32, phase: f32, cohorts: &Cohorts) {
+fn offsets(m: &mut Mesh, s: &Seasonal<'_>, h: f32, r: f32, phase: f32, cohorts: &Cohorts) {
     let count = if s.architecture == crate::catalog::Architecture::Open {
         2
     } else {
@@ -128,7 +128,15 @@ fn offsets(m: &mut Mesh, s: &Species, h: f32, r: f32, phase: f32, cohorts: &Coho
     }
 }
 
-fn stalk(m: &mut Mesh, s: &Species, h: f32, r: f32, phase: f32, color: Color, cohorts: &Cohorts) {
+fn stalk(
+    m: &mut Mesh,
+    s: &Seasonal<'_>,
+    h: f32,
+    r: f32,
+    phase: f32,
+    color: Color,
+    cohorts: &Cohorts,
+) {
     let open = s.architecture == crate::catalog::Architecture::Open;
     let radius = (0.12 * r * s.flower_scale).min(h * 0.24).min(r * 0.36);
     let c = s.scape.unwrap_or_else(|| shade(s.foliage, 1.14));

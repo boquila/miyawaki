@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) fn draw(
     m: &mut Mesh,
-    s: &Species,
+    s: &Seasonal<'_>,
     h: f32,
     r: f32,
     phase: f32,

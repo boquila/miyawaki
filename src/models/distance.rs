@@ -80,7 +80,9 @@ impl Proxy<'_> {
             0.1 + 0.15 * open
         };
         // The widest part of an umbrella crown climbs and flattens with age.
-        let shoulder = if !tree {
+        let shoulder = if let Some(widest) = s.growth.crown_widest_at {
+            0.43 + (widest - 0.43) * open
+        } else if !tree {
             0.42 + open * if umbrella { 0.24 } else { 0.06 }
         } else if cone {
             0.27 + 0.32 * rise + 0.08 * open
@@ -194,7 +196,11 @@ impl Proxy<'_> {
                     m,
                     &mut leaves,
                     tip,
-                    vec3(width, y.y * extent * retain * growth, width),
+                    vec3(
+                        width,
+                        y.y * extent * retain * growth * s.growth.spray_depth.unwrap_or(1.),
+                        width,
+                    ),
                     tint,
                 );
                 if s.form == Form::Weeping {

@@ -3,7 +3,7 @@ use super::*;
 #[allow(clippy::too_many_arguments)]
 pub(in super::super) fn flower(
     m: &mut Mesh,
-    s: &Species,
+    s: &Seasonal<'_>,
     h: f32,
     r: f32,
     year: f32,
@@ -384,7 +384,7 @@ fn lyrate(m: &mut Mesh, base: Vec3, tip: Vec3, w: Vec3, c: Color) {
     leaf(m, LeafShape::Round, base + axis * 0.72, tip, w * 0.82, c);
 }
 
-fn curled_cyme(m: &mut Mesh, s: &Species, apex: Vec3, d: Vec3, r: f32, c: Color) {
+fn curled_cyme(m: &mut Mesh, s: &Seasonal<'_>, apex: Vec3, d: Vec3, r: f32, c: Color) {
     let stem = s.scape.unwrap_or(s.foliage);
     let n = s.flowers_per_cluster.unwrap_or(7).clamp(4, 12);
     let radius = r * 1.74;
@@ -427,7 +427,7 @@ fn curled_cyme(m: &mut Mesh, s: &Species, apex: Vec3, d: Vec3, r: f32, c: Color)
     }
 }
 
-fn corolla(m: &mut Mesh, s: &Species, root: Vec3, d: Vec3, r: f32, c: Color) {
+fn corolla(m: &mut Mesh, s: &Seasonal<'_>, root: Vec3, d: Vec3, r: f32, c: Color) {
     use Head::*;
     let kind = s.inflorescence;
     let n = s
@@ -588,7 +588,7 @@ fn corolla(m: &mut Mesh, s: &Species, root: Vec3, d: Vec3, r: f32, c: Color) {
 /// Large pleated Gunnera leaves have toothed lobes and stout, separate petioles.
 fn palmately_lobed(
     m: &mut Mesh,
-    s: &Species,
+    s: &Seasonal<'_>,
     h: f32,
     r: f32,
     phase: f32,
