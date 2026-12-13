@@ -1,10 +1,6 @@
 //! Editable boundaries and relative mix weights are the source of truth.
 //! A deterministic realization can be discarded and regenerated at any time.
-use crate::{
-    catalog::Catalog,
-    park::{Item, Park},
-    terrain::path_profile,
-};
+use crate::{catalog::Catalog, park::Park, terrain::path_profile};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
 
@@ -239,14 +235,8 @@ pub struct Plant {
     pub seed: u32,
 }
 impl Plant {
-    pub fn item(self, c: &Catalog) -> Item {
-        Item {
-            id: c.plants[self.species].id.clone(),
-            x: self.at[0],
-            z: self.at[1],
-            yaw: unit(self.seed ^ 56) * std::f32::consts::TAU,
-            seed: self.seed,
-        }
+    pub fn yaw(self) -> f32 {
+        unit(self.seed ^ 56) * std::f32::consts::TAU
     }
 }
 #[derive(Clone, Default)]

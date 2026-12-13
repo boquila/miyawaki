@@ -8,6 +8,7 @@ use crate::{
     planting::{Plan, Plant, Site},
 };
 use glam::{Vec3, vec3};
+use std::sync::Arc;
 
 mod builder;
 pub use builder::Builder;
@@ -80,7 +81,8 @@ enum Detail {
 struct Layout {
     scope: Scope,
     sampled: bool,
-    draws: Vec<(Plant, Detail)>,
+    plants: Arc<Vec<Plant>>,
+    details: Vec<Detail>,
 }
 
 impl Layout {
@@ -125,7 +127,8 @@ impl Layout {
             .map(|n| (min_share as f32 / (*n).max(1) as f32 + retain).min(1.))
             .collect();
         let mut budget = DetailBudget::default();
-        let mut draws = Vec::with_capacity(visible.len().min(42_000));
+        let mut plants = Vec::with_capacity(visible.len().min(42_000));
+        let mut details = Vec::with_capacity(plants.capacity());
         let mut sampled = false;
         for (index, (d, plant)) in visible.into_iter().enumerate() {
             let close = (!scope.laptop && scope.radius == 0.)
@@ -142,12 +145,14 @@ impl Layout {
             } else {
                 Detail::Proxy(mid)
             };
-            draws.push((plant, detail));
+            plants.push(plant);
+            details.push(detail);
         }
         Self {
             scope,
             sampled,
-            draws,
+            plants: Arc::new(plants),
+            details,
         }
     }
 
@@ -171,11 +176,12 @@ impl Layout {
             scene.shadow_center = scope.center;
         }
         scene.sampled = self.sampled;
-        scene.generated.extend(self.draws.iter().map(|(p, _)| *p));
-        let draw = |mesh: &mut Mesh, _i: usize, &(plant, detail): &(Plant, Detail)| match detail {
+        // Share the immutable picking list across all ages of this layout.
+        scene.generated = self.plants.clone();
+        let draw = |mesh: &mut Mesh, i: usize, &plant: &Plant| match self.details[i] {
             Detail::Full(close) => {
                 mesh.close = close;
-                mesh.item(&plant.item(cat), cat, year);
+                mesh.generated(plant, cat, year);
                 mesh.close = false;
             }
             Detail::Proxy(mid) => models::proxy(
@@ -190,12 +196,14 @@ impl Layout {
         // The high-detail models are at the front of the list. Split them up
         // finely, then process distant plants in longer strips.
         let foreground = self
-            .draws
+            .plants
             .len()
             .min(if scope.radius == 0. { 180 } else { 165 });
-        let (near, far) = self.draws.split_at(foreground);
+        let (near, far) = self.plants.split_at(foreground);
         scene.append_batches(&mut scratch.near, near, 1, draw);
-        scene.append_batches(&mut scratch.far, far, 64, draw);
+        scene.append_batches(&mut scratch.far, far, 64, |mesh, i, plant| {
+            draw(mesh, i + foreground, plant)
+        });
     }
 }
 

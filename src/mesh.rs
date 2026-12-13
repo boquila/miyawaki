@@ -4,7 +4,7 @@ use crate::{
     park::{BENCH, Item, Park},
     terrain,
 };
-use glam::{Quat, Vec3, vec3};
+use glam::{Quat, Vec3, Vec3A, vec3};
 use rayon::prelude::*;
 use std::ops::Range;
 
@@ -46,11 +46,16 @@ impl Mesh {
         }
     }
     pub fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, color: [u8; 3]) {
-        let mut n = self.rotation * (b - a).cross(c - a).normalize_or_zero();
+        // Keep normals in glam's aligned SIMD type through rotation and
+        // lighting. The packed scene vertex remains 16 bytes.
+        let mut n = self.rotation
+            * Vec3A::from(b - a)
+                .cross(Vec3A::from(c - a))
+                .normalize_or_zero();
         if n.y < 0. {
             n = -n;
         }
-        let light = 0.74 + 0.34 * n.dot(self.season.sun()).max(0.) + 0.065 * n.y;
+        let light = 0.74 + 0.34 * n.dot(Vec3A::from(self.season.sun())).max(0.) + 0.065 * n.y;
         let gain = light * (COLOR_SCALE / 255.);
         let [r, g, bv] = color.map(|channel| (channel as f32 * gain + 0.5) as u32);
         let packed = f32::from_bits(r | (g << 10) | (bv << 20));
@@ -69,12 +74,23 @@ impl Mesh {
         } else if let Some(s) = cat.get(&item.id) {
             models::plant(self, s, year, item.seed);
         }
+        self.place(start, item.center());
+        start..self.vertices.len()
+    }
+
+    pub(crate) fn generated(&mut self, plant: crate::planting::Plant, cat: &Catalog, year: f32) {
+        let start = self.vertices.len();
+        self.rotation = Quat::from_rotation_y(plant.yaw());
+        models::plant(self, &cat.plants[plant.species], year, plant.seed);
+        self.place(start, vec3(plant.at[0], 0., plant.at[1]));
+    }
+
+    fn place(&mut self, start: usize, center: Vec3) {
         for v in &mut self.vertices[start..] {
-            let p = self.rotation * position(v) + item.center();
+            let p = self.rotation * Vec3A::from_slice(v) + Vec3A::from(center);
             v[..3].copy_from_slice(&p.to_array());
         }
         self.rotation = Quat::IDENTITY;
-        start..self.vertices.len()
     }
 }
 fn position(v: &Vertex) -> Vec3 {
@@ -94,7 +110,7 @@ pub struct Scene {
     pub mesh: Mesh,
     pub site: crate::planting::Site,
     pub sampled: bool,
-    pub generated: Vec<crate::planting::Plant>,
+    pub generated: std::sync::Arc<Vec<crate::planting::Plant>>,
     pub scope: crate::landscape::Scope,
     pub shadow_extent: f32,
     pub shadow_center: Vec3,
@@ -113,24 +129,33 @@ impl Scene {
         emit: impl Fn(&mut Mesh, usize, &T) + Sync,
     ) {
         let season = self.mesh.season;
-        buffers.resize_with(data.len().div_ceil(batch), Vec::new);
-        let chunks: Vec<_> = data
-            .par_chunks(batch)
+        // A short final batch must leave the preceding full batch's
+        // allocations available for the next year. Merge only active slots.
+        let n = data.len().div_ceil(batch);
+        if n > buffers.len() {
+            buffers.resize_with(n, Vec::new);
+        }
+        let buffers = &mut buffers[..n];
+        // Fill disjoint slices of the final picking table directly. Each
+        // batch records local ranges until the merge knows its offset.
+        let first = self.items.len();
+        self.items.resize(first + data.len(), 0..0);
+        let ranges = &mut self.items[first..];
+        data.par_chunks(batch)
             .zip(buffers.par_iter_mut())
+            .zip(ranges.par_chunks_mut(batch))
             .enumerate()
-            .map(|(i, (group, buffer))| {
+            .for_each(|(i, ((group, buffer), ranges))| {
                 let mut mesh = Mesh::new(season);
                 mesh.vertices = std::mem::take(buffer);
                 mesh.vertices.clear();
-                let mut ends = Vec::with_capacity(group.len());
-                for (j, t) in group.iter().enumerate() {
+                for (j, (t, range)) in group.iter().zip(ranges).enumerate() {
+                    let start = mesh.vertices.len();
                     emit(&mut mesh, i * batch + j, t);
-                    ends.push(mesh.vertices.len());
+                    *range = start..mesh.vertices.len();
                 }
                 *buffer = mesh.vertices;
-                ends
-            })
-            .collect();
+            });
         self.mesh.vertices.reserve_exact({
             // Leave room for new terminal shoots on the next frames.
             let extra: usize = buffers.iter().map(Vec::len).sum();
@@ -141,13 +166,11 @@ impl Scene {
                 extra
             }
         });
-        self.items.reserve(data.len());
-        for (v, ends) in buffers.iter().zip(chunks) {
+        for (v, group) in buffers.iter().zip(ranges.chunks_mut(batch)) {
             let offset = self.mesh.vertices.len();
-            let mut start = offset;
-            for end in ends {
-                self.items.push(start..offset + end);
-                start = offset + end;
+            for range in group {
+                range.start += offset;
+                range.end += offset;
             }
             self.mesh.vertices.extend_from_slice(v);
         }
@@ -234,7 +257,7 @@ impl Scene {
             shadow_extent: 19.,
             shadow_center: Vec3::ZERO,
             scope,
-            generated: vec![],
+            generated: Default::default(),
             ground_end,
             items: vec![],
             year,
@@ -474,4 +497,60 @@ fn raster<const N: usize>(
         }
     }
     image
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picking_ranges_follow_vertex_order_across_batches() {
+        let mut scene = Scene::default();
+        let mut scratch = Vec::new();
+        // Ground vertices precede the item table. Exercise a partial batch,
+        // zero-length ranges and repeated appends with reused storage.
+        scene.mesh.tri(Vec3::ZERO, Vec3::X, Vec3::Y, [0; 3]);
+        let mut expected = Vec::new();
+        let mut end = 3;
+        for counts in [&[1, 0, 3, 5, 2][..], &[0, 2, 1][..]] {
+            scene.append_batches(&mut scratch, counts, 2, |mesh, _, &count| {
+                for _ in 0..count {
+                    mesh.tri(Vec3::ZERO, Vec3::X, Vec3::Y, [128; 3]);
+                }
+            });
+            for &count in counts {
+                expected.push(end..end + 3 * count);
+                end += 3 * count;
+            }
+        }
+        assert_eq!(scene.items, expected);
+        assert_eq!(scene.mesh.vertices.len(), end);
+        assert_eq!(scratch.len(), 3);
+        assert!(scratch[2].capacity() >= 6);
+    }
+
+    #[test]
+    fn generated_placements_match_manual_geometry_without_a_temporary_item() {
+        let catalog = Catalog::embedded();
+        let p = crate::planting::Plant {
+            species: 0,
+            patch: 1,
+            at: [1.2, -4.],
+            seed: 4932,
+        };
+        let item = Item {
+            id: catalog.plants[p.species].id.clone(),
+            x: p.at[0],
+            z: p.at[1],
+            seed: p.seed,
+            yaw: p.yaw(),
+        };
+        for season in Season::ALL {
+            let mut manual = Mesh::new(season);
+            let mut generated = Mesh::new(season);
+            manual.item(&item, &catalog, 6.5);
+            generated.generated(p, &catalog, 6.5);
+            assert!(manual.vertices == generated.vertices);
+        }
+    }
 }
