@@ -3,13 +3,38 @@ use glam::{Vec3, vec3};
 
 impl Gui {
     pub(super) fn build_scene(&mut self, r: Rect) {
+        self.refresh_scene(r, None);
+    }
+    fn refresh_scene(&mut self, r: Rect, ctx: Option<&Context>) {
         let camera = if self.walking { self.person } else { self.god };
         self.plan.sync(&self.park, &self.catalog);
-        let scope = crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
-        if self.dirty || self.scene.scope != scope {
-            let mut scene = Scene::build(&self.park, &self.catalog, self.year, self.season, scope);
-            scene.populate(&self.plan, &self.catalog, self.year);
-            self.scene = Arc::new(scene);
+        let mut scope =
+            crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
+        scope.laptop = self.graphics.laptop()
+            && self.export.is_none()
+            && self.export_result.is_none()
+            && !self.clean_capture();
+        // A 144 Hz display need not regenerate every branch 144 times per
+        // second. Keep interaction at display rate and bound geometry uploads.
+        // Clicks, pauses, manual scrubbing and exports take the exact path.
+        let year = if self.playing && ctx.is_some() && self.profile.is_none() {
+            let steps = if scope.laptop { 30. } else { 60. };
+            (self.year * steps).floor() / steps
+        } else {
+            self.year
+        };
+        if self.dirty || self.scene.scope != scope || self.scene.year != year {
+            let background = ctx.filter(|_| self.playing || self.scene.year == year);
+            self.scene_builder.update(
+                &mut self.scene,
+                &self.park,
+                &self.catalog,
+                &self.plan,
+                scope,
+                self.season,
+                year,
+                background,
+            );
             self.dirty = false;
         }
     }
@@ -22,7 +47,9 @@ impl Gui {
             self.fit_view(r);
             self.planner.fit = false;
         }
-        self.build_scene(r);
+        if response.clicked() || response.drag_started() || ui.input(|i| i.key_pressed(Key::I)) {
+            self.build_scene(r);
+        }
         let cursor = response.hover_pos();
         let delta = response.drag_delta();
         let shift = ui.input(|i| i.modifiers.shift);
@@ -35,8 +62,12 @@ impl Gui {
             let camera = if self.walking { self.person } else { self.god };
             let pick = cursor
                 .and_then(|pos| {
-                    self.scene
-                        .pick(&self.park, &self.catalog, self.year, camera.ray(r, pos))
+                    self.scene.pick(
+                        &self.park,
+                        &self.catalog,
+                        camera.pick_tolerance(r),
+                        camera.ray(r, pos),
+                    )
                 })
                 .or(self.selected);
             if let Some(k) = pick {
@@ -85,7 +116,7 @@ impl Gui {
                         let pick = self.scene.pick(
                             &self.park,
                             &self.catalog,
-                            self.year,
+                            self.god.pick_tolerance(r),
                             self.god.ray(r, pos),
                         );
                         self.selected = pick.filter(|&i| i < self.park.items.len());
@@ -105,10 +136,12 @@ impl Gui {
                 && !shift
                 && let Some(i) = self.selected
                 && let Some(pos) = ui.input(|i| i.pointer.press_origin())
-                && self
-                    .scene
-                    .pick(&self.park, &self.catalog, self.year, self.god.ray(r, pos))
-                    == Some(i)
+                && self.scene.pick(
+                    &self.park,
+                    &self.catalog,
+                    self.god.pick_tolerance(r),
+                    self.god.ray(r, pos),
+                ) == Some(i)
             {
                 self.moving = Some(self.park.items[i].center() - self.god.ground(r, pos));
                 self.edit();
@@ -141,7 +174,18 @@ impl Gui {
                 self.moving = None;
             }
         }
-        self.build_scene(r);
+        let moving = self.playing
+            || response.dragged()
+            || ui.input(|i| {
+                i.smooth_scroll_delta.y != 0. || self.walking && !i.keys_down.is_empty()
+            });
+        if self.graphics.observe(ui.input(|i| i.time), moving) {
+            self.notify(
+                ui.ctx(),
+                "Switched to Laptop graphics. Change graphics in Park settings.",
+            );
+        }
+        self.refresh_scene(r, Some(ui.ctx()));
         let camera = if self.walking { self.person } else { self.god };
         let mut preview = mesh::Mesh::new(self.season);
         if let (Some(id), Some(pos)) = (&self.brush, cursor)
@@ -227,10 +271,12 @@ impl Gui {
             if delay > 0. {
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_secs_f32(delay));
-            } else if let Some(idx) =
-                self.scene
-                    .pick(&self.park, &self.catalog, self.year, camera.ray(r, pos))
-                && self.selected != Some(idx)
+            } else if let Some(idx) = self.scene.pick(
+                &self.park,
+                &self.catalog,
+                camera.pick_tolerance(r),
+                camera.ray(r, pos),
+            ) && self.selected != Some(idx)
                 && let Some(species) = self
                     .park
                     .items
@@ -273,7 +319,10 @@ impl Gui {
                 left(
                     &p,
                     at + vec2(72., 20.),
-                    format!("{}   ·   I to study", species.status(self.season)),
+                    format!(
+                        "{}   ·   I to study",
+                        species.status(self.season, self.year)
+                    ),
                     12.,
                     GREEN,
                     true,
@@ -577,7 +626,7 @@ impl Gui {
         }
         let mut compare = false;
         if let Some(s) = species {
-            let status = s.status(self.season);
+            let status = s.status(self.season, self.year);
             left(
                 p,
                 pos2(x + 16., y + 211.),
@@ -636,5 +685,34 @@ impl Gui {
         ) {
             self.remove();
         }
+    }
+}
+
+#[cfg(test)]
+mod timing {
+    use super::*;
+
+    #[test]
+    #[ignore = "local release-mode benchmark, see docs/performance.md"]
+    fn rebuild_year() {
+        let mut app = Gui::new(&egui::Context::default(), None);
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1085., 718.));
+        app.build_scene(rect);
+        let mut times = Vec::new();
+        for frame in 0..31 {
+            app.set_year(6. + frame as f32 * 0.02);
+            let start = std::time::Instant::now();
+            app.build_scene(rect);
+            if frame > 2 {
+                times.push(start.elapsed().as_secs_f64() * 1000.);
+            }
+        }
+        times.sort_by(f64::total_cmp);
+        println!(
+            "{} vertices, CPU scene {:.2} ms median, {:.2} ms p95",
+            app.scene.mesh.vertices.len(),
+            times[14],
+            times[26]
+        );
     }
 }

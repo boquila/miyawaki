@@ -5,10 +5,20 @@ use crate::{
     terrain,
 };
 use glam::{Quat, Vec3, vec3};
+use rayon::prelude::*;
 use std::ops::Range;
 
-// GPU vertices are xyz + sunlit RGB, with all dimensions expressed in metres.
-pub type Vertex = [f32; 6];
+// XYZ remain unquantized for picking. The last word carries GL's RGB10_A2
+// layout, with headroom for sunlit values above 1.0. The unused two high
+// bits stay zero, so the bit carrier is always a finite float.
+pub type Vertex = [f32; 4];
+const COLOR_SCALE: f32 = 1023. / 1.25;
+
+fn rgb(v: &Vertex) -> [u8; 3] {
+    let packed = v[3].to_bits();
+    [0, 10, 20]
+        .map(|shift| (((packed >> shift) & 1023) as f32 * (255. / COLOR_SCALE)).round() as u8)
+}
 impl Season {
     pub fn sun(self) -> Vec3 {
         let elevation = match self {
@@ -41,9 +51,11 @@ impl Mesh {
             n = -n;
         }
         let light = 0.74 + 0.34 * n.dot(self.season.sun()).max(0.) + 0.065 * n.y;
-        let [r, g, bv] = color.map(|channel| channel as f32 * light / 255.);
+        let gain = light * (COLOR_SCALE / 255.);
+        let [r, g, bv] = color.map(|channel| (channel as f32 * gain + 0.5) as u32);
+        let packed = f32::from_bits(r | (g << 10) | (bv << 20));
         self.vertices
-            .extend([a, b, c].map(|p| [p.x, p.y, p.z, r, g, bv]));
+            .extend([a, b, c].map(|p| [p.x, p.y, p.z, packed]));
     }
     pub fn quad(&mut self, a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: [u8; 3]) {
         self.tri(a, b, c, color);
@@ -70,6 +82,14 @@ fn position(v: &Vertex) -> Vec3 {
 }
 
 #[derive(Default)]
+pub(crate) struct Scratch {
+    pub vertices: Vec<Vertex>,
+    manual: Vec<Vec<Vertex>>,
+    pub near: Vec<Vec<Vertex>>,
+    pub far: Vec<Vec<Vertex>>,
+}
+
+#[derive(Default)]
 pub struct Scene {
     pub mesh: Mesh,
     pub site: crate::planting::Site,
@@ -80,8 +100,60 @@ pub struct Scene {
     pub shadow_center: Vec3,
     pub ground_end: usize,
     pub items: Vec<Range<usize>>,
+    pub year: f32,
 }
 impl Scene {
+    /// Keep mesh order deterministic across worker counts. Uses larger batches
+    /// for the low-cost distant plants than for the detailed foreground.
+    pub(crate) fn append_batches<T: Sync>(
+        &mut self,
+        buffers: &mut Vec<Vec<Vertex>>,
+        data: &[T],
+        batch: usize,
+        emit: impl Fn(&mut Mesh, usize, &T) + Sync,
+    ) {
+        let season = self.mesh.season;
+        buffers.resize_with(data.len().div_ceil(batch), Vec::new);
+        let chunks: Vec<_> = data
+            .par_chunks(batch)
+            .zip(buffers.par_iter_mut())
+            .enumerate()
+            .map(|(i, (group, buffer))| {
+                let mut mesh = Mesh::new(season);
+                mesh.vertices = std::mem::take(buffer);
+                mesh.vertices.clear();
+                let mut ends = Vec::with_capacity(group.len());
+                for (j, t) in group.iter().enumerate() {
+                    emit(&mut mesh, i * batch + j, t);
+                    ends.push(mesh.vertices.len());
+                }
+                *buffer = mesh.vertices;
+                ends
+            })
+            .collect();
+        self.mesh.vertices.reserve_exact({
+            // Leave room for new terminal shoots on the next frames.
+            let extra: usize = buffers.iter().map(Vec::len).sum();
+            let total = self.mesh.vertices.len() + extra;
+            if total > self.mesh.vertices.capacity() {
+                extra + total / 12
+            } else {
+                extra
+            }
+        });
+        self.items.reserve(data.len());
+        for (v, ends) in buffers.iter().zip(chunks) {
+            let offset = self.mesh.vertices.len();
+            let mut start = offset;
+            for end in ends {
+                self.items.push(start..offset + end);
+                start = offset + end;
+            }
+            self.mesh.vertices.extend_from_slice(v);
+        }
+    }
+
+    #[cfg(test)]
     pub fn build(
         park: &Park,
         cat: &Catalog,
@@ -89,12 +161,59 @@ impl Scene {
         season: Season,
         scope: crate::landscape::Scope,
     ) -> Self {
+        Self::build_reusing(park, cat, year, season, scope, &mut Scratch::default())
+    }
+
+    pub fn build_reusing(
+        park: &Park,
+        cat: &Catalog,
+        year: f32,
+        season: Season,
+        scope: crate::landscape::Scope,
+        scratch: &mut Scratch,
+    ) -> Self {
         let mut mesh = Mesh::new(season);
+        mesh.vertices = std::mem::take(&mut scratch.vertices);
+        mesh.vertices.clear();
         terrain::build(&mut mesh, park.path, park.site);
         terrain::litter(&mut mesh, park, cat, year);
         let ground_end = mesh.vertices.len();
         let mut nearest = Vec::new();
-        if scope.near {
+        let mut simplified = vec![false; park.items.len()];
+        if scope.laptop && park.items.len() > 32 {
+            // Spend most of the budget on tree silhouettes. Limit work even
+            // when the designer adds many individual beds in the same place.
+            let mut candidates: Vec<_> = park
+                .items
+                .iter()
+                .enumerate()
+                .filter_map(|(i, item)| {
+                    let species = cat.get(&item.id)?;
+                    let d = item.center().distance_squared(scope.center);
+                    Some((d, i, species.group))
+                })
+                .collect();
+            candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            let mut remaining = [24usize, 12, 24];
+            for (d, i, group) in candidates {
+                let (layer, reach) = match group {
+                    crate::catalog::Group::Tree => (0, 20.),
+                    crate::catalog::Group::Shrub => (1, 6.),
+                    crate::catalog::Group::Flower => (2, 5.),
+                };
+                let in_range = if scope.near {
+                    d <= reach * reach
+                } else {
+                    layer == 0 && scope.radius <= 64.
+                };
+                if in_range && remaining[layer] > 0 {
+                    remaining[layer] -= 1;
+                } else {
+                    simplified[i] = true;
+                }
+            }
+        }
+        if scope.near && !scope.laptop {
             for (i, item) in park.items.iter().enumerate() {
                 let d = item.center().distance_squared(scope.center);
                 if d <= 81. && item.id != BENCH {
@@ -108,17 +227,7 @@ impl Scene {
                     .is_some_and(|s| budget.take(s.group, d))
             });
         }
-        let items = park
-            .items
-            .iter()
-            .enumerate()
-            .map(|(i, item)| {
-                mesh.close = nearest.iter().any(|&(_, j)| i == j);
-                mesh.item(item, cat, year)
-            })
-            .collect();
-        mesh.close = false;
-        Self {
+        let mut scene = Self {
             mesh,
             site: park.site,
             sampled: false,
@@ -127,8 +236,26 @@ impl Scene {
             scope,
             generated: vec![],
             ground_end,
-            items,
+            items: vec![],
+            year,
+        };
+        // A hand-placed forest can contain far more full models than a
+        // sampled patch. Reuse a bounded set of temporary batches for it.
+        for items in park.items.chunks(192) {
+            let first = scene.items.len();
+            scene.append_batches(&mut scratch.manual, items, 1, |mesh, i, item| {
+                mesh.close = nearest.iter().any(|&(_, j)| first + i == j);
+                if simplified[first + i]
+                    && let Some(s) = cat.get(&item.id)
+                {
+                    let dist = item.center().distance_squared(scope.center);
+                    models::proxy(mesh, item.center(), s, year, item.seed, dist < 34. * 34.);
+                    return;
+                }
+                mesh.item(item, cat, year);
+            });
         }
+        scene
     }
 
     // Only test triangles of objects whose bounds intersect the cursor ray.
@@ -136,11 +263,15 @@ impl Scene {
         &self,
         park: &Park,
         cat: &Catalog,
-        year: f32,
+        tolerance: f32,
         (o, d): (Vec3, Vec3),
     ) -> Option<usize> {
         let mut hit = None;
         let mut nearest = f32::MAX;
+        let mut stem_hit = None;
+        let mut best = tolerance.powi(2);
+        // Select against the actual snapshot while the timeline is playing.
+        let year = self.year;
         for (i, range) in self.items.iter().enumerate() {
             let ((h, w), base) = if let Some(item) = park.items.get(i) {
                 (item.size(cat, year), item.center())
@@ -151,6 +282,19 @@ impl Scene {
                     vec3(plant.at[0], 0., plant.at[1]),
                 )
             };
+            // In plan view leave a small, screen-space target for the
+            // central stem of a leafless or newly planted specimen. An
+            // actual triangle hit always wins, even behind a canopy gap.
+            if best > 0. && i < park.items.len() && park.items[i].id != BENCH {
+                let v = (base - o).cross(d);
+                let up = Vec3::Y.cross(d);
+                let y = (-v.dot(up) / up.length_squared().max(1e-8)).clamp(0., h);
+                let miss = (v + up * y).length_squared();
+                if miss < best && (base - o).dot(d) > 0. {
+                    best = miss;
+                    stem_hit = Some(i);
+                }
+            }
             let center = base + Vec3::Y * h * 0.5;
             if (o - center).cross(d).length_squared() > 0.44 * (w * w + h * h) {
                 continue;
@@ -181,7 +325,7 @@ impl Scene {
                 }
             }
         }
-        hit
+        hit.or(stem_hit)
     }
 }
 
@@ -194,6 +338,11 @@ pub fn portrait<const N: usize>(
 ) -> egui::ColorImage {
     specimen::<N>(species, season, year, yaw, 87)
 }
+#[derive(Clone, Copy, Default)]
+pub struct StudyMode {
+    pub wood_only: bool,
+    pub fixed: bool,
+}
 pub fn specimen<const N: usize>(
     species: Option<&Species>,
     season: Season,
@@ -201,10 +350,20 @@ pub fn specimen<const N: usize>(
     yaw: f32,
     seed: u32,
 ) -> egui::ColorImage {
+    study_image::<N>(species, season, year, yaw, seed, StudyMode::default())
+}
+pub fn study_image<const N: usize>(
+    species: Option<&Species>,
+    season: Season,
+    year: f32,
+    yaw: f32,
+    seed: u32,
+    mode: StudyMode,
+) -> egui::ColorImage {
     let mut m = Mesh::new(season);
     m.close = N > 200;
     if let Some(s) = species {
-        models::plant(&mut m, s, year, seed);
+        models::display(&mut m, s, year, seed, mode.wood_only);
     } else {
         models::bench(&mut m);
     }
@@ -218,6 +377,14 @@ pub fn specimen<const N: usize>(
         &m,
         Quat::from_rotation_x(pitch) * Quat::from_rotation_y(yaw),
         true,
+        species.filter(|_| mode.fixed).map(|s| {
+            s.height_m
+                .iter()
+                .chain(&s.spread_m)
+                .copied()
+                .fold(0., f32::max)
+                * 1.18
+        }),
     )
 }
 
@@ -235,15 +402,20 @@ pub fn fruit_view(f: &crate::catalog::Fruit) -> egui::ColorImage {
         1.,
         true,
     );
-    raster::<384>(&m, Quat::IDENTITY, false)
+    raster::<384>(&m, Quat::IDENTITY, false, None)
 }
 pub fn macro_view(s: &Species) -> egui::ColorImage {
     let mut m = Mesh::default();
     models::blossom(&mut m, s);
-    raster::<384>(&m, Quat::IDENTITY, false)
+    raster::<384>(&m, Quat::IDENTITY, false, None)
 }
 
-fn raster<const N: usize>(m: &Mesh, rot: Quat, grounded: bool) -> egui::ColorImage {
+fn raster<const N: usize>(
+    m: &Mesh,
+    rot: Quat,
+    grounded: bool,
+    fixed_span: Option<f32>,
+) -> egui::ColorImage {
     let mut image = egui::ColorImage::filled([N, N], egui::Color32::TRANSPARENT);
     if m.vertices.is_empty() {
         return image;
@@ -261,6 +433,10 @@ fn raster<const N: usize>(m: &Mesh, rot: Quat, grounded: bool) -> egui::ColorIma
             p
         })
         .collect();
+    if let Some(span) = fixed_span {
+        lo = vec3(-span * 0.5, -span * 0.96, 0.);
+        hi = vec3(span * 0.5, span * 0.04, 0.);
+    }
     let scale = (N - 6) as f32 / (hi - lo).truncate().max_element();
     let offset = if grounded {
         ((N - 6) as f32 - (hi.y - lo.y) * scale) * 0.46
@@ -277,7 +453,7 @@ fn raster<const N: usize>(m: &Mesh, rot: Quat, grounded: bool) -> egui::ColorIma
             (p - (lo + hi) * 0.5) * scale + Vec3::splat(N as f32 * 0.5) + Vec3::Y * offset
         });
         let min = a.min(b).min(c).as_uvec3();
-        let max = a.max(b).max(c).as_uvec3();
+        let max = a.max(b).max(c).min(Vec3::splat(N as f32 - 1.)).as_uvec3();
         let den = (b - a).cross(c - a).z;
         if den.abs() < 1e-6 {
             continue;
@@ -291,11 +467,8 @@ fn raster<const N: usize>(m: &Mesh, rot: Quat, grounded: bool) -> egui::ColorIma
                 let idx = y as usize * N + x as usize;
                 if u >= 0. && w >= 0. && u + w <= 1. && z > depth[idx] {
                     depth[idx] = z;
-                    image.pixels[idx] = egui::Color32::from_rgb(
-                        (v[3] * 255.) as u8,
-                        (v[4] * 255.) as u8,
-                        (v[5] * 255.) as u8,
-                    );
+                    let [r, g, b] = rgb(v);
+                    image.pixels[idx] = egui::Color32::from_rgb(r, g, b);
                 }
             }
         }

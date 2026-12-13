@@ -290,7 +290,7 @@ impl Gui {
                                 "{}\n{:?}   ·   {}",
                                 s.signature,
                                 self.season,
-                                s.status(self.season)
+                                s.status(self.season, self.year)
                             )
                         })
                         .unwrap_or_else(|| "Wood & cast iron".to_owned());

@@ -70,6 +70,7 @@ pub(super) fn draw(m: &mut Mesh, s: &Species) -> bool {
     let (x, y, z) = (V::X, V::Y, V::Z);
     match s.floral_detail {
         Standard => return false,
+        Trumpet => super::ground::corm::trumpet(m, s, o, vec3(0.18, 0.28, 1.).normalize(), 1., c),
         LobedBell => lobed_bell(m, s, o, vec3(0.17, -0.87, 0.58), 1., true),
         Pompon | Globe => head(m, s.floral_detail == Pompon, c, core),
         Stellate => {

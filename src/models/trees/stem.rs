@@ -1,95 +1,123 @@
 use super::{Architecture, Color, Random, TAU, Tree, V, limb, mix, radial, shade};
 use crate::{catalog::Bark, mesh::Mesh};
 
-const N: usize = 10;
-
-pub(super) struct Stem([V; N + 1]);
+// The root collar and nursery leader precede the ten annual extensions.
+// Years between samples grow only the unfinished terminal segment.
+const N: usize = crate::catalog::LAST_YEAR + 2;
+pub(super) struct Stem {
+    points: [V; N],
+    pub(super) emergence: f32,
+}
 
 impl Stem {
-    /// Keep every branch base on the actual polyline, even on contorted leaders.
-    pub fn at(&self, t: f32) -> V {
-        let u = t * N as f32;
-        let i = (u as usize).min(N - 1);
-        self.0[i].lerp(self.0[i + 1], u - i as f32)
+    pub(super) fn at(&self, year: f32) -> V {
+        let u = (year + 1.).clamp(0., (N - 1) as f32);
+        let i = (u as usize).min(N - 2);
+        self.points[i].lerp(self.points[i + 1], u - i as f32)
     }
 }
 
 impl Tree<'_> {
-    pub(super) fn stem(&self, m: &mut Mesh, index: usize, rng: &mut Random) -> Stem {
+    pub(super) fn leader(&self, index: usize) -> Stem {
         use Architecture::*;
+        let mut rng = self.stream(10 + index as u32);
         let angle = self.phase + index as f32 * TAU / 3.;
         let dir = radial(angle);
         let side = V::Y.cross(dir);
-        let multi = self.s.architecture == MultiStem;
-        let thickness = self.trunk * if multi { 0.73 } else { 1. };
         let (reach, wave) = match self.s.architecture {
-            MultiStem => (if index == 0 { 0.09 } else { 0.39 }, 0.087),
+            MultiStem => (if index == 0 { 0.13 } else { 0.37 }, 0.083),
             Layered => (0.023, 0.015),
-            Open if self.s.leaf_shape == crate::catalog::LeafShape::Round => (0.24, 0.128),
-            Open => (0.17, 0.066),
+            Open if self.s.leaf_shape == crate::catalog::LeafShape::Round => (0.24, 0.12),
+            Open => (0.17, 0.07),
             Standard => (0.095, 0.041),
-            Umbrella => (0.15, 0.031),
+            Umbrella => (0.13, 0.051),
         };
-        let height = self.h
-            * if index == 0 {
-                0.993
+        let emergence = match index {
+            0 => -1.,
+            1 => 0.,
+            _ => 1.,
+        };
+        let vigor = if index == 0 {
+            1.
+        } else {
+            rng.range(0.83, 0.96)
+        };
+        let origin = if index == 0 {
+            V::ZERO
+        } else {
+            // The extra stems are basal shoots, not copies of the leader.
+            dir * self.s.height_m[0] * 0.009
+        };
+        let points = std::array::from_fn(|i| {
+            let age = i as f32 - 1.;
+            if age <= emergence {
+                return origin;
+            }
+            let height = self.s.height_m[i - 1];
+            let spread = self.s.spread_m[i - 1] * 0.5;
+            let extension = if index == 0 {
+                height
             } else {
-                rng.range(0.73, 0.91)
+                (height - self.s.size(emergence).0) * vigor
             };
-        let stem = Stem(std::array::from_fn(|i| {
-            let t = i as f32 / N as f32;
-            let bend = t * TAU * (1.18 + 0.19 * index as f32);
-            let root = if multi {
-                dir * thickness * 0.93
+            let bend = angle + age * (1.12 + 0.07 * index as f32);
+            let lateral = dir * (reach + wave * bend.sin())
+                + side * wave * (bend.cos() + rng.range(-0.4, 0.4));
+            origin + V::Y * extension + lateral * spread.min(extension * 0.68)
+        });
+        Stem { points, emergence }
+    }
+
+    pub(super) fn wood(&self, m: &mut Mesh, stem: &Stem, index: usize) {
+        let mut random = self.stream(20 + index as u32);
+        let angle = self.phase + index as f32 * TAU / 3.;
+        let root = stem.at(stem.emergence);
+        let top = stem.at(self.year);
+        let thickness = self.trunk
+            * if index != 0 && self.s.architecture == Architecture::MultiStem {
+                0.76
             } else {
-                V::ZERO
-            };
-            // Begin nearly upright, then let each co-leader turn at a different
-            // height. Shared bends make an artificial loop around the base.
-            let sway = (t * 3.2).min(1.) * wave;
-            let offset = dir * (reach * (t * 1.72).min(1.) + sway * (bend * 1.37).sin())
-                + side * sway * ((bend + angle).sin() + rng.range(-0.36, 0.36) * t);
-            root + V::Y * height * t + offset * self.r
-        }));
-        let mut previous = [V::ZERO; 8];
-        for (i, p) in stem.0.iter().enumerate() {
-            let t = i as f32 / N as f32;
-            let width = if i == 0 {
-                1.64
-            } else {
-                (1. - t).powf(0.84) + 0.055
-            };
-            let ring: [V; 8] = std::array::from_fn(|j| {
-                let spoke = radial(angle + j as f32 * TAU / 8.);
-                *p + spoke * thickness * width * rng.range(0.96, 1.04)
-            });
-            if i > 0 {
-                for j in 0..8 {
-                    let k = (j + 1) % 8;
-                    let face = [previous[j], previous[k], ring[k], ring[j]];
-                    let bark = shade(self.s.bark, rng.range(0.88, 1.07));
-                    m.quad(face[0], face[1], face[2], face[3], bark);
-                    if i <= 7 {
-                        self.pattern(m, rng, face, bark);
-                    }
+                1.
+            }
+            * (top.y / self.h).sqrt();
+        let ring = |p: V, rng: &mut Random| {
+            let taper = (1. - p.y / top.y).max(0.).powf(0.76) * 0.94 + 0.06;
+            std::array::from_fn::<_, 8, _>(|j| {
+                p + radial(angle + j as f32 * TAU / 8.) * thickness * taper * rng.range(0.94, 1.06)
+            })
+        };
+        let mut prev = ring(root, &mut random);
+        for i in (stem.emergence as i32 + 1)..=self.year.ceil() as i32 {
+            let age = self.year.min(i as f32);
+            let p = stem.at(age);
+            let next = ring(p, &mut random);
+            for j in 0..8 {
+                let k = (j + 1) % 8;
+                let face = [prev[j], prev[k], next[k], next[j]];
+                let color = shade(self.s.bark, random.range(0.91, 1.06));
+                m.quad(face[0], face[1], face[2], face[3], color);
+                // Hold each patch on its own growth unit as the bark ages.
+                let mut pattern = self.stream(1000 + index as u32 * 200 + i as u32 * 8 + j as u32);
+                if self.year - age >= 1. {
+                    self.pattern(m, &mut pattern, face, color);
                 }
             }
-            previous = ring;
+            prev = next;
         }
-        for i in 0..4 {
+        let collar = stem.at((stem.emergence + 0.135).min(self.year));
+        for j in 0..5 {
             let foot =
-                stem.0[0] + radial(angle + i as f32 * TAU / 4.) * thickness * rng.range(1.9, 2.7);
+                root + radial(angle + j as f32 * TAU / 5.) * thickness * random.range(1.7, 2.4);
             limb(
                 m,
                 foot,
-                stem.at(0.033),
-                thickness * 0.17,
-                thickness * 0.66,
+                collar,
+                thickness * 0.42,
+                thickness * 0.67,
                 4,
-                shade(self.s.bark, 0.91),
+                shade(self.s.bark, 0.9),
             );
         }
-        stem
     }
 
     /// Paint the exfoliating patches or tapered cracks directly onto each

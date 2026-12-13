@@ -320,3 +320,21 @@ fn study_pauses_growth_and_reloads_the_selected_plant() {
     assert!(t.gui.catalog.get("patagua").is_some());
     assert!(t.gui.study.is_some());
 }
+
+#[test]
+fn study_scrubs_age_and_exposes_a_fixed_woody_scaffold() {
+    let mut t = Harness::new();
+    t.gui.study = Some(study::Study::new("quillay", 87));
+    t.frame(vec![]);
+    t.click(65., 736.);
+    assert!(t.gui.study.as_ref().unwrap().mode.wood_only);
+    t.click(510., 736.);
+    assert!(t.gui.study.as_ref().unwrap().mode.fixed);
+    t.click(606., 650.);
+    assert_eq!(t.gui.year, 0.);
+    t.click(992., 645.);
+    assert_eq!(t.gui.year, 10.);
+    t.click(318., 32.);
+    let study = t.gui.study.as_ref().unwrap();
+    assert!(study.blind && !study.mode.wood_only && !study.mode.fixed);
+}

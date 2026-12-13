@@ -26,8 +26,11 @@ impl Tree<'_> {
             mix(s.foliage, s.accent, rng.range(0., 0.38)),
             0.85 + t * 0.21,
         );
-        let limited = radius.y.min((self.h - center.y).max(self.h * 0.012));
-        let size = radius.with_y(limited) * fullness.sqrt();
+        let limited = radius
+            .y
+            .min((self.h * 0.978 - center.y).max(self.h * 0.012));
+        let width = (self.r * 1.013 - center.with_y(0.).length()).max(self.r * 0.045);
+        let size = radius.with_y(limited).min(V::new(width, limited, width)) * fullness.sqrt();
         if fullness > 0. {
             let core = if s.leaf_shape == LeafShape::Compound {
                 0.82
@@ -36,30 +39,80 @@ impl Tree<'_> {
             };
             let interior = if m.close && s.leaf_shape == LeafShape::Compound {
                 0.34
+            } else if m.close && (s.blade_ratio(0.32) < 0.12 || s.leaf_shape == LeafShape::Scale) {
+                0.31
             } else if m.close {
-                0.72
+                0.29
             } else {
-                0.95
+                0.81
             };
             crown::<5>(
                 m,
                 &mut rng,
                 center,
-                size * core * interior,
+                size * core
+                    * interior
+                    * if m.close {
+                        (self.year * 0.23).clamp(0.02, 0.85)
+                    } else {
+                        1.
+                    },
                 shade(color, if m.close { 0.79 } else { 0.96 }),
             );
+            // Break the silhouette with folded pairs down the length of
+            // each spray. Keep these out of the flower/fruit random stream.
+            if s.leaf_shape != LeafShape::Scale && self.year > 0. {
+                let mut inner = self.stream(angle.to_bits());
+                let rays = if m.close { 24 } else { 9 };
+                for i in 0..rays {
+                    let d = radial(angle + i as f32 * super::GOLDEN_ANGLE);
+                    let slope = inner.range(-0.88, 0.93);
+                    let v = d * (1. - slope * slope).sqrt() + V::Y * slope;
+                    let side = V::Y.cross(d);
+                    let girth = if s.leaf_shape == LeafShape::Compound {
+                        0.72
+                    } else {
+                        1.
+                    };
+                    let axis = v * size * inner.range(0.51, 0.94) * self.year.min(1.) * girth;
+                    let tint = shade(color, inner.range(0.76, 1.08) + slope * 0.12);
+                    let n = if m.close { 6 } else { 3 };
+                    for j in 0..n {
+                        let amount = (j as f32 + 1.) / (n + 1) as f32;
+                        let base = center + axis * amount * 0.74;
+                        let turn = side * if j % 2 == 0 { 1. } else { -1. };
+                        let point = base + axis * 0.35 + turn * size * 0.24;
+                        let edge = turn.cross(v) * size * 0.16;
+                        let mid = base.lerp(point, 0.48);
+                        m.tri(base, mid + edge, point, tint);
+                        m.tri(base, mid - edge, point, shade(tint, 1.18));
+                    }
+                }
+            }
             if m.close {
                 let mut shoots = Random::new(rng.range(1., 1e8) as u32);
                 self.sprays(m, &mut shoots, center, size, angle, color);
             }
         }
-        let length = (self.r * 0.119).min(self.h * 0.058) * s.leaf_scale.clamp(0.55, 1.31);
+        let length = ((self.r * 0.119).min(self.h * 0.058) * s.leaf_scale.clamp(0.55, 1.31))
+            .min(radius.max_element() * 0.77);
+        // Sample an exposed twig, preserving the same reproductive
+        // potential between the flower and fruit seasons.
+        let fertile = s.growth.shoot.is_none_or(|profile| {
+            let mut rng = self.stream(angle.to_bits() ^ 0xb2096);
+            let len = radius.max_element() * rng.range(0.08, 0.84);
+            rng.range(0., 1.) < profile.reproductive_probability[profile.class(len)]
+        });
         if let Some(fruit) = s.fruit_in(m.season)
+            && fertile
             && t > 0.04
         {
             let d = radial(angle);
             let origin = center + size * (d - V::Y * 0.28) + d * length * 0.64;
-            let scale = self.r.min(self.h * 0.46) * 0.041 * fruit.scale;
+            let scale = self.r.min(self.h * 0.46).min(1.05)
+                * 0.036
+                * fruit.scale
+                * (radius.x / (self.r * 0.14)).min(1.);
             limb(
                 m,
                 center,
@@ -159,13 +212,21 @@ impl Tree<'_> {
                 }
             }
             if (j == 1 || j == 5 || (m.close && j == 2))
+                && fertile
                 && t > 0.08
                 && rng.range(0., 1.) < 0.52
                 && let Some(petals) = self.bloom
             {
-                let p = tip + axis * length * if m.close { 0.88 } else { 0.16 };
+                let p = tip + axis * length * if m.close { 0.48 } else { 0.16 };
                 let side = u * self.r * 0.005;
-                m.tri(center - side, center + side, p, s.foliage);
+                if m.close {
+                    // A triangular strip disappears when the camera turns
+                    // along its plane. Give exposed flower stalks thickness.
+                    let r = length * 0.055;
+                    limb(m, center, p, r, r * 0.52, 3, s.foliage);
+                } else {
+                    m.tri(center - side, center + side, p, s.foliage);
+                }
                 self.flowers(m, p, axis, u, petals);
             }
         }
@@ -185,7 +246,7 @@ impl Tree<'_> {
         let middle = base + axis * t;
         let tip = base + axis * if self.s.apiculate { 1.12 } else { 1. };
         for side in [-1., 1.] {
-            let lateral = width * w * side;
+            let lateral = width * self.s.blade_ratio(w) * side;
             let edge = middle + lateral;
             let tint = shade(color, 1. + side * 0.08);
             m.tri(base, tip, edge, tint);
@@ -204,7 +265,7 @@ impl Tree<'_> {
 
     fn flowers(&self, m: &mut Mesh, tip: V, axis: V, u: V, color: Color) {
         let s = self.s;
-        let size = self.r.min(self.h * 0.42) * 0.046 * s.flower_scale.clamp(0.28, 1.65);
+        let size = self.r.min(self.h * 0.42).min(1.4) * 0.037 * s.flower_scale.clamp(0.28, 1.65);
         if s.floral_detail == crate::catalog::FloralDetail::LobedBell {
             crate::models::details::lobed_bell(m, s, tip, axis * 0.18 - V::Y, size, false);
             return;
@@ -285,6 +346,17 @@ impl Tree<'_> {
                 }
                 _ => tip + (axis * 0.28 + ray(theta) * (i as f32).sqrt() * 1.08) * size,
             };
+            if m.close && !matches!(s.inflorescence, Inflorescence::Tube | Inflorescence::Spike) {
+                let node = if matches!(
+                    s.inflorescence,
+                    Inflorescence::Raceme | Inflorescence::Panicle
+                ) {
+                    tip + axis * (3.9 * t) * size
+                } else {
+                    tip
+                };
+                limb(m, node, base, size * 0.085, size * 0.056, 3, s.foliage);
+            }
             if matches!(
                 s.floral_detail,
                 crate::catalog::FloralDetail::Recurved | crate::catalog::FloralDetail::FreeTepals
@@ -373,12 +445,13 @@ impl Tree<'_> {
         bud: V,
         angle: f32,
         girth: f32,
+        growth: f32,
     ) {
         let mut rng = Random::new(source.range(1., 1e8) as u32);
-        let drop = V::Y * self.h * rng.range(0.15, 0.34);
+        let drop = V::Y * (self.h * rng.range(0.15, 0.34)).min(bud.y * 0.86) * growth;
         let dir = radial(angle);
-        let elbow = bud + dir * self.r * 0.16 - drop * 0.33;
-        let end = bud + dir * self.r * 0.18 - drop;
+        let elbow = bud + dir * self.r * 0.16 * growth - drop * 0.33;
+        let end = bud + dir * self.r * 0.18 * growth - drop;
         limb(m, bud, elbow, girth * 0.5, girth * 0.36, 3, self.s.bark);
         limb(m, elbow, end, girth * 0.36, girth * 0.10, 3, self.s.bark);
         if self.leafiness > 0. {
@@ -391,8 +464,9 @@ impl Tree<'_> {
                     elbow.lerp(end, (t - 0.33) / 0.67)
                 };
                 let sign = if i % 2 == 0 { 1. } else { -1. };
-                let blade = (across * sign * self.r * 0.084 - drop * 0.25) * self.leafiness;
-                let width = (dir + across * sign * 0.57) * self.r * 0.038 * self.leafiness;
+                let blade =
+                    (across * sign * self.r * 0.084 * growth - drop * 0.25) * self.leafiness;
+                let width = (dir + across * sign * 0.57) * self.r * 0.038 * growth * self.leafiness;
                 let tint = mix(self.s.foliage, self.s.accent, rng.range(0.05, 0.78));
                 for side in [-1., 1.] {
                     m.tri(

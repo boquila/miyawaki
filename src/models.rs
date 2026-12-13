@@ -6,7 +6,7 @@ mod distance;
 pub(crate) mod fruit;
 mod ground;
 mod leaves;
-pub use distance::middle;
+pub(crate) use distance::proxy;
 mod shapes;
 mod trees;
 
@@ -47,13 +47,38 @@ pub fn seasonal_colors(s: &Species, season: Season) -> ([u8; 3], [u8; 3]) {
 }
 
 pub fn plant(m: &mut Mesh, original: &Species, year: f32, seed: u32) {
+    display(m, original, year, seed, false);
+}
+pub fn display(m: &mut Mesh, original: &Species, year: f32, seed: u32, wood_only: bool) {
+    if wood_only
+        && original.group == Group::Tree
+        && !matches!(original.form, Form::Whorled | Form::Palm)
+    {
+        let mut wood = original.clone();
+        wood.fruit = None;
+        let (h, d) = wood.size(year);
+        trees::broadleaf(
+            m,
+            &wood,
+            h,
+            d * 0.5,
+            year / LAST_YEAR as f32,
+            &mut Random::new(seed),
+            0.,
+            None,
+        );
+        return;
+    }
     let season = m.season;
     let mut adjusted = original.clone();
     (adjusted.foliage, adjusted.accent) = seasonal_colors(original, season);
+    if original.fruit_at(season, year).is_none() {
+        adjusted.fruit = None;
+    }
     let species = &adjusted;
     let bloom = original
         .flower_color()
-        .filter(|_| original.bloom.contains(&season));
+        .filter(|_| original.blooms(season, year));
     let leaves = species
         .retention(season)
         .max(if species.group == Group::Flower {
@@ -69,11 +94,11 @@ pub fn plant(m: &mut Mesh, original: &Species, year: f32, seed: u32) {
         Form::Round | Form::Spreading | Form::Column | Form::Conifer | Form::Weeping => {
             trees::broadleaf(m, species, h, r, age, &mut random, leaves, bloom)
         }
-        Form::Whorled => trees::whorled(m, species, h, r, &mut random),
-        Form::Palm => trees::palm(m, species, h, r, age, &mut random),
-        Form::Shrub => ground::shrub(m, species, h, r, &mut random, leaves, bloom),
-        Form::Flower => ground::flower(m, species, h, r, &mut random, leaves, bloom),
-        Form::Grass => ground::grass(m, species, h, r, &mut random, leaves, bloom),
+        Form::Whorled => trees::whorled(m, species, h, r, year, &mut random),
+        Form::Palm => trees::palm(m, species, h, r, year, &mut random),
+        Form::Shrub => ground::shrub(m, species, h, r, year, &mut random, leaves, bloom),
+        Form::Flower => ground::flower(m, species, h, r, year, &mut random, leaves, bloom),
+        Form::Grass => ground::grass(m, species, h, r, year, &mut random, leaves, bloom),
     }
 }
 
@@ -103,6 +128,37 @@ mod tests {
     }
 
     #[test]
+    fn fractional_years_are_finite_and_reversible() {
+        let mut m = Mesh::new(Season::Summer);
+        for s in &Catalog::embedded().plants {
+            let mut draw = |year, seed| {
+                m.vertices.clear();
+                plant(&mut m, s, year, seed);
+                assert!(
+                    m.vertices.iter().flatten().all(|x| x.is_finite()),
+                    "{} at {year}",
+                    s.id
+                );
+                // Fold coordinates and packed colors into a reproducible fingerprint.
+                m.vertices.iter().flatten().fold(0u64, |acc, value| {
+                    acc.rotate_left(7) ^ value.to_bits() as u64
+                })
+            };
+            let first = draw(2.375, 101);
+            for (year, seed) in [
+                (0.01, 0),
+                (0.99999, 1),
+                (1.00001, 7),
+                (4.97, 121),
+                (9.99, u32::MAX),
+            ] {
+                draw(year, seed);
+            }
+            assert_eq!(first, draw(2.375, 101), "{} changed on rewind", s.id);
+        }
+    }
+
+    #[test]
     fn fruit_is_seasonal_and_editable() {
         let catalog = Catalog::embedded();
         let original = catalog.get("peumo").unwrap();
@@ -116,7 +172,7 @@ mod tests {
         };
         assert!(vertices(original, Season::Autumn).len() > vertices(&edited, Season::Autumn).len());
         assert!(vertices(original, Season::Spring) == vertices(&edited, Season::Spring));
-        assert_eq!(original.status(Season::Autumn), "In fruit");
+        assert_eq!(original.status(Season::Autumn, 6.), "In fruit");
         for s in &catalog.plants {
             if let Some(f) = &s.fruit {
                 let mut m = Mesh::default();
@@ -162,12 +218,18 @@ mod tests {
 
     #[test]
     fn plant_geometry_tracks_growth_curves() {
+        let mut errors = Vec::new();
         let mut mesh = Mesh::default();
         for species in &Catalog::embedded().plants {
             mesh.season = species.bloom.first().copied().unwrap_or_default();
             for year in 0..=LAST_YEAR {
                 let year = year as f32;
                 let (h, diameter) = species.size(year);
+                // Herb sizes include the flowering stalk. Check the peak
+                // envelope only when the plant can produce that stalk.
+                if species.group == Group::Flower && year < species.bloom_start() as f32 {
+                    continue;
+                }
                 mesh.vertices.clear();
                 plant(&mut mesh, species, year, 87);
                 let mut top = 0.0_f32;
@@ -178,17 +240,19 @@ mod tests {
                     radius = radius.max(v[0].hypot(v[2]));
                 }
                 // Individual leaves can extend beyond the nominal crown.
-                assert!(
-                    (0.95..1.05).contains(&(top / h)),
-                    "{} at {year}",
-                    species.id
-                );
-                assert!(
-                    (0.85..1.15).contains(&(2. * radius / diameter)),
-                    "{} at {year}",
-                    species.id
-                );
+                let height = top / h;
+                let width = 2. * radius / diameter;
+                if !(0.95..1.05).contains(&height) || !(0.85..1.15).contains(&width) {
+                    errors.push(format!(
+                        "{} at {year}: h={height:.2} w={width:.2}",
+                        species.id
+                    ));
+                }
             }
         }
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
     }
 }
+
+#[cfg(test)]
+mod review;

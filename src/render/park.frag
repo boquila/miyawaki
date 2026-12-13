@@ -2,6 +2,7 @@
 uniform mat4 inverse_vp;
 uniform sampler2DShadow depth_tex;
 uniform bool walk;
+uniform bool laptop;
 uniform bool grid;
 uniform vec2 site;
 uniform float grid_step;
@@ -36,19 +37,20 @@ vec3 environment(){
         vec2 cloud=d.xz/(max(.03,d.y)+.08);
         float haze=noise(cloud*1.25)*.66+noise(cloud*3.4)*.24+noise(cloud*8.)*.1;
         sky=mix(sky,vec3(1.),smoothstep(.42,.78,haze)*(season==3?.57:.28));
-        float angle=atan(d.x,d.z);
-        vec2 ridge=vec2(cos(angle),sin(angle));
+        if(d.y>.33) return sky;
+        vec2 ridge=d.zx/max(length(d.zx),.00001);
         for(int i=0;i<3;i++){
             float s=float(i);
             float h=.10+.14*noise(ridge*4.+s)+.055*noise(13.*ridge+s)+.025*noise(40.*ridge)-.070*s;
-            h+=.015*noise(91.*ridge+s)+.006*noise(ridge*196.);
+            if(!laptop) h+=.015*noise(91.*ridge+s)+.006*noise(ridge*196.);
+            if(d.y>=h) continue;
             vec3 mountain=mix(vec3(.67,.77,.81),vec3(.35,.52,.46),s*.5);
             float fold=noise(34.*ridge+vec2(12.,-8.)*d.y);
             mountain+=.07*(fold-.36);
             float snowline=(season==3?.177:.278)+noise(19.*ridge)*.05+noise(72.*ridge)*.028;
             if(i==0 && d.y>snowline+.022*noise(184.*ridge+22.*d.y))
                 mountain=mix(vec3(.77,.83,.88),vec3(1.,.99,.96),smoothstep(.21,.76,fold));
-            if(d.y<h) sky=mix(mountain,horizon,.27*(1.-smoothstep(.0,.13,d.y)));
+            sky=mix(mountain,horizon,.27*(1.-smoothstep(.0,.13,d.y)));
         }
         float forest=.052*noise(11.*ridge)+.018*noise(110.*ridge)+.008*noise(291.*ridge);
         if(d.y<forest) sky=mix(vec3(.32,.44,.38),vec3(.49,.59,.48),noise(ridge*68.+d.y*9.));
@@ -96,7 +98,9 @@ void main(){
     }
     float light=0.;
     float radius=pass==2?1.9:1.;
-    for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+    if(laptop){
+        light=texture(depth_tex,shadow_uv-vec3(0.,0.,.001));
+    }else for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
         light+=texture(depth_tex,shadow_uv+vec3(vec2(i,j)*radius/2048.,-.00063))/9.;
     }
     if(any(greaterThan(abs(shadow_uv.xy-.5),vec2(.499)))) light=1.;

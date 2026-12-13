@@ -63,6 +63,13 @@ impl Camera {
     pub fn height(&self, r: Rect) -> f32 {
         21.7_f32.max(35.85 / r.aspect_ratio()) / self.zoom
     }
+    pub fn pick_tolerance(&self, r: Rect) -> f32 {
+        if self.walk {
+            0.
+        } else {
+            self.height(r) * 4. / r.height()
+        }
+    }
     pub fn matrix(&self, r: Rect) -> Mat4 {
         let d = self.direction();
         if self.walk {

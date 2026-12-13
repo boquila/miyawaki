@@ -1,122 +1,550 @@
-//! Mid-distance models retain branching habit and loose clusters at a fraction
-//! of the cost of individual leaves. The far silhouette lives in landscape.rs.
+//! Middle and far meshes share a growth profile. Keep the low-cost forms
+//! allocation-free because the largest site draws thousands per frame.
 use super::{seasonal_colors, shapes::*};
 use crate::{
-    catalog::{Architecture, Form, Group, Species},
+    catalog::{Architecture, Form, Group, Inflorescence, Species},
     mesh::Mesh,
 };
 use glam::{Vec3, vec3};
 use std::f32::consts::TAU;
 
-pub fn middle(m: &mut Mesh, base: Vec3, s: &Species, year: f32, seed: u32) {
-    let mut rng = Random::new(seed);
+const GOLDEN: f32 = 2.399963;
+const UP: Vec3 = Vec3::Y;
+
+struct Proxy<'a> {
+    s: &'a Species,
+    base: Vec3,
+    y: Vec3,
+    r: f32,
+    year: f32,
+    phase: f32,
+    leaf: Color,
+    accent: Color,
+    bloom: Option<Color>,
+    retention: f32,
+    mid: bool,
+}
+
+pub(crate) fn proxy(m: &mut Mesh, base: Vec3, s: &Species, year: f32, seed: u32, mid: bool) {
     let (h, d) = s.size(year);
-    let r = d * 0.5;
-    let y = Vec3::Y * h;
     let (leaf, accent) = seasonal_colors(s, m.season);
-    let retention = s.retention(m.season);
-    let flower = s.flower_color().filter(|_| s.bloom.contains(&m.season));
-    let phase = rng.range(0., TAU);
-    if s.group == Group::Flower || s.form == Form::Palm {
-        let palm = s.form == Form::Palm;
-        let start = if palm { base + y * 0.15 } else { base };
-        if palm {
-            limb(m, base, start, r * 0.18, r * 0.22, 5, s.bark);
-        }
-        for j in 0..15 {
-            let a = phase + j as f32 * 2.4;
-            let u = radial(a) * r;
-            let v = u.cross(Vec3::Y) * if palm { 0.12 } else { 0.065 };
-            let t = (j as f32 + 1.) / 15.;
-            let tip = base + u * t + y * (1. - t * 0.72) * retention;
-            let mid = start.lerp(tip, 0.54) + y * 0.17 * retention;
-            m.tri(start, mid + v, mid - v, leaf);
-            m.tri(mid + v, mid - v, tip, accent);
-            if let Some(col) = flower
-                && j < 5
-            {
-                let q = base + u * 0.45 + y * (1. - 0.07 * j as f32);
-                m.tri(start - v * 0.26, start + v * 0.26, q, leaf);
-                crown::<3>(m, &mut rng, q, vec3(r * 0.16, h * 0.068, r * 0.16), col);
+    let p = Proxy {
+        s,
+        base,
+        y: UP * h,
+        r: d * 0.5,
+        year,
+        mid,
+        phase: seed as f32 * (TAU / u32::MAX as f32),
+        leaf,
+        accent,
+        bloom: s.flower_color().filter(|_| s.blooms(m.season, year)),
+        retention: s.retention(m.season),
+    };
+    match s.form {
+        Form::Palm => p.palm(m),
+        Form::Whorled => p.whorls(m),
+        Form::Grass | Form::Flower => p.herb(m),
+        _ => p.woody(m, seed),
+    }
+}
+
+impl Proxy<'_> {
+    fn trunk(&self, m: &mut Mesh, end: Vec3, width: f32) {
+        if self.mid {
+            limb(m, self.base, end, width, width * 0.38, 4, self.s.bark);
+        } else {
+            for axis in [Vec3::X, Vec3::Z] {
+                m.tri(
+                    self.base - axis * width,
+                    self.base + axis * width,
+                    end,
+                    self.s.bark,
+                );
             }
         }
-        return;
     }
-    let tree = s.group == Group::Tree;
-    let cone = matches!(s.form, Form::Whorled | Form::Column | Form::Conifer);
-    let umbrella = s.architecture == Architecture::Umbrella;
-    let fork = if tree && s.architecture != Architecture::MultiStem {
-        0.26
-    } else {
-        0.03
-    };
-    let pivot = base + y * fork;
-    let thickness = (r * 0.05).min(h * 0.042);
-    if tree {
-        limb(m, base, pivot, thickness * 1.35, thickness, 5, s.bark);
-    }
-    let low = if !tree {
-        0.32
-    } else if umbrella {
-        0.69
-    } else if cone {
-        0.38
-    } else {
-        0.51
-    };
-    let count = if cone { 10 } else { 7 };
-    for j in 0..count {
-        let t = j as f32 / (count - 1) as f32;
-        let u = radial(phase + j as f32 * 2.4);
-        let spread = if cone { 1. - t * 0.91 } else { 1. - t.powi(4) };
-        let extent = if umbrella {
-            0.15
+
+    fn woody(&self, m: &mut Mesh, seed: u32) {
+        let s = self.s;
+        let tree = s.group == Group::Tree;
+        let cone = matches!(s.form, Form::Column | Form::Conifer);
+        let umbrella = s.architecture == Architecture::Umbrella;
+        let open = s.crown_opening(self.year);
+        let rise = s.branch_rise(self.year);
+        let fork = if !tree || s.architecture == Architecture::MultiStem {
+            0.
         } else if cone {
+            0.06
+        } else {
+            0.1 + 0.15 * open
+        };
+        // The widest part of an umbrella crown climbs and flattens with age.
+        let shoulder = if !tree {
+            0.42 + open * if umbrella { 0.24 } else { 0.06 }
+        } else if cone {
+            0.27 + 0.32 * rise + 0.08 * open
+        } else {
+            (0.38 + 0.26 * rise + open * if umbrella { 0.22 } else { 0.10 }).min(0.82)
+        };
+        let girth = self.r * (0.047 + 0.017 * open);
+        if tree {
+            self.trunk(m, self.base + self.y * 0.97, girth);
+        }
+        let base = self.base;
+        let y = self.y;
+        let retain = self.retention.sqrt();
+        if !self.mid {
+            let axis = radial(self.phase);
+            let across = UP.cross(axis);
+            let rim = [axis, across, -axis, -across];
+            if retain == 0. {
+                for (i, u) in rim.into_iter().enumerate() {
+                    let foot = base + y * (fork + if tree { i as f32 * 0.088 } else { 0. });
+                    let tip = base + y * (shoulder + 0.055 * i as f32) + u * self.r * 0.94;
+                    let side = u.cross(UP);
+                    m.tri(foot - side * girth, foot + side * girth, tip, s.bark);
+                    if let Some(color) = self.bloom {
+                        let edge = side * self.r * 0.13;
+                        m.tri(
+                            tip - edge,
+                            tip + edge,
+                            tip + y * 0.06 + u * self.r * 0.06,
+                            color,
+                        );
+                    }
+                }
+                return;
+            }
+            let top = base + y;
+            let bottom = base
+                + y * if tree && umbrella {
+                    fork + 0.17 * open
+                } else {
+                    fork
+                };
+            let center = base + y * shoulder;
+            let radius = self.r * (0.53 + retain * 0.47);
+            let upper = self.bloom.map_or(self.accent, |c| mix(self.leaf, c, 0.29));
+            let ring = rim.map(|d| center + d * radius);
+            for j in 0..4 {
+                let a = ring[j];
+                let b = ring[(j + 1) % 4];
+                m.tri(bottom, a, b, self.leaf);
+                m.tri(a, b, top, if j % 2 == 0 { upper } else { self.leaf });
+            }
+            return;
+        }
+
+        // Separate random streams keep bud placement and wood identical
+        // through a leaf drop or a change to first flowering age.
+        let mut wood = Random::new(seed);
+        let extent = if cone {
             0.16
+        } else if umbrella {
+            0.24 - 0.09 * open
         } else {
-            0.26
+            0.24
         };
-        let tip =
-            base + u * r * spread * rng.range(0.47, 0.64) + y * (low + (1. - extent - low) * t);
-        let origin = if cone {
-            pivot.lerp(base + y * 0.74, t)
-        } else {
-            pivot
-        };
-        if cone && j == 0 {
+        let count = if cone { 10 } else { 7 };
+        let density = s.crown_density.sqrt().clamp(0.76, 1.08);
+        for j in 0..count {
+            let t = j as f32 / (count - 1) as f32;
+            let u = radial(self.phase + j as f32 * GOLDEN);
+            let spread = if cone {
+                1. - t * (0.78 + open * 0.15)
+            } else {
+                1. - t * t * (1. - open) - t.powi(4) * open
+            };
+            let level = shoulder.min(1. - extent);
+            let target = base
+                + u * self.r * spread * wood.range(0.52, 0.61)
+                + y * (level + (1. - extent - level) * t);
+            let origin = base + y * (fork + if cone { t * 0.62 } else { 0. });
+            // A few permanent nursery branches and the leader establish the
+            // envelope. Fill gaps smoothly as later scaffold branches grow.
+            let growth = if j < 3 || j == count - 1 {
+                1.
+            } else {
+                ((self.year - (j - 3) as f32 * 1.65 / s.scaffold_rate()) / 1.4).clamp(0., 1.)
+            };
+            if growth == 0. {
+                continue;
+            }
+            let tip = origin.lerp(target, growth);
             limb(
                 m,
-                pivot,
-                base + y * 0.88,
-                thickness,
-                thickness * 0.18,
-                4,
+                origin,
+                tip,
+                girth * growth * 0.54,
+                girth * growth * 0.16,
+                3,
                 s.bark,
             );
-        }
-        limb(
-            m,
-            origin,
-            tip,
-            thickness * 0.68,
-            thickness * 0.19,
-            3,
-            s.bark,
-        );
-        let w = if cone { r * (0.5 - 0.31 * t) } else { r * 0.52 };
-        let color = mix(leaf, accent, rng.range(0., 0.43));
-        let size = vec3(w, h * extent, w) * retention.sqrt();
-        crown::<4>(m, &mut rng, tip, size, color);
-        if s.form == Form::Weeping {
-            for k in 0..6 {
-                let edge = radial(phase + k as f32) * w;
-                let end = tip + edge - y * rng.range(0.18, 0.46);
-                m.tri(tip, tip + edge, end, leaf);
+            let reach = self.r * growth * if cone { 0.47 - 0.30 * t } else { 0.47 };
+            let width = reach * retain * density;
+            let twig = tip + u * reach * 0.77 + y * extent * growth * 0.73;
+            let side = UP.cross(u) * girth * growth * 0.27;
+            m.tri(tip - side, tip + side, twig, s.bark);
+            let branch_seed = seed ^ (j as u32).wrapping_mul(0x9e3779b9);
+            if retain > 0. {
+                let mut leaves = Random::new(branch_seed ^ 0x12d04c31);
+                let tint = mix(self.leaf, self.accent, leaves.range(0., 0.43));
+                crown::<4>(
+                    m,
+                    &mut leaves,
+                    tip,
+                    vec3(width, y.y * extent * retain * growth, width),
+                    tint,
+                );
+                if s.form == Form::Weeping {
+                    for k in 0..5 {
+                        let edge = radial(self.phase + k as f32 * TAU / 5.) * width;
+                        let end =
+                            tip + edge - y * growth * (0.14 + open * leaves.range(0.13, 0.35));
+                        m.tri(tip, tip + edge, end, self.leaf);
+                    }
+                }
+            }
+            if let Some(color) = self.bloom {
+                let mut flowers = Random::new(branch_seed ^ 0x03a56307);
+                let size = reach * 0.144 * s.flower_scale.clamp(0.7, 1.4);
+                let flower = tip.lerp(twig, 0.74);
+                crown::<3>(m, &mut flowers, flower, Vec3::splat(size), color);
             }
         }
-        if let Some(col) = flower {
-            let at = tip + u * w * 0.83;
-            crown::<3>(m, &mut rng, at, Vec3::splat(w * 0.17), col);
+    }
+
+    fn whorls(&self, m: &mut Mesh) {
+        // Use the same insertion dates and fixed node heights as the full leader.
+        let s = self.s;
+        self.trunk(m, self.base + self.y, self.r * 0.08);
+        let interval = s.tier_interval();
+        let count = s.tier_count(self.year);
+        for tier in 0..count {
+            let birth = (tier as f32 - 0.62) * interval;
+            let level = s.tier_height(tier);
+            let vigor = if tier == 0 {
+                1.
+            } else {
+                1. - ((birth - self.year) / 1.82).exp()
+            };
+            let node = self.base + UP * level;
+            let lift = UP * ((self.y.y - level) * 0.82).min(self.y.y * 0.15) * vigor;
+            let spokes = if !self.mid {
+                2
+            } else if tier % 3 == 0 {
+                5
+            } else {
+                6
+            };
+            for j in 0..spokes {
+                let a = self.phase + tier as f32 * GOLDEN + j as f32 * TAU / spokes as f32;
+                let axis = radial(a) * self.r * vigor;
+                let tip = node + axis + lift;
+                let w = UP.cross(axis) * if self.mid { 0.105 } else { 0.26 };
+                if self.mid {
+                    let knee = node + axis * 0.72 + lift * 0.24;
+                    let ridge = knee + UP * w.length();
+                    for edge in [knee + w, knee - w] {
+                        m.tri(node, edge, ridge, self.leaf);
+                        m.tri(ridge, edge, tip, self.accent);
+                    }
+                } else {
+                    m.tri(
+                        node - w,
+                        node + w,
+                        tip,
+                        if j == 0 { self.leaf } else { self.accent },
+                    );
+                }
+            }
+        }
+    }
+
+    fn palm(&self, m: &mut Mesh) {
+        let stem = self.base + self.y * (0.038 + 0.004 * self.year);
+        self.trunk(m, stem, self.r * 0.09);
+        let rate = self.s.frond_rate();
+        let pinnate = self.s.growth.pinnate_year.unwrap_or(1) as f32;
+        // Six nursery leaves, then each new spear unfolds for part of its life.
+        let newest = (self.year * rate).floor() as i32;
+        let life = self.s.growth.leaf_life_years.unwrap_or(5.8);
+        let oldest = (((self.year - life) * rate).floor() as i32 + 1).max(-6);
+        for j in oldest..=newest {
+            let born = j as f32 / rate;
+            let age = self.year - born;
+            if age <= 0. {
+                continue;
+            }
+            let opening = (age / life * 1.19).min(1.);
+            let vigor = (age * rate).min(1.) * ((life - age) * rate).clamp(0., 1.).sqrt();
+            let axis = radial(self.phase + j as f32 * 139.5_f32.to_radians());
+            let reach = axis * self.r * opening.sqrt() * vigor;
+            let tip =
+                stem + reach + (self.base + self.y - stem) * (1. - opening.powi(2) * 0.86) * vigor;
+            let mid = stem.lerp(tip, 0.5) + self.y * opening * 0.28 * vigor;
+            let divided = born >= pinnate;
+            let width = UP.cross(axis) * self.r * vigor * if divided { 0.24 } else { 0.13 };
+            if !self.mid {
+                m.tri(
+                    stem - width,
+                    stem + width,
+                    tip,
+                    if divided { self.leaf } else { self.accent },
+                );
+                continue;
+            }
+            let edge = if divided { width * 0.24 } else { width };
+            m.tri(stem, mid - edge, mid + edge, self.leaf);
+            m.tri(mid - edge, mid + edge, tip, self.accent);
+            if divided {
+                for (a, b) in [(stem, mid), (mid, tip)] {
+                    for sign in [-1., 1.] {
+                        let span = width * sign + reach * 0.11;
+                        m.tri(
+                            a.lerp(b, 0.28),
+                            a.lerp(b, 0.64),
+                            a.lerp(b, 0.61) + span,
+                            self.leaf,
+                        );
+                        m.tri(
+                            a.lerp(b, 0.64),
+                            b,
+                            a.lerp(b, 0.85) + span * 0.77,
+                            self.accent,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn herb(&self, m: &mut Mesh) {
+        let s = self.s;
+        let rosette = s.inflorescence == Inflorescence::Rosette;
+        let grass = s.form == Form::Grass;
+        let foliage = self.retention.max(0.06);
+        let (initial, blades) = if self.mid { (7, 15) } else { (4, 6) };
+        let mature = s.crown_opening(self.year);
+        // Flower data often uses the accent color. Keep it off juvenile leaves.
+        let light = shade(self.leaf, 1.14);
+        let blade_width = if rosette {
+            0.15
+        } else if grass {
+            0.088
+        } else {
+            0.12
+        };
+        for j in 0..blades {
+            let t = (j % initial) as f32 / (initial - 1) as f32;
+            let growth = if j < initial {
+                1.
+            } else {
+                (mature * (blades - initial) as f32 - (j - initial) as f32).clamp(0., 1.)
+            };
+            if growth == 0. {
+                break;
+            }
+            let y = self.y * foliage * growth;
+            let radius = self.r * foliage.sqrt() * growth;
+            let u = radial(self.phase + j as f32 * GOLDEN);
+            let edge = u.cross(UP) * radius * if self.mid { blade_width } else { 0.31 };
+            let rise = if grass {
+                0.35 + 0.54 * t
+            } else if rosette {
+                0.09 + 0.42 * t
+            } else {
+                0.14 + 0.45 * t
+            };
+            let tip = self.base + u * radius * (1. - t * 0.79) + y * rise;
+            if self.mid {
+                let mid = self.base.lerp(tip, 0.54) + y * if grass { 0.21 } else { 0.098 };
+                m.tri(self.base, mid + edge, mid - edge, self.leaf);
+                m.tri(mid + edge, mid - edge, tip, light);
+            } else {
+                m.tri(
+                    self.base - edge,
+                    self.base + edge,
+                    tip,
+                    if j % 2 == 0 { self.leaf } else { light },
+                );
+            }
+        }
+        let Some(color) = self.bloom else {
+            return;
+        };
+        let stalk = s.scape.unwrap_or(self.leaf);
+        let full = self.y;
+        let axis = radial(self.phase);
+        if rosette {
+            let stem = self.base + full * 0.94;
+            let width = axis * self.r * 0.061;
+            if self.mid {
+                limb(
+                    m,
+                    self.base,
+                    stem,
+                    width.length(),
+                    width.length() * 0.72,
+                    4,
+                    stalk,
+                );
+            } else {
+                m.tri(self.base - width, self.base + width, stem, stalk);
+            }
+            let heads = if self.mid {
+                s.flowers_per_cluster.unwrap_or(9).clamp(4, 12)
+            } else {
+                3
+            };
+            let open = s.architecture == Architecture::Open;
+            for k in 0..heads {
+                let t = k as f32 / (heads - 1) as f32;
+                let arm = radial(self.phase + k as f32 * GOLDEN) * self.r;
+                let base = self.base + full * (0.6 + 0.27 * t);
+                let tip = base + arm * if open { 0.33 } else { 0.21 } + full * 0.13;
+                let side = UP.cross(arm) * if self.mid { 0.078 } else { 0.16 };
+                m.tri(base - side, base + side, tip, color);
+                if self.mid {
+                    m.tri(base, tip - side, tip + side, color);
+                    if !open {
+                        m.tri(base, base + side * 0.42, tip + full * 0.038, stalk);
+                    }
+                }
+            }
+        } else {
+            let n = if self.mid { 5 } else { 1 };
+            let mut rng = Random::new(42);
+            for j in 0..n {
+                let u = radial(self.phase + j as f32 * GOLDEN);
+                let edge = u.cross(UP) * self.r;
+                let at = self.base + u * self.r * 0.34 + full * (0.9 - 0.058 * j as f32);
+                let w = edge * if self.mid { 0.025 } else { 0.075 };
+                m.tri(self.base - w, self.base + w, at, stalk);
+                if self.mid {
+                    let r = self.r * 0.16 * s.flower_scale.clamp(0.6, 1.5);
+                    crown::<3>(m, &mut rng, at, vec3(r, full.y * 0.092, r), color);
+                } else {
+                    m.tri(
+                        at - edge * 0.32,
+                        at + edge * 0.32,
+                        at + full * 0.1 + axis * self.r * 0.2,
+                        color,
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::{Catalog, LAST_YEAR, Season};
+    use crate::mesh::Vertex;
+
+    fn draw(s: &Species, year: f32, season: Season, mid: bool) -> Vec<Vertex> {
+        let mut mesh = Mesh::new(season);
+        proxy(&mut mesh, Vec3::ZERO, s, year, 0x43581213, mid);
+        mesh.vertices
+    }
+
+    #[test]
+    fn catalog_proxies_stay_in_budget() {
+        for s in &Catalog::embedded().plants {
+            for season in Season::ALL {
+                for year in [0., 1.5, 4., 7.75, LAST_YEAR as f32] {
+                    let (h, d) = s.size(year);
+                    for mid in [true, false] {
+                        let v = draw(s, year, season, mid);
+                        let limit = if mid { 400 } else { 16 };
+                        assert!(
+                            !v.is_empty() && v.len() <= 3 * limit,
+                            "{} {} triangles",
+                            s.id,
+                            v.len() / 3
+                        );
+                        assert!(
+                            v.iter().any(|p| p[1] <= 0.001)
+                                && v.iter().all(|p| p.iter().all(|n| n.is_finite())
+                                    && p[0].hypot(p[2]) < d * 0.62
+                                    && p[1] >= -h * 0.05
+                                    && p[1] < h * 1.10),
+                            "{} {season:?} year {year} mid {mid}",
+                            s.id
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn winter_blooms_survive_leaf_drop_without_reseeding_wood() {
+        let catalog = Catalog::embedded();
+        let s = catalog.get("espino").unwrap();
+        assert_eq!(s.retention(Season::Winter), 0.);
+        let mut sterile = s.clone();
+        sterile.bloom.clear();
+        for mid in [true, false] {
+            for season in [Season::Winter, Season::Spring] {
+                let flowering = draw(s, 9., season, mid);
+                let bare = draw(&sterile, 9., season, mid);
+                assert_ne!(bare, flowering);
+                // Only flower triangles may be added to the middle or bare tree.
+                if mid || season == Season::Winter {
+                    assert!(flowering.len() > bare.len());
+                    let mut iter = flowering.iter();
+                    assert!(bare.iter().all(|p| iter.any(|v| v == p)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rosette_stays_low_until_first_flowering_season() {
+        let catalog = Catalog::embedded();
+        for s in catalog
+            .plants
+            .iter()
+            .filter(|s| s.inflorescence == Inflorescence::Rosette)
+        {
+            let age = s.bloom_start() as f32;
+            for mid in [true, false] {
+                let height = |year, season| {
+                    draw(s, year, season, mid)
+                        .iter()
+                        .map(|p| p[1])
+                        .fold(0., f32::max)
+                        / s.size(year).0
+                };
+                assert!(height(age - 0.01, Season::Spring) < 0.6);
+                assert!(height(age, Season::Winter) < 0.6);
+                assert!(height(age, Season::Spring) > 0.98);
+            }
+        }
+    }
+
+    #[test]
+    fn growth_controls_change_structure_even_with_fixed_size() {
+        let catalog = Catalog::embedded();
+        for id in ["araucaria", "palma-chilena", "quillay"] {
+            let mut s = catalog.get(id).unwrap().clone();
+            s.bloom.clear();
+            if s.form != Form::Whorled {
+                s.height_m.fill(1.);
+                s.spread_m.fill(1.);
+            }
+            for mid in [true, false] {
+                let a = draw(&s, 0., Season::Spring, mid);
+                let b = draw(&s, 2., Season::Spring, mid);
+                let c = draw(&s, 9., Season::Spring, mid);
+                assert!(a != b && b != c, "{} mid={mid}", s.id);
+                if s.form == Form::Whorled {
+                    assert!(a.len() < b.len() && b.len() < c.len());
+                }
+            }
         }
     }
 }

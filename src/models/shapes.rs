@@ -39,7 +39,9 @@ pub(super) fn radial(theta: f32) -> Vec3 {
 
 /// Open tapered limb. Bury ends inside adjacent geometry.
 pub(super) fn limb(m: &mut Mesh, a: Vec3, b: Vec3, ra: f32, rb: f32, n: usize, color: Color) {
-    let axis = (b - a).normalize();
+    let Some(axis) = (b - a).try_normalize() else {
+        return;
+    };
     let reference = if axis.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
     let u = axis.cross(reference).normalize();
     let v = axis.cross(u);

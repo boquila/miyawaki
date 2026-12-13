@@ -1,7 +1,9 @@
 mod compare;
 mod controls;
+mod graphics;
 mod library;
 mod planner;
+mod profile;
 mod seasons;
 mod study;
 mod style;
@@ -47,8 +49,11 @@ pub struct Gui {
     selected: Option<usize>,
     moving: Option<glam::Vec3>,
     scene: Arc<Scene>,
+    scene_builder: crate::landscape::Builder,
     dirty: bool,
     renderer: Renderer,
+    graphics: graphics::Graphics,
+    profile: Option<profile::Profile>,
     settings: bool,
     help: bool,
     message: Option<(String, f64)>,
@@ -59,16 +64,18 @@ pub struct Gui {
 
 impl Gui {
     pub fn run() -> eframe::Result {
-        let opts = eframe::NativeOptions {
+        let mut opts = eframe::NativeOptions {
             viewport: ViewportBuilder::default()
                 .with_inner_size([1400., 880.])
                 .with_min_inner_size([970., 640.]),
             depth_buffer: 24,
             multisampling: 4,
             renderer: eframe::Renderer::Glow,
-            persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none(),
+            persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none() && !profile::enabled(),
+
             ..Default::default()
         };
+        opts.glow_options.vsync = !profile::enabled();
         eframe::run_native(
             "Miyawaki",
             opts,
@@ -79,6 +86,8 @@ impl Gui {
     fn new(ctx: &Context, storage: Option<&dyn eframe::Storage>) -> Self {
         setup(ctx);
         let capture = std::env::var("MIYAWAKI_CAPTURE").ok();
+        let profile = profile::Profile::start();
+        let storage = storage.filter(|_| profile.is_none() && capture.is_none());
         let mut message = None;
         let catalog = Catalog::load().unwrap_or_else(|e| {
             message = Some((format!("Using bundled data. {e}"), 12.));
@@ -138,6 +147,17 @@ impl Gui {
                 .parse::<f32>()
                 .ok()
                 .filter(|v| v.is_finite())
+                .or_else(|| {
+                    if std::env::var_os("MIYAWAKI_CAPTURE").is_some() {
+                        std::env::var("MIYAWAKI_YEAR")
+                            .ok()?
+                            .parse::<f32>()
+                            .ok()
+                            .filter(|v| v.is_finite())
+                    } else {
+                        None
+                    }
+                })
                 .unwrap_or(restored.1)
                 .clamp(0., LAST_YEAR as f32),
             playing: false,
@@ -150,7 +170,10 @@ impl Gui {
             selected: None,
             moving: None,
             scene: Default::default(),
+            scene_builder: Default::default(),
             dirty: true,
+            graphics: graphics::Graphics::new(storage),
+            profile,
             renderer: Renderer::default(),
             settings: false,
             help: false,
@@ -219,6 +242,10 @@ impl Gui {
             };
             let mut study = study::Study::new(id, 87);
             study.blind = view == "blind";
+            if app.capture.is_some() && !study.blind {
+                study.mode.wood_only = std::env::var_os("MIYAWAKI_WOOD").is_some();
+                study.mode.fixed = std::env::var_os("MIYAWAKI_FIXED").is_some();
+            }
             app.study = Some(study);
         }
         app.thumbnails(ctx);
@@ -348,6 +375,7 @@ impl Gui {
             Ok((c, templates)) => {
                 self.catalog = c;
                 self.plan = Plan::default();
+                self.scene_builder = Default::default();
                 self.planner.reload(templates, &self.catalog);
 
                 if let Some(compare) = &mut self.comparison {
@@ -387,6 +415,9 @@ impl Gui {
         }
         self.playing = !self.playing;
     }
+    fn clean_capture(&self) -> bool {
+        (self.capture.is_some() || self.frames > 0) && std::env::var_os("MIYAWAKI_CLEAN").is_some()
+    }
     fn capture(&mut self, ctx: &Context) {
         if self.capture.is_some() {
             self.frames += 1;
@@ -411,7 +442,8 @@ impl Gui {
 
 impl eframe::App for Gui {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        if self.frames == 0 && !self.restore_failed {
+        if self.frames == 0 && !self.restore_failed && self.profile.is_none() {
+            self.graphics.save(storage);
             eframe::set_value(storage, "park", &self.park);
             eframe::set_value(storage, "custom", &self.planner.custom);
             eframe::set_value(storage, "preview", &(self.season, self.year));
@@ -423,7 +455,11 @@ impl eframe::App for Gui {
         }
     }
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        self.show(ui);
+        if self.profile.is_some() {
+            self.profile_frame(ui);
+        } else {
+            self.show(ui);
+        }
     }
 }
 
@@ -437,7 +473,7 @@ impl Gui {
             self.capture(&ctx);
             return;
         }
-        if self.playing {
+        if self.playing && self.profile.is_none() {
             self.set_year(self.year + ctx.input(|i| i.stable_dt.min(0.1)) * 0.84);
             self.playing = self.year < LAST_YEAR as f32;
             ctx.request_repaint();
@@ -452,8 +488,7 @@ impl Gui {
         }
         // The GL backend can read pixels on a later pass. Keep overlays hidden
         // until it has actually delivered the requested frame.
-        let clean_capture = (self.capture.is_some() || self.frames > 0)
-            && std::env::var_os("MIYAWAKI_CLEAN").is_some();
+        let clean_capture = self.clean_capture();
         if self.export.is_some() || self.export_result.is_some() || clean_capture {
             let camera = if self.walking { self.person } else { self.god };
             self.build_scene(full);

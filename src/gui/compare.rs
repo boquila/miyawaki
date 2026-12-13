@@ -195,6 +195,8 @@ impl Gui {
                 at + vec2(0., radius + 12.),
                 if s.form == Form::Whorled {
                     "Spiral".to_owned()
+                } else if s.form == Form::Palm {
+                    "Pinnate".into()
                 } else {
                     format!("{:?}", s.phyllotaxis)
                 },
@@ -364,7 +366,7 @@ fn traits(
             pos2(right, y),
             val,
             size,
-            if i == 2 && s.bloom.contains(&season) {
+            if i == 2 && s.blooms(season, year) {
                 GREEN
             } else {
                 INK
@@ -383,6 +385,64 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
     let leaf = Color32::from_rgb(red, g, b);
     let base = c - along * r * 0.72;
     let vein = s.leaf_vein.map(|[r, g, b]| Color32::from_rgb(r, g, b));
+    if s.form == Form::Palm {
+        // A single pinnate frond with paired, folded leaflets.
+        let foot = c - along * r * 0.86;
+        let tip = c + along * r * 0.88;
+        p.line_segment([foot, tip], Stroke::new(r * 0.035, leaf));
+        for j in 0..15 {
+            let t = 0.11 + j as f32 * 0.056;
+            let root = foot.lerp(tip, t);
+            let len = r * 0.43 * (t * std::f32::consts::PI).sin().sqrt();
+            for sign in [-1., 1.] {
+                let end = root + (side * sign + along * 0.63) * len;
+                let mid = root.lerp(end, 0.42);
+                for k in [-1., 1.] {
+                    p.add(Shape::convex_polygon(
+                        vec![root, mid + along * k * r * 0.048, end],
+                        leaf.gamma_multiply(if k > 0. { 0.84 } else { 1. }),
+                        Stroke::NONE,
+                    ));
+                }
+            }
+        }
+        return;
+    }
+    if s.inflorescence == crate::catalog::Inflorescence::Panicle && s.leaf_shape == LeafShape::Lobed
+    {
+        let o = c + vec2(0., r * 0.14);
+        let vein = Stroke::new(r * 0.016, Color32::from_rgb(157, 191, 113));
+        let pt = |i: usize| {
+            let angle = i as f32 * std::f32::consts::TAU / 72. - std::f32::consts::FRAC_PI_2;
+            let u = (i % 12) as f32 / 6.;
+            let l = 0.93 - (u - 1.).abs() * 0.22;
+            let d = Vec2::angled(angle);
+            o + d * r * (l - if i.is_multiple_of(2) { 0. } else { 0.07 }) * (0.94 - d.y * 0.075)
+        };
+        for j in 0..72 {
+            p.add(Shape::convex_polygon(
+                vec![o, pt(j), pt(j + 1)],
+                leaf.gamma_multiply(if j % 12 < 6 { 0.89 } else { 1. }),
+                Stroke::NONE,
+            ));
+        }
+        for j in (6..72).step_by(12) {
+            p.line_segment([o, pt(j)], vein);
+            for k in 1..=4 {
+                for edge in [pt(j + k), pt(j - k)] {
+                    p.line_segment(
+                        [o.lerp(pt(j), 0.91 - k as f32 * 0.16), edge],
+                        Stroke::new(0.65, Color32::from_white_alpha(102)),
+                    );
+                }
+            }
+        }
+        p.line_segment(
+            [o, c + vec2(0., r * 0.93)],
+            Stroke::new(r * 0.037, Color32::from_rgb(171, 89, 61)),
+        );
+        return;
+    }
     let basal = s.phyllotaxis == Phyllotaxis::Basal;
     if !basal {
         p.line_segment(
@@ -399,7 +459,7 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
                 let axis = along * r * if broad { 0.51 } else { 0.26 }
                     + side * k * r * if broad { 0.30 } else { 0.14 };
                 let axis = axis * (1. - i as f32 * 0.017);
-                let width = axis.rot90() * if broad { 0.24 } else { 0.19 };
+                let width = axis.rot90() * s.blade_ratio(if broad { 0.24 } else { 0.19 });
                 for j in [-1., 1.] {
                     let tint = leaf.gamma_multiply(if j > 0. { 0.84 } else { 1. });
                     p.add(Shape::convex_polygon(
@@ -418,6 +478,8 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
         } else {
             4
         }
+    } else if s.floral_detail == crate::catalog::FloralDetail::Trumpet {
+        3
     } else if basal {
         7
     } else if s.phyllotaxis == Phyllotaxis::Alternate {
@@ -455,9 +517,10 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
         };
         for &sign in signs {
             let v = if basal {
-                Vec2::angled(-2.39 + 0.27 * i as f32) * r * (1.46 - 0.17 * (i as f32 - 3.).abs())
+                let u = 6. * i as f32 / (n - 1) as f32;
+                Vec2::angled(-2.39 + 0.27 * u) * r * (1.46 - 0.17 * (u - 3.).abs())
             } else {
-                (along * 0.45 + side * sign * 0.67) * r * (0.75 + s.leaf_scale * 0.22)
+                (along * 0.39 + side * sign * 0.64) * r * (0.72 + s.leaf_scale * 0.21)
             };
             let leaf = if i == 0
                 && sign > 0.
@@ -485,7 +548,7 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
             } else {
                 (start, v)
             };
-            let mid = v.rot90() * width;
+            let mid = v.rot90() * s.blade_ratio(width);
             if s.bipinnate {
                 for j in 0..7 {
                     let t = 0.16 + j as f32 * 0.13;
@@ -509,22 +572,6 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
                                 ));
                             }
                         }
-                    }
-                }
-            } else if s.form == Form::Palm {
-                for j in 1..16 {
-                    let t = j as f32 * 0.061;
-                    let root = start + v * t;
-                    for k in [-1., 1.] {
-                        p.add(Shape::convex_polygon(
-                            vec![
-                                root,
-                                root + v * 0.054,
-                                root + (mid * k * 0.98 + v * 0.28) * (1. - 0.6 * t),
-                            ],
-                            leaf,
-                            Stroke::NONE,
-                        ));
                     }
                 }
             } else if s.leaf_shape == LeafShape::Compound {

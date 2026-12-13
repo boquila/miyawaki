@@ -225,6 +225,8 @@ impl Gui {
                         }
                     });
                     ui.separator();
+                    self.graphics.controls(ui);
+                    ui.separator();
                     ui.label("Edit data/plants.json for growth and traits. Edit data/templates.json for planting rules.");
                     if ui.button("Reload catalog  (F5)").clicked() {
                         self.reload(ctx);

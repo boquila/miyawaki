@@ -1,4 +1,6 @@
 //! Plant traits and ten-year growth profiles. Editing guide in docs/plants.md.
+mod growth;
+use growth::Growth;
 use serde::Deserialize;
 use std::{collections::HashSet, fs, io, path::PathBuf};
 
@@ -109,6 +111,7 @@ pub enum FloralDetail {
     TwoLipped,
     Stellate,
     LobedBell,
+    Trumpet,
 }
 
 fn one() -> f32 {
@@ -178,6 +181,8 @@ pub struct Species {
     #[serde(default)]
     pub architecture: Architecture,
     #[serde(default)]
+    pub growth: Growth,
+    #[serde(default)]
     pub bark_pattern: Bark,
     pub bark_accent: Option<[u8; 3]>,
     #[serde(default)]
@@ -206,6 +211,11 @@ pub struct Species {
     pub flower: Option<[u8; 3]>,
     pub flower_center: Option<[u8; 3]>,
     pub scape: Option<[u8; 3]>,
+    pub anther: Option<[u8; 3]>,
+    pub tepal_spot: Option<[u8; 3]>,
+    pub lower_tepal_marks: Option<u8>,
+    pub first_bloom_year: Option<u16>,
+    pub first_fruit_year: Option<u16>,
     #[serde(default = "one")]
     pub flower_scale: f32,
     pub petals: Option<u8>,
@@ -224,21 +234,37 @@ pub struct Species {
     pub rasgos_max_height_m: Option<f32>,
     pub height_m: [f32; LAST_YEAR + 1],
     pub spread_m: [f32; LAST_YEAR + 1],
+    #[serde(default)]
+    pub observations: Vec<growth::Observation>,
     pub growth_source: Option<String>,
 }
 
 impl Species {
+    // Uncalibrated tree reproduction is a seasonal illustration. Leave
+    // newly installed nursery stock vegetative for the first three years.
+    pub fn bloom_start(&self) -> u16 {
+        self.first_bloom_year
+            .or(self.first_fruit_year)
+            .unwrap_or(if self.group == Group::Tree { 3 } else { 0 })
+    }
+    pub fn blooms(&self, season: Season, year: f32) -> bool {
+        year >= self.bloom_start() as f32 && self.bloom.contains(&season)
+    }
+    pub fn fruit_at(&self, season: Season, year: f32) -> Option<&Fruit> {
+        self.fruit_in(season)
+            .filter(|_| year >= self.first_fruit_year.unwrap_or_else(|| self.bloom_start()) as f32)
+    }
     pub fn fruit_in(&self, season: Season) -> Option<&Fruit> {
         self.fruit.as_ref().filter(|f| f.seasons.contains(&season))
     }
-    pub fn status(&self, season: Season) -> &'static str {
-        if self.fruit_in(season).is_some() {
-            if self.bloom.contains(&season) {
+    pub fn status(&self, season: Season, year: f32) -> &'static str {
+        if self.fruit_at(season, year).is_some() {
+            if self.blooms(season, year) {
                 "Bloom & fruit"
             } else {
                 "In fruit"
             }
-        } else if self.bloom.contains(&season) {
+        } else if self.blooms(season, year) {
             if self.form == Form::Grass {
                 "Seed heads"
             } else {
@@ -284,6 +310,26 @@ impl Species {
     }
 
     fn validate(&self) -> Result<(), String> {
+        self.growth.validate(&self.id)?;
+        for (i, p) in self.observations.iter().enumerate() {
+            if p.year > LAST_YEAR
+                || p.height_m <= 0.
+                || !p.height_m.is_finite()
+                || p.collar_mm.is_some_and(|v| !(0.2..=1000.).contains(&v))
+                || (i > 0 && self.observations[i - 1].year >= p.year)
+            {
+                return Err(format!(
+                    "{} needs positive observations in increasing years 0–10",
+                    self.id
+                ));
+            }
+        }
+        if self.growth.shoot.is_some() && self.phyllotaxis != Phyllotaxis::Opposite {
+            return Err(format!(
+                "{} growth.shoot expects opposite leaf pairs",
+                self.id
+            ));
+        }
         if self.id.is_empty()
             || matches!(self.id.as_str(), "bench" | "patch")
             || !self
@@ -319,13 +365,23 @@ impl Species {
             && (f.seasons.is_empty()
                 || !matches!(
                     self.form,
-                    Form::Round | Form::Column | Form::Weeping | Form::Spreading | Form::Conifer
+                    Form::Round
+                        | Form::Column
+                        | Form::Weeping
+                        | Form::Spreading
+                        | Form::Conifer
+                        | Form::Shrub
                 ))
         {
             return Err(format!(
-                "{} fruit needs a branched tree and at least one season",
+                "{} fruit needs a branched tree or shrub and at least one season",
                 self.id
             ));
+        }
+        if let (Some(b), Some(f)) = (self.first_bloom_year, self.first_fruit_year)
+            && f < b
+        {
+            return Err(format!("{} first fruit precedes first bloom", self.id));
         }
         // A flower such as Azara serrata may have showy stamens but no petals.
         if self.petals == Some(0) && self.stamens.unwrap_or(0) == 0 {
@@ -468,7 +524,7 @@ mod tests {
         let mut huilli = c.get("huilli").unwrap().clone();
         assert!(huilli.retention(Season::Summer) < huilli.retention(Season::Autumn));
         assert!(huilli.retention(Season::Autumn) < huilli.retention(Season::Winter));
-        assert_eq!(huilli.status(Season::Spring), "Flowering");
+        assert_eq!(huilli.status(Season::Spring, 6.), "Flowering");
         huilli.autumn_retention = Some(1.1);
         assert!(huilli.validate().unwrap_err().contains("autumn_retention"));
     }

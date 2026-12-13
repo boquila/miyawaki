@@ -5,17 +5,20 @@ use glam::vec3;
 
 /// Each cane carries two lateral shoots and a leader. Keep branch networks
 /// independent of flowering and defoliation so winter retains the same wood.
+#[allow(clippy::too_many_arguments)]
 pub(in super::super) fn shrub(
     m: &mut Mesh,
     s: &Species,
     h: f32,
     r: f32,
+    year: f32,
     rng: &mut Random,
     leafiness: f32,
     bloom: Option<Color>,
 ) {
     use Architecture::*;
     let phase = rng.range(0., TAU);
+    let cohorts = Cohorts::new(year, rng);
     let y = UP * h;
     let twiggy = matches!(s.leaf_shape, LeafShape::Linear | LeafShape::Scale);
     let (canes, base, fork, outward, mass) = match s.architecture {
@@ -26,35 +29,84 @@ pub(in super::super) fn shrub(
         Umbrella => (8, 0.05, 0.51, 0.29, 0.128),
         Standard => (10, 0.16, 0.275, 0.39, 0.156),
     };
-    let w = r * 0.012;
+    let initial = if s.architecture == MultiStem { 5 } else { 4 };
+    let span = if s.architecture == Open { 8.6 } else { 7.8 };
     for i in 0..canes {
-        let angle = phase + GOLDEN_ANGLE * i as f32;
+        let mut rng = cohorts.random(i);
+        let born = cohorts.born(i, initial, canes, span);
+        let extension = cohorts.extension(born, rng.range(1.6, 2.45));
+        if extension < 0.01 {
+            continue;
+        }
+        let angle = phase + GOLDEN_ANGLE * i as f32 + rng.range(-0.26, 0.26);
         let dir = radial(angle);
-        let t = i as f32 / canes as f32;
+        // Nursery canes include one leader, one low arching cane and one
+        // intermediate cane. Successive cohorts fill in between them.
+        let t = match i {
+            0 => 0.,
+            1 => 0.88,
+            2 => rng.range(0.44, 0.71),
+            3 => rng.range(0.30, 0.48),
+            // Sample height independently of azimuth. Tying the two
+            // together puts all the low branches on one side of the bush.
+            _ if i % 2 == 0 => rng.range(0.13, 0.46),
+            _ => rng.range(0.46, 0.94),
+        };
+        let age = cohorts.extension(born, 6.);
+        let w = r * 0.012 * extension.sqrt() * (0.66 + 0.45 * age);
         let axis = dir * r;
         let foot = axis * base;
-        let joint = axis * outward * t.sqrt() + y * (fork - t * rng.range(0.07, 0.19));
+        let y = y * extension;
+        let spread = extension * (0.64 + 0.36 * age);
+        let joint =
+            foot.lerp(axis * outward * t.sqrt(), spread) + y * (fork - t * rng.range(0.07, 0.19));
         limb(m, foot, joint, w * 1.35, w * 0.76, 4, s.bark);
         let level = match s.architecture {
-            Layered => 0.86 - (t * 3.).floor() * 0.21,
+            Layered => 0.86 - (t * 3.).floor() * 0.19,
             Umbrella => 0.87 - t * 0.21,
-            Open => 0.86 - t * 0.54,
-            _ => 0.88 - t * 0.59,
+            Open => 0.87 - t * 0.47,
+            MultiStem => 0.87 - t * 0.41,
+            _ => 0.88 - t * 0.52,
         };
-        let reach = 0.13 + 0.69 * t.sqrt();
+        let reach = if i == 1 {
+            0.797
+        } else {
+            0.19 + 0.60 * t.sqrt()
+        };
         let top = if i == 0 {
             0.96
         } else {
             level + rng.range(-0.06, 0.035)
         };
-        let end = axis * reach + y * top;
-        let elbow = joint.lerp(end, 0.6) + y * if s.architecture == Open { 0.10 } else { 0.018 };
+        let end = foot.lerp(axis * reach, if i == 1 { 1. } else { spread }) + y * top;
+        let elbow = joint.lerp(end, rng.range(0.48, 0.70))
+            + UP.cross(axis) * spread * rng.range(-0.091, 0.091)
+            + y * if s.architecture == Open { 0.10 } else { 0.018 };
         limb(m, joint, elbow, w * 0.82, w * 0.58, 4, s.bark);
         limb(m, elbow, end, w * 0.59, w * 0.14, 3, s.bark);
         for j in 0..3 {
+            let mut rng = cohorts.random(16 + 3 * i + j);
+            let delay = match j {
+                0 => rng.range(0.78, 1.63),
+                1 => 0.,
+                _ => rng.range(2.34, 3.97),
+            };
+            let branch = if j == 1 {
+                1.
+            } else {
+                cohorts.extension(born + delay, rng.range(1.4, 2.2))
+            };
+            if branch < 0.01 {
+                continue;
+            }
+            let maturity = branch * extension;
+            let crown_radius = r;
+            let r = r * maturity;
+            let y = y * branch;
             let sign = j as f32 - 1.;
             let a = angle
                 + sign
+                    * (0.44 + 0.56 * branch)
                     * if twiggy {
                         rng.range(0.24, 0.65)
                     } else {
@@ -62,8 +114,10 @@ pub(in super::super) fn shrub(
                     };
             let origin = if j == 1 {
                 elbow
+            } else if j == 2 {
+                joint.lerp(elbow, rng.range(0.16, 0.46))
             } else {
-                joint.lerp(foot, 0.12)
+                joint.lerp(foot, rng.range(0.08, 0.39))
             };
             let mut point = if j == 1 {
                 end
@@ -76,19 +130,22 @@ pub(in super::super) fn shrub(
                     Layered => -0.024,
                     _ => -0.115,
                 };
-                lateral + y * (top + rise + rng.range(-0.07, 0.02)).max(0.156)
+                origin * (1. - maturity)
+                    + lateral
+                    + y * (top + rise + rng.range(-0.07, 0.02)).max(0.156)
             };
             if j != 1 {
                 if i == 0 {
                     point += radial(a) * r * 0.31;
                 }
-                limb(m, origin, point, w * 0.48, w * 0.11, 3, s.bark);
+                let radius = w * branch.sqrt();
+                limb(m, origin, point, radius * 0.48, radius * 0.11, 3, s.bark);
             }
             let seed = rng.range(1., 1e8) as u32;
             let mut local = Random::new(seed);
             // Woody spines remain through winter. Model a longer central arm
             // flanked by the shorter laterals at each node.
-            if s.thorn_count > 0 {
+            if s.thorn_count > 0 && maturity > 0.22 {
                 for rank in [0.27, 0.61, 0.89] {
                     let b = origin.lerp(point, rank);
                     for j in 0..s.thorn_count.min(5) {
@@ -102,8 +159,8 @@ pub(in super::super) fn shrub(
             }
 
             // Small, dark clumps sit behind the individually modelled leaves.
+            let t = local.range(0.44, 0.78);
             if leafiness > 0.15 && s.architecture != Open && !twiggy {
-                let t = local.range(0.44, 0.78);
                 let at = origin.lerp(point, t);
                 let width = mass * r * leafiness;
                 let rise = match s.architecture {
@@ -111,8 +168,14 @@ pub(in super::super) fn shrub(
                     Layered | Umbrella => 0.051,
                     _ => 0.085,
                 };
-                let size = vec3(width, h * leafiness * rise, width);
-                crown::<4>(m, &mut local, at, size, shade(s.foliage, 0.71 + t * 0.29));
+                let size = vec3(width, h * leafiness * rise * maturity, width);
+                crown::<4>(
+                    m,
+                    &mut Random::new(seed),
+                    at,
+                    size,
+                    shade(s.foliage, 0.71 + t * 0.29),
+                );
             }
             // Complementary leaf spacing along lateral and terminal shoots.
             let compound = s.leaf_shape == LeafShape::Compound;
@@ -124,10 +187,9 @@ pub(in super::super) fn shrub(
                 LeafShape::Heart => 8.,
                 _ => 12.,
             };
-            let n = (leaves * s.crown_density * leafiness)
-                .round()
-                .clamp(0., 18.) as usize;
-            let steps = node(n.saturating_sub(1), s.phyllotaxis).0 + 1;
+            let capacity = (leaves * s.crown_density).round().clamp(1., 18.) as usize;
+            let n = (capacity as f32 * leafiness * maturity * (0.76 + 0.24 * age)).ceil() as usize;
+            let steps = node(capacity - 1, s.phyllotaxis).0 + 1;
             for k in 0..n {
                 let (rank, rotation) = node(k, s.phyllotaxis);
                 let progress = 1. - rank as f32 / steps as f32;
@@ -155,8 +217,8 @@ pub(in super::super) fn shrub(
                 } else {
                     b + dir * r + y * local.range(-0.064, 0.117)
                 };
-                let tip =
-                    (tip * vec3(1., 0., 1.)).clamp_length_max(r * 1.04) + UP * tip.y.min(h * 1.004);
+                let tip = (tip * vec3(1., 0., 1.)).clamp_length_max(crown_radius * 1.04)
+                    + UP * tip.y.min(h * 1.004);
                 let width = UP.cross(d) * r * length * if twiggy { 0.52 } else { 0.395 };
                 if m.close && !compound {
                     let width = width
@@ -199,6 +261,7 @@ pub(in super::super) fn shrub(
                 }
             }
             if let Some(color) = bloom
+                && maturity > 0.83
                 && (i != 0 || j != 1)
                 && (j != 2 || i % 3 == 0)
             {
@@ -211,6 +274,26 @@ pub(in super::super) fn shrub(
                     ((r * 0.076).min(h * 0.044) * s.flower_scale).min((h * 1.04 - start.y) / 3.7);
                 let d = radial(a);
                 cluster(m, s, start, d, rad, color);
+            }
+            if let Some(fruit) = &s.fruit
+                && maturity > 0.90
+                && (j == 1 || (j == 0 && s.inflorescence != Head::Raceme))
+            {
+                let size = (r * 0.051).min(h * 0.031) * fruit.scale;
+                let d = radial(a);
+                if s.inflorescence == Head::Raceme {
+                    // The hanging axis supports berries at successive nodes.
+                    let end = point + (d * 2.8 - UP * 5.2) * size;
+                    limb(m, point, end, size * 0.12, size * 0.07, 3, s.bark);
+                    let n = s.flowers_per_cluster.unwrap_or(4).clamp(2, 5);
+                    for k in 0..n {
+                        let at = point.lerp(end, (k + 1) as f32 / n as f32);
+                        let dir = radial(a + k as f32 * GOLDEN_ANGLE) - UP * 0.65;
+                        crate::models::fruit::draw(m, fruit, at, dir, size, m.close);
+                    }
+                } else {
+                    crate::models::fruit::draw(m, fruit, point, d - UP * 0.81, size, m.close);
+                }
             }
         }
     }

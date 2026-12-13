@@ -38,6 +38,48 @@ impl Petal {
         self.sample::<13>(m);
     }
 
+    /// Outer tepals alternate with the marked upper pair and the lower
+    /// median tepal. Follow the curved surface in both portrait and macro.
+    pub(super) fn tepal<const ROW: usize>(&self, m: &mut Mesh, s: &Species, index: u8) {
+        self.sample::<ROW>(m);
+        let surface = |t, v| self.surface(t, v) + self.axis * 0.021;
+        if index == 3 {
+            for i in 0..s.lower_tepal_marks.unwrap_or(0).min(12) {
+                let t = 0.60 + 0.082 * (i / 3) as f32;
+                let v = ((i % 3) as f32 - 1.) * 0.42 + 0.073 * (i as f32 * 2.95).sin();
+                m.quad(
+                    surface(t, v),
+                    surface(t + 0.043, v - 0.057),
+                    surface(t + 0.089, v + 0.04),
+                    surface(t + 0.042, v + 0.075),
+                    [122, 33, 54],
+                );
+            }
+        } else if index.is_multiple_of(2)
+            && let Some(color) = s.tepal_spot
+        {
+            // Obovate patch widest near its distal end.
+            let n = ROW - 1;
+            let section = |i: usize, v: f32| {
+                let u = i as f32 / n as f32;
+                let span = (u * TAU * 0.5).sin().max(0.).sqrt() * (0.32 + u * 0.39);
+                surface(0.35 + u * 0.49, v * span)
+            };
+            for i in 0..n {
+                for j in -2..2 {
+                    let v = j as f32 * 0.5;
+                    m.quad(
+                        section(i, v),
+                        section(i + 1, v),
+                        section(i + 1, v + 0.5),
+                        section(i, v + 0.5),
+                        mix(color, self.color, 0.37 * v.abs()),
+                    );
+                }
+            }
+        }
+    }
+
     pub(super) fn sample<const ROW: usize>(&self, m: &mut Mesh) {
         let n = ROW - 1;
         let row = |t| {
@@ -47,8 +89,12 @@ impl Petal {
         for i in 1..=n {
             let t = i as f32 / n as f32;
             let next = row(t);
-            let throat = if self.marked { 0.64 } else { 0.32 };
-            let c = mix(self.throat, self.color, ((t - 0.09) / throat).clamp(0., 1.));
+            let fade = if self.marked {
+                ((t - 0.51) / 0.32).clamp(0., 1.)
+            } else {
+                ((t - 0.09) / 0.32).clamp(0., 1.)
+            };
+            let c = mix(self.throat, self.color, fade);
             for j in 0..n {
                 let vein = if j == n / 2 - 1 || j == n / 2 {
                     0.95
@@ -57,7 +103,12 @@ impl Petal {
                 } else {
                     1.
                 };
-                let tint = shade(c, (0.8 + t * 0.22) * vein);
+                let tint = if self.marked && (j == 0 || j + 1 == n) {
+                    mix(c, self.color, 0.57)
+                } else {
+                    c
+                };
+                let tint = shade(tint, (0.8 + t * 0.22) * vein);
                 m.quad(last[j], next[j], next[j + 1], last[j + 1], tint);
             }
             last = next;
@@ -119,6 +170,7 @@ pub fn blossom(m: &mut Mesh, s: &Species) {
         Orchid => (1.06, 0.36, 0.49),
         Lily => (1., 0.46, 0.79),
         Rosette => (0.51, 0.51, 1.42),
+        Raceme if s.form == crate::catalog::Form::Flower => (1., 0.72, 0.61),
         Raceme => (0.93, 0.58, 1.09),
         _ => (1., 0.67, 0.58),
     };
@@ -163,7 +215,7 @@ pub fn blossom(m: &mut Mesh, s: &Species) {
         );
     }
     for j in 0..petals {
-        let phase = if matches!(kind, Orchid | Raceme) {
+        let phase = if matches!(kind, Orchid | Raceme | Lily) {
             0.
         } else {
             0.5
@@ -171,7 +223,7 @@ pub fn blossom(m: &mut Mesh, s: &Species) {
         let a = TAU * (j as f32 + phase) / petals as f32;
         let dir = ring(a);
         let side = ring(a + TAU * 0.25);
-        let marked = kind == Lily && (j == 0 || j + 1 == petals);
+        let marked = kind == Lily && matches!(j, 1 | 5);
         let lip = kind == Orchid && j == 3;
         let radius = if pendant || tube { 0.14 } else { 0. };
         let face = if pendant || (tube && n == 5) || lip {
@@ -185,8 +237,8 @@ pub fn blossom(m: &mut Mesh, s: &Species) {
             across: side,
             axis,
             width: width
-                * if marked {
-                    0.71
+                * if kind == Lily {
+                    tepal_width(s, j)
                 } else if lip {
                     1.53
                 } else {
@@ -276,7 +328,15 @@ pub fn blossom(m: &mut Mesh, s: &Species) {
             petal.outward = dir * 0.27 + axis * 0.49;
             petal.width = 0.39;
         }
-        petal.draw(m);
+        if kind == Lily {
+            // Lift the inner whorl clear of the outer three segments.
+            if j % 2 == 1 {
+                petal.roll *= 1.23;
+            }
+            petal.tepal::<13>(m, s, j);
+        } else {
+            petal.draw(m);
+        }
         if kind == Spike && n == 6 {
             for v in [-0.32, 0., 0.32] {
                 let p = |t, b| petal.surface(t, b) + axis * 0.018;
@@ -333,11 +393,13 @@ pub fn blossom(m: &mut Mesh, s: &Species) {
     } else {
         mix(center, [255, 243, 213], 0.7)
     };
-    let anther = if kind == Lily {
-        [118, 50, 39]
-    } else {
-        mix(center, [181, 102, 19], 0.54)
-    };
+    let anther = s.anther.unwrap_or_else(|| {
+        if kind == Lily {
+            [118, 50, 39]
+        } else {
+            mix(center, [181, 102, 19], 0.54)
+        }
+    });
     for j in 0..stamens {
         let d = if kind == Umbel {
             ring(TAU * j as f32 / stamens as f32)

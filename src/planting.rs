@@ -249,9 +249,9 @@ impl Plant {
         }
     }
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Plan {
-    pub plants: Vec<Plant>,
+    pub plants: std::sync::Arc<Vec<Plant>>,
     pub counts: Vec<Vec<usize>>,
     source: Vec<Patch>,
     path: bool,
@@ -265,7 +265,13 @@ impl Plan {
         self.source = p.patches.clone();
         self.path = p.path;
         self.site = p.site;
-        self.plants.clear();
+        // A camera worker can still be reading the last planting. On an
+        // edit, reuse the allocation only if no snapshot still needs it.
+        if std::sync::Arc::get_mut(&mut self.plants).is_none() {
+            self.plants = Default::default();
+        }
+        let plants = std::sync::Arc::get_mut(&mut self.plants).unwrap();
+        plants.clear();
         self.counts = vec![vec![0; c.plants.len()]; p.patches.len()];
         let bounds: Vec<_> = p.patches.iter().map(|b| Bounds::of(&b.points)).collect();
         for (i, b) in p.patches.iter().enumerate() {
@@ -319,7 +325,7 @@ impl Plan {
                     let value = ((roll as u64 * sum as u64) >> 32) as u32;
                     let species = mix[mix.partition_point(|&(_, limit)| limit <= value)].0;
                     self.counts[i][species] += 1;
-                    self.plants.push(Plant {
+                    plants.push(Plant {
                         at,
                         species,
                         patch: i,
@@ -378,7 +384,7 @@ impl Plan {
         if positions {
             // Reuse the text columns across plants in the same patch.
             let mut rows = std::collections::HashMap::new();
-            for plant in &self.plants {
+            for plant in self.plants.iter() {
                 writeln!(
                     out,
                     "{},{},{}",
@@ -470,6 +476,14 @@ mod tests {
             assert!((20000..50000).contains(&scene.generated.len()));
             assert!(scene.mesh.vertices.len() < 8_000_000);
             assert_eq!(scene.generated.len(), scene.items.len());
+            let mut scope = scene.scope;
+            scope.laptop = true;
+            let mut laptop = Scene::build(&p, &c, 6., Season::Spring, scope);
+            laptop.populate(&plan, &c, 6.);
+            assert!(laptop.sampled);
+            assert!(laptop.mesh.vertices.len() < scene.mesh.vertices.len());
+            assert_eq!(laptop.items.len(), laptop.generated.len());
+            assert_eq!(plan.plants.len(), 600000);
         }
     }
     #[test]
@@ -494,7 +508,7 @@ mod tests {
         p.validate(&c).unwrap();
         plan.sync(&p, &c);
         assert!(plan.plants.len() < initial.len());
-        for plant in &plan.plants {
+        for plant in plan.plants.iter() {
             assert!(!contains(&mask, plant.at));
             let (x, width) = path_profile(plant.at[1], p.site);
             assert!((plant.at[0] - x).abs() > width * 1.09);

@@ -2,7 +2,7 @@ use crate::camera::Camera;
 use crate::mesh::{Mesh, Scene};
 use eframe::glow::{self as gl, HasContext};
 use glam::{Mat4, Vec3};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 const SIZE: i32 = 2048;
 #[derive(Default, Clone)]
@@ -22,8 +22,11 @@ struct Device {
     preview_vao: gl::VertexArray,
     preview_vbo: gl::Buffer,
     shadow_map: gl::Texture,
+    shadow_size: i32,
+    sync_profile: bool,
+    draw_ms: f64,
     fbo: gl::Framebuffer,
-    scene: Option<Arc<Scene>>,
+    scene: Weak<Scene>,
 }
 
 impl Renderer {
@@ -38,10 +41,25 @@ impl Renderer {
                 // eframe owns the current GL context for the duration of this callback.
                 unsafe {
                     let dev = device.get_or_insert_with(|| Device::new(gl));
-                    dev.paint(gl, info, vp, &scene, &view);
+                    if dev.sync_profile {
+                        gl.finish();
+                        let start = std::time::Instant::now();
+                        dev.paint(gl, info, vp, &scene, &view);
+                        gl.finish();
+                        dev.draw_ms = start.elapsed().as_secs_f64() * 1000.;
+                    } else {
+                        dev.paint(gl, info, vp, &scene, &view);
+                    }
                 }
             })),
         });
+    }
+    pub fn draw_ms(&self) -> f64 {
+        self.0
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or(0., |dev| dev.draw_ms)
     }
     pub fn destroy(&self, gl: &gl::Context) {
         if let Some(device) = self.0.lock().unwrap().take() {
@@ -88,10 +106,10 @@ impl Device {
                 let vbo = gl.create_buffer().unwrap();
                 gl.bind_vertex_array(Some(vao));
                 gl.bind_buffer(gl::ARRAY_BUFFER, Some(vbo));
-                for i in 0..2 {
-                    gl.enable_vertex_attrib_array(i);
-                    gl.vertex_attrib_pointer_f32(i, 3, gl::FLOAT, false, 24, i as i32 * 12);
-                }
+                gl.enable_vertex_attrib_array(0);
+                gl.vertex_attrib_pointer_f32(0, 3, gl::FLOAT, false, 16, 0);
+                gl.enable_vertex_attrib_array(1);
+                gl.vertex_attrib_pointer_f32(1, 4, gl::UNSIGNED_INT_2_10_10_10_REV, true, 16, 12);
                 (vao, vbo)
             };
             let (vao, vbo) = buffers();
@@ -143,8 +161,12 @@ impl Device {
                 preview_vao,
                 preview_vbo,
                 shadow_map,
+                shadow_size: SIZE,
+                sync_profile: std::env::var_os("MIYAWAKI_PROFILE").is_some()
+                    && std::env::var_os("MIYAWAKI_SYNC_GL").is_some(),
+                draw_ms: 0.,
                 fbo,
-                scene: None,
+                scene: Weak::new(),
             }
         }
     }
@@ -172,6 +194,8 @@ impl Device {
                 gl.uniform_matrix_4_f32_slice(loc(s).as_ref(), false, &m.to_cols_array())
             };
             let a = scene.shadow_extent;
+            let laptop = scene.scope.laptop;
+            gl.uniform_1_i32(loc("laptop").as_ref(), laptop as i32);
             gl.uniform_2_f32(loc("site").as_ref(), scene.site.x(), scene.site.z());
             gl.uniform_1_f32(loc("grid_step").as_ref(), view.camera.grid_step());
             let light = glam::camera::rh::proj::opengl::orthographic(-a, a, -a, a, 1., a * 3.4)
@@ -193,25 +217,45 @@ impl Device {
             let end = scene.mesh.vertices.len() as i32;
             let ground = scene.ground_end as i32;
             // Keep static geometry and its sun depth map resident when the camera moves.
-            if self
-                .scene
-                .as_ref()
-                .is_none_or(|old| !Arc::ptr_eq(old, scene))
-            {
-                self.scene = Some(scene.clone());
+            // Only keep identity here. Once egui releases the callback the
+            // previous scene's memory can be recycled for animation.
+            let key = Arc::downgrade(scene);
+            if !self.scene.ptr_eq(&key) {
+                self.scene = key;
                 gl.buffer_data_u8_slice(
                     gl::ARRAY_BUFFER,
                     bytemuck::cast_slice(&scene.mesh.vertices),
-                    gl::DYNAMIC_DRAW,
+                    gl::STREAM_DRAW,
                 );
                 let old = gl.get_parameter_framebuffer(gl::FRAMEBUFFER_BINDING);
                 gl.disable(gl::SCISSOR_TEST);
+                let size = if laptop { SIZE / 2 } else { SIZE };
+                if size != self.shadow_size {
+                    gl.bind_texture(gl::TEXTURE_2D, Some(self.shadow_map));
+                    gl.tex_image_2d(
+                        gl::TEXTURE_2D,
+                        0,
+                        gl::DEPTH_COMPONENT24 as _,
+                        size,
+                        size,
+                        0,
+                        gl::DEPTH_COMPONENT,
+                        gl::UNSIGNED_INT,
+                        gl::PixelUnpackData::Slice(None),
+                    );
+                    self.shadow_size = size;
+                }
                 gl.bind_texture(gl::TEXTURE_2D, None);
                 gl.bind_framebuffer(gl::FRAMEBUFFER, Some(self.fbo));
-                gl.viewport(0, 0, SIZE, SIZE);
+                gl.viewport(0, 0, size, size);
                 gl.clear(gl::DEPTH_BUFFER_BIT);
                 gl.uniform_1_i32(pass.as_ref(), 0);
+                if laptop {
+                    gl.enable(gl::POLYGON_OFFSET_FILL);
+                    gl.polygon_offset(1., 1.);
+                }
                 gl.draw_arrays(gl::TRIANGLES, ground, end - ground);
+                gl.disable(gl::POLYGON_OFFSET_FILL);
                 gl.bind_framebuffer(gl::FRAMEBUFFER, old);
                 let v = info.viewport_in_pixels();
                 gl.viewport(v.left_px, v.from_bottom_px, v.width_px, v.height_px);
@@ -219,14 +263,16 @@ impl Device {
             }
             gl.bind_texture(gl::TEXTURE_2D, Some(self.shadow_map));
             gl.clear(gl::DEPTH_BUFFER_BIT);
-            gl.disable(gl::DEPTH_TEST);
-            gl.uniform_1_i32(pass.as_ref(), 1);
-            gl.draw_arrays(gl::TRIANGLES, 0, 3);
-            gl.enable(gl::DEPTH_TEST);
             gl.uniform_1_i32(pass.as_ref(), 2);
             gl.draw_arrays(gl::TRIANGLES, 0, ground);
             gl.uniform_1_i32(pass.as_ref(), 3);
             gl.draw_arrays(gl::TRIANGLES, ground, end - ground);
+            // Fill the far plane last. Early depth rejection can skip sky,
+            // mountain and cloud shading behind opaque objects.
+            gl.depth_func(gl::LEQUAL);
+            gl.uniform_1_i32(pass.as_ref(), 1);
+            gl.draw_arrays(gl::TRIANGLES, 0, 3);
+            gl.depth_func(gl::LESS);
             if let Some(range) = view.selected.and_then(|i| scene.items.get(i)) {
                 gl.depth_func(gl::LEQUAL);
                 gl.uniform_1_i32(pass.as_ref(), 4);

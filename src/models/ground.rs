@@ -1,8 +1,10 @@
 //! Botanical geometry shared by non-tree strata. Nodes, leaf arrangements and
 //! pedicels are independent controls, following PlantStudio's organ model.
 //! https://kurtz-fernhout.com/PlantStudio/help/plantstudioInflorescence_parameters.html
+pub(super) mod corm;
 mod herbs;
 mod macro_view;
+mod rosette;
 pub use macro_view::blossom;
 mod shrubs;
 
@@ -17,6 +19,54 @@ use std::f32::consts::TAU;
 const UP: Vec3 = Vec3::Y;
 const GOLDEN_ANGLE: f32 = 2.399963;
 const POLLEN: Color = [255, 190, 43];
+
+/// Every potential shoot has a permanent position in this sequence. A young
+/// plant and an older one receive identical random values for shared shoots,
+/// even if one of them has no leaves or flowers.
+struct Cohorts {
+    year: f32,
+    seed: u32,
+}
+
+impl Cohorts {
+    fn new(year: f32, random: &mut Random) -> Self {
+        Self {
+            year,
+            seed: random.range(1., u32::MAX as f32) as u32,
+        }
+    }
+
+    fn random(&self, slot: usize) -> Random {
+        Random::new(self.seed ^ (slot as u32).wrapping_mul(0x9E37_79B9))
+    }
+
+    /// Nursery stock already carries its first few shoots. Subsequent
+    /// cohorts occupy staggered windows, with jitter fixed at planting.
+    fn born(&self, slot: usize, initial: usize, total: usize, span: f32) -> f32 {
+        let mut random = self.random(slot + 256);
+        if slot < initial {
+            random.range(-3.5, -2.5)
+        } else {
+            let t = (slot - initial) as f32 + random.range(0.13, 0.63);
+            span * t / (total - initial) as f32
+        }
+    }
+
+    fn extension(&self, birth: f32, duration: f32) -> f32 {
+        let t = ((self.year - birth) / duration).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    }
+}
+
+fn tepal_width(s: &Species, index: u8) -> f32 {
+    if index % 2 == 1 {
+        0.69
+    } else if s.tepal_spot.is_some() {
+        1.27
+    } else {
+        1.
+    }
+}
 
 /// Keep opposite pairs at the same node, rotating each pair a quarter turn.
 pub(super) fn node(i: usize, order: Phyllotaxis) -> (usize, f32) {
@@ -109,34 +159,46 @@ fn bud(m: &mut Mesh, base: Vec3, tip: Vec3, width: f32, c: Color) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn grass(
     m: &mut Mesh,
     s: &Species,
     h: f32,
     r: f32,
+    year: f32,
     rng: &mut Random,
     leafiness: f32,
     bloom: Option<Color>,
 ) {
     let phase = rng.range(0., TAU);
+    let cohorts = Cohorts::new(year, rng);
     let rush = s.inflorescence == Head::Rush;
     let plume = s.inflorescence == Head::Plume;
     let awned = s.inflorescence == Head::Awned;
     let y = UP * h * (0.35 + leafiness * 0.65);
-    let count = (64. * s.crown_density * leafiness).clamp(12., 114.) as usize;
+    let count = (64. * s.crown_density).clamp(12., 114.) as usize;
     for i in 0..count {
-        let dir = radial(phase + i as f32 * GOLDEN_ANGLE);
-        let t = i as f32 / count as f32;
+        let birth = cohorts.born(i, count / 3, count, 8.6);
+        let extension = cohorts.extension(birth, 1.25);
+        let mut rng = cohorts.random(i);
+        if extension < 0.01 || (i > 3 && rng.range(0., 1.) > leafiness) {
+            continue;
+        }
+        let dir = radial(phase + i as f32 * GOLDEN_ANGLE + rng.range(-0.15, 0.15));
+        let t = if i == 0 { 0. } else { rng.range(0.02, 1.) };
         let reach = dir * (r * (1. - 0.92 * t));
+        let y = y * extension;
         let color = shade(s.foliage, rng.range(0.75, 1.2));
         if rush {
-            let tip = reach + y * (rng.range(0.46, 0.7) + t * 0.26);
             let foot = reach * 0.52;
-            let w = r * 0.021 * s.leaf_scale;
+            let tip =
+                foot.lerp(reach, extension * extension) + y * (rng.range(0.46, 0.7) + t * 0.26);
+            let w = r * 0.021 * s.leaf_scale * extension.sqrt();
             limb(m, foot, tip, w, w * 0.25, 3, color);
         } else {
             let foot = reach * 0.12;
-            let crest = reach * 0.48 + y * (rng.range(0.27, 0.46) + t * 0.15);
+            let reach = foot.lerp(reach, extension * extension);
+            let crest = foot.lerp(reach, 0.41) + y * (rng.range(0.27, 0.46) + t * 0.15);
             let drop = if plume {
                 0.06
             } else if awned {
@@ -145,14 +207,19 @@ pub(super) fn grass(
                 0.24
             };
             let tip = reach + y * (rng.range(drop, drop + 0.15) + t * 0.46);
-            let width = UP.cross(dir) * r * s.leaf_scale * if plume { 0.066 } else { 0.044 };
-            if plume || awned {
+            let width = UP.cross(dir)
+                * r
+                * s.leaf_scale
+                * extension.sqrt()
+                * if plume { 0.066 } else { 0.044 };
+            if plume || awned || m.close {
                 // Arching blades with a gradually tapering, pendulous end.
-                let control = crest * 2. - (foot + tip) * 0.5;
+                let control = crest * 2. - (foot + tip) * 0.5 + width * rng.range(-0.88, 0.88);
                 let mut a = foot - width * 0.52;
                 let mut b = foot + width * 0.52;
-                for j in 1..=4 {
-                    let u = j as f32 * 0.25;
+                let steps = if m.close { 10 } else { 4 };
+                for j in 1..=steps {
+                    let u = j as f32 / steps as f32;
                     let p = foot.lerp(control, u).lerp(control.lerp(tip, u), u);
                     let w = width * (1. - u);
                     m.quad(a, b, p + w, p - w, shade(color, 0.82 + 0.35 * u));
@@ -165,9 +232,19 @@ pub(super) fn grass(
     }
     let heads = if plume { 6 } else { 9 };
     for i in 0..heads {
+        let birth = cohorts.born(i, 2, heads, 8.7);
+        let extension = cohorts.extension(birth, 1.7);
+        if extension < 0.01 {
+            continue;
+        }
+        let mut rng = cohorts.random(i + 128);
+        let y = y * extension;
         let t = i as f32 / heads as f32;
-        let dir = radial(phase + GOLDEN_ANGLE * i as f32);
-        let tip = y * (1. - 0.24 * t) + dir * r * (0.16 + 0.64 * t);
+        let dir = radial(phase + GOLDEN_ANGLE * i as f32 + rng.range(-0.18, 0.18));
+        let foot = dir * r * 0.12;
+        let r = r * extension;
+        let tip =
+            foot + y * (1. - rng.range(0.20, 0.33) * t) + dir * r * (0.04 + 0.64 * t * extension);
         let length = if plume {
             0.31
         } else if awned {
@@ -176,13 +253,15 @@ pub(super) fn grass(
             0.16
         };
         let base = if rush {
-            (dir * r * 0.12).lerp(tip, 0.85)
+            foot.lerp(tip, 0.85)
         } else {
             tip - y * length - dir * r * 0.12
         };
         let stem = if rush { tip } else { base };
-        limb(m, dir * r * 0.12, stem, r * 0.015, r * 0.008, 3, s.foliage);
-        let Some(c) = bloom else { continue };
+        limb(m, foot, stem, r * 0.015, r * 0.008, 3, s.foliage);
+        let Some(c) = bloom.filter(|_| extension > 0.7) else {
+            continue;
+        };
         let w = r * s.flower_scale;
         if rush {
             // A lateral cluster on the upright, uninterrupted rush culm.
@@ -235,6 +314,144 @@ mod tests {
     use crate::catalog::Catalog;
 
     #[test]
+    fn shoots_develop_with_fixed_sizes_and_without_flowers() {
+        use crate::catalog::Form;
+        let catalog = Catalog::embedded();
+        for s in &catalog.plants {
+            let draw = match s.form {
+                Form::Shrub => shrub,
+                Form::Grass => grass,
+                Form::Flower => flower,
+                _ => continue,
+            };
+            let mut s = s.clone();
+            s.fruit = None;
+            let mut previous = 0;
+            let mut changes = 0;
+            let mut m = Mesh::default();
+            for step in 0..=20 {
+                m.vertices.clear();
+                draw(
+                    &mut m,
+                    &s,
+                    1.,
+                    0.4,
+                    step as f32 * 0.5,
+                    &mut Random::new(73),
+                    1.,
+                    None,
+                );
+                let count = m.vertices.len();
+                assert!(count >= previous, "{} at step {step}", s.id);
+                if count > previous {
+                    changes += 1;
+                }
+                previous = count;
+            }
+            assert!(changes >= 4, "{} changed size only {changes} times", s.id);
+        }
+    }
+
+    #[test]
+    fn shrub_shoots_keep_their_wood_in_every_season() {
+        use crate::catalog::Season;
+        let catalog = Catalog::embedded();
+        let s = catalog.get("zarzaparrilla").unwrap();
+        let render = |season, seed| {
+            let mut mesh = Mesh::new(season);
+            crate::models::plant(&mut mesh, s, 5.75, seed);
+            mesh.vertices
+                .into_iter()
+                .map(|[x, y, z, _]| [x, y, z])
+                .collect::<Vec<_>>()
+        };
+        let bare = render(Season::Winter, 87);
+        assert!(bare != render(Season::Winter, 99));
+        for season in Season::ALL {
+            let specimen = render(season, 87);
+            // Leaf and flower triangles can be interleaved with wood. All
+            // the bare branch coordinates must still occur in the same order.
+            let mut points = specimen.iter();
+            assert!(bare.iter().all(|p| points.any(|q| q == p)), "{season:?}");
+        }
+    }
+
+    #[test]
+    fn earlier_shoots_survive_the_arrival_of_later_cohorts() {
+        let catalog = Catalog::embedded();
+        for id in ["coiron", "amancay", "chagual", "murtilla"] {
+            let s = catalog.get(id).unwrap();
+            let draw = match s.form {
+                crate::catalog::Form::Shrub => shrub,
+                crate::catalog::Form::Grass => grass,
+                _ => flower,
+            };
+            let render = |year| {
+                let mut m = Mesh::default();
+                draw(&mut m, s, 1., 0.4, year, &mut Random::new(73), 1., None);
+                m.vertices
+            };
+            let middle = render(4.);
+            let late = render(10.);
+            assert!(middle.len() < late.len(), "{id}");
+            assert!(middle[..12] == late[..12], "{id} first shoot moved");
+            assert!(middle == render(4.), "{id} changed after scrubbing");
+        }
+    }
+
+    #[test]
+    fn shrub_berries_respect_age_and_season() {
+        use crate::catalog::Season;
+        let catalog = Catalog::embedded();
+        let shrub = catalog.get("michay").unwrap();
+        let mut bare = shrub.clone();
+        bare.fruit = None;
+        let vertices = |s: &Species, year, season| {
+            let mut mesh = Mesh::new(season);
+            crate::models::plant(&mut mesh, s, year, 87);
+            mesh.vertices
+        };
+        for (year, season, fruiting) in [
+            (0., Season::Summer, false),
+            (6., Season::Summer, true),
+            (6., Season::Winter, false),
+        ] {
+            assert_eq!(
+                vertices(shrub, year, season) != vertices(&bare, year, season),
+                fruiting
+            );
+        }
+    }
+
+    #[test]
+    fn lily_tepal_controls_change_both_detail_views() {
+        let catalog = Catalog::embedded();
+        let lily = catalog.get("lirio-del-campo").unwrap();
+        for study in [false, true] {
+            let render = |s: &Species| {
+                let mut mesh = Mesh::new(s.bloom[0]);
+                mesh.close = true;
+                if study {
+                    blossom(&mut mesh, s);
+                } else {
+                    crate::models::plant(&mut mesh, s, 6., 87);
+                }
+                mesh.vertices
+            };
+            let original = render(lily);
+            let mut edited = lily.clone();
+            edited.tepal_spot = None;
+            assert!(render(&edited).len() < original.len());
+            edited = lily.clone();
+            edited.lower_tepal_marks = Some(0);
+            assert!(render(&edited).len() < original.len());
+            edited = lily.clone();
+            edited.anther = Some(POLLEN);
+            assert!(render(&edited) != original);
+        }
+    }
+
+    #[test]
     fn opposite_leaves_share_nodes_and_change_plane() {
         let (a, first) = node(0, Phyllotaxis::Opposite);
         let (b, paired) = node(1, Phyllotaxis::Opposite);
@@ -252,7 +469,7 @@ mod tests {
         s.flowers_per_cluster = Some(6);
         let vertices = |s: &Species, bloom| {
             let mut mesh = Mesh::default();
-            grass(&mut mesh, s, 1., 0.4, &mut Random::new(17), 1., bloom);
+            grass(&mut mesh, s, 1., 0.4, 6., &mut Random::new(17), 1., bloom);
             mesh.vertices
         };
         let bloom = Some(POLLEN);

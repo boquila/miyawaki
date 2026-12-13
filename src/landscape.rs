@@ -2,13 +2,15 @@
 //! hundreds of thousands of full procedural meshes or undo records.
 use crate::{
     camera::Camera,
-    catalog::{Catalog, Form, Group},
+    catalog::{Catalog, Group},
     mesh::{Mesh, Scene},
     models,
     planting::{Plan, Plant, Site},
 };
 use glam::{Vec3, vec3};
-use std::f32::consts::TAU;
+
+mod builder;
+pub use builder::Builder;
 
 #[derive(Clone, Copy, PartialEq, Default)]
 pub struct Scope {
@@ -16,6 +18,7 @@ pub struct Scope {
     pub radius: f32,
     pub walk: bool,
     pub near: bool,
+    pub laptop: bool,
 }
 impl Scope {
     pub fn new(cam: Camera, r: egui::Rect, site: Site, count: usize) -> Self {
@@ -45,6 +48,7 @@ impl Scope {
             radius,
             walk: cam.walk,
             near,
+            laptop: false,
         }
     }
 }
@@ -65,20 +69,22 @@ impl DetailBudget {
         true
     }
 }
-impl Scene {
-    pub fn populate(&mut self, plan: &Plan, cat: &Catalog, year: f32) {
-        let scope = self.scope;
-        if self.site.scale() > 1. || scope.walk {
-            self.shadow_extent = if scope.walk {
-                38.
-            } else {
-                scope
-                    .radius
-                    .min(self.site.x().hypot(self.site.z()) + scope.center.length() + 8.)
-                    .max(19.)
-            };
-            self.shadow_center = scope.center;
-        }
+#[derive(Clone, Copy)]
+enum Detail {
+    Full(bool),
+    Proxy(bool),
+}
+
+/// Age and season change appearance but not the visible set or the order used
+/// for picking. Retain the selected instances instead of rescanning every plant.
+struct Layout {
+    scope: Scope,
+    sampled: bool,
+    draws: Vec<(Plant, Detail)>,
+}
+
+impl Layout {
+    fn new(plan: &Plan, cat: &Catalog, scope: Scope) -> Self {
         let mut visible: Vec<_> = plan
             .plants
             .iter()
@@ -89,12 +95,12 @@ impl Scene {
             })
             .collect();
         let detailed = if scope.walk || scope.radius <= 64. {
-            165
+            if scope.laptop { 20 } else { 165 }
         } else {
             0
         };
         let medium = if scope.walk || scope.radius <= 128. {
-            1200
+            if scope.laptop { 460 } else { 1200 }
         } else {
             0
         };
@@ -111,113 +117,96 @@ impl Scene {
         for (_, plant) in &visible {
             totals[plant.patch] += 1;
         }
-        let min_share = 20000 / totals.len().max(1);
-        let retain = (20_000. / visible.len().max(1) as f32).min(1.);
+        let share = if scope.laptop { 7000 } else { 20000 };
+        let min_share = share / totals.len().max(1);
+        let retain = (share as f32 / visible.len().max(1) as f32).min(1.);
         let fractions: Vec<_> = totals
             .iter()
             .map(|n| (min_share as f32 / (*n).max(1) as f32 + retain).min(1.))
             .collect();
         let mut budget = DetailBudget::default();
+        let mut draws = Vec::with_capacity(visible.len().min(42_000));
+        let mut sampled = false;
         for (index, (d, plant)) in visible.into_iter().enumerate() {
-            let close = scope.radius == 0. || (index < detailed && (!scope.walk || d < 12. * 12.));
+            let close = (!scope.laptop && scope.radius == 0.)
+                || (index < detailed && (!scope.walk || d < 12. * 12.));
             let mid = index < medium && (!scope.walk || d < 34. * 34.);
             if !mid && !close && (plant.seed as f32 / u32::MAX as f32) > fractions[plant.patch] {
-                self.sampled = true;
+                sampled = true;
                 continue;
             }
-            let start = self.mesh.vertices.len();
-            if close {
-                self.mesh.close = scope.near && budget.take(cat.plants[plant.species].group, d);
-                self.mesh.item(&plant.item(cat), cat, year);
-                self.mesh.close = false;
+            let detail = if close {
+                Detail::Full(
+                    scope.near && !scope.laptop && budget.take(cat.plants[plant.species].group, d),
+                )
             } else {
-                proxy(&mut self.mesh, plant, cat, year, mid);
-            }
-            self.items.push(start..self.mesh.vertices.len());
-            self.generated.push(plant);
+                Detail::Proxy(mid)
+            };
+            draws.push((plant, detail));
         }
+        Self {
+            scope,
+            sampled,
+            draws,
+        }
+    }
+
+    fn draw(
+        &self,
+        scene: &mut Scene,
+        cat: &Catalog,
+        year: f32,
+        scratch: &mut crate::mesh::Scratch,
+    ) {
+        let scope = self.scope;
+        if scene.site.scale() > 1. || scope.walk {
+            scene.shadow_extent = if scope.walk {
+                38.
+            } else {
+                scope
+                    .radius
+                    .min(scene.site.x().hypot(scene.site.z()) + scope.center.length() + 8.)
+                    .max(19.)
+            };
+            scene.shadow_center = scope.center;
+        }
+        scene.sampled = self.sampled;
+        scene.generated.extend(self.draws.iter().map(|(p, _)| *p));
+        let draw = |mesh: &mut Mesh, _i: usize, &(plant, detail): &(Plant, Detail)| match detail {
+            Detail::Full(close) => {
+                mesh.close = close;
+                mesh.item(&plant.item(cat), cat, year);
+                mesh.close = false;
+            }
+            Detail::Proxy(mid) => models::proxy(
+                mesh,
+                vec3(plant.at[0], 0., plant.at[1]),
+                &cat.plants[plant.species],
+                year,
+                plant.seed,
+                mid,
+            ),
+        };
+        // The high-detail models are at the front of the list. Split them up
+        // finely, then process distant plants in longer strips.
+        let foreground = self
+            .draws
+            .len()
+            .min(if scope.radius == 0. { 180 } else { 165 });
+        let (near, far) = self.draws.split_at(foreground);
+        scene.append_batches(&mut scratch.near, near, 1, draw);
+        scene.append_batches(&mut scratch.far, far, 64, draw);
     }
 }
 
-fn proxy(m: &mut Mesh, plant: Plant, cat: &Catalog, year: f32, mid: bool) {
-    let s = &cat.plants[plant.species];
-    let (h, w) = s.size(year);
-    let base = vec3(plant.at[0], 0., plant.at[1]);
-    let r = w * 0.5;
-    if mid && s.retention(m.season) > 0. {
-        models::middle(m, base, s, year, plant.seed);
-        return;
-    }
-    let (leaf, accent) = models::seasonal_colors(s, m.season);
-    let retention = s.retention(m.season);
-    let tree = s.group == Group::Tree;
-    let cone = matches!(s.form, Form::Whorled | Form::Column | Form::Conifer);
-    let crown = if tree {
-        if cone { 0.44 } else { 0.70 }
-    } else {
-        0.45
-    };
-    let y = Vec3::Y * h;
-    let angle = plant.seed as f32 * TAU / u32::MAX as f32;
-    let dir = |a: f32| vec3(a.cos(), 0., a.sin());
-    let a = dir(angle);
-    let b = a.cross(Vec3::Y);
-    let trunk = r * 0.065;
-    if tree {
-        for axis in [a, b] {
-            m.tri(
-                base - axis * trunk,
-                base + axis * trunk,
-                base + y * 0.84,
-                s.bark,
-            );
-        }
-    }
-    if retention == 0. && s.group == Group::Flower {
-        m.tri(
-            base - a * r * 0.25,
-            base + b * r * 0.1,
-            base + y * 0.08,
-            leaf,
+#[cfg(test)]
+impl Scene {
+    pub fn populate(&mut self, plan: &Plan, cat: &Catalog, year: f32) {
+        Layout::new(plan, cat, self.scope).draw(
+            self,
+            cat,
+            year,
+            &mut crate::mesh::Scratch::default(),
         );
-        return;
-    }
-    if retention == 0. {
-        for i in 0..if mid { 9 } else { 3 } {
-            let t = i as f32;
-            let shoot = dir(angle + t * 2.4);
-            let root = base + y * (0.16 + t * 0.058);
-            let tip = root + y * 0.35 + shoot * r * (1. - t * 0.055);
-            m.tri(root - b * trunk, root + b * trunk, tip, s.bark);
-            if mid {
-                let fork = root.lerp(tip, 0.54);
-                m.tri(
-                    fork - shoot * trunk * 0.44,
-                    fork + shoot * trunk * 0.44,
-                    fork + y * 0.24,
-                    s.bark,
-                );
-            }
-        }
-        return;
-    }
-    let rad = r * (0.5 + 0.5 * retention);
-    let sides = 4;
-    let top = base + y * if tree { 1. } else { retention.max(0.28) };
-    let bot = base + y * if tree && !cone { 0.3 } else { 0. };
-    let center = bot.lerp(top, if tree && !cone { 0.52 } else { crown });
-    let bloom = s.flower_color().filter(|_| s.bloom.contains(&m.season));
-    for j in 0..sides {
-        let pt = |k: i32| dir(angle + TAU * k as f32 / sides as f32) * rad;
-        let u = pt(j);
-        let v = pt(j + 1);
-        let tint = if j % 3 == 0 { accent } else { leaf };
-        m.tri(bot, center + u, center + v, leaf);
-        let tip = if s.group == Group::Flower && j % 2 == 0 {
-            bloom.unwrap_or(tint)
-        } else {
-            tint
-        };
-        m.tri(center + u, center + v, top, tip);
     }
 }
