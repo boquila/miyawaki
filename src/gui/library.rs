@@ -1,5 +1,22 @@
 use super::*;
 
+// Spanish names and mix labels are also searchable from an ASCII keyboard.
+fn search_key(text: &str) -> String {
+    text.trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' => 'a',
+            'é' => 'e',
+            'í' => 'i',
+            'ó' => 'o',
+            'ú' | 'ü' => 'u',
+            'ñ' => 'n',
+            _ => c,
+        })
+        .collect()
+}
+
 impl Gui {
     pub(super) fn library(&mut self, ui: &mut Ui, r: Rect) {
         let x = r.left() + 17.;
@@ -48,7 +65,7 @@ impl Gui {
         ui.place(
             search.shrink2(vec2(32., 6.)),
             TextEdit::singleline(&mut self.search)
-                .hint_text("Name, trait or season")
+                .hint_text("Name, trait, season or mix")
                 .frame(Frame::NONE)
                 .desired_width(w - 64.)
                 .font(FontId::proportional(14.)),
@@ -64,7 +81,14 @@ impl Gui {
         {
             self.search.clear();
         }
-        let query = self.search.to_lowercase();
+        let query = search_key(&self.search);
+        let mixes: Vec<_> = self
+            .planner
+            .templates
+            .iter()
+            .chain(&self.planner.custom)
+            .filter(|t| !query.is_empty() && search_key(&t.name).contains(&query))
+            .collect();
         p.line_segment(
             [pos2(x, y + 138.), pos2(x + w, y + 138.)],
             Stroke::new(1., LINE),
@@ -149,24 +173,26 @@ impl Gui {
                         if group != self.tab {
                             continue;
                         }
-                    } else if !format!(
-                        "{name} {scientific} {id} {}",
-                        self.catalog
-                            .get(id)
-                            .map(|s| format!(
-                                "{:?} {:?} {:?} {:?} {:?} {} {}",
-                                s.habit,
-                                s.bloom,
-                                s.leaf_shape,
-                                s.phyllotaxis,
-                                s.inflorescence,
-                                s.signature,
-                                s.rasgos_pollination.as_deref().unwrap_or("")
-                            ))
-                            .unwrap_or_default()
-                    )
-                    .to_lowercase()
-                    .contains(&query)
+                    } else if !mixes
+                        .iter()
+                        .any(|mix| mix.mix.iter().any(|(plant, _)| plant == id))
+                        && !search_key(&format!(
+                            "{name} {scientific} {id} {}",
+                            self.catalog
+                                .get(id)
+                                .map(|s| format!(
+                                    "{:?} {:?} {:?} {:?} {:?} {} {}",
+                                    s.habit,
+                                    s.bloom,
+                                    s.leaf_shape,
+                                    s.phyllotaxis,
+                                    s.inflorescence,
+                                    s.signature,
+                                    s.rasgos_pollination.as_deref().unwrap_or("")
+                                ))
+                                .unwrap_or_default()
+                        ))
+                        .contains(&query)
                     {
                         continue;
                     }

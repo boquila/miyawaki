@@ -59,6 +59,12 @@ impl Gui {
         logo(p, pos2(36., 34.));
         left(p, pos2(60., 32.), "Specimen study", 22., INK, true);
         let key = |k| ui.input(|i| i.key_pressed(k));
+        if key(Key::F5) {
+            self.reload(ui.ctx());
+            study.portrait = None;
+            study.flower = None;
+            study.fruit = None;
+        }
         if button(ui, rect(w - 144., 14., 122., 38.), "Back   ·   Esc", true) || key(Key::Escape) {
             ui.ctx().request_repaint();
             return;

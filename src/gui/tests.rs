@@ -283,3 +283,40 @@ fn patch_template_and_weight_controls() {
     assert_eq!(t.gui.park.patches[0].recipe.name, "Miyawaki grove");
     assert_eq!(t.gui.plan.plants.len(), 1296);
 }
+
+#[test]
+fn find_regional_mixes_by_unaccented_name() {
+    let mut t = Harness::new();
+    t.gui.search = "dry valley".into();
+    t.frame(vec![]);
+    t.click(65., 267.);
+    let first = t.gui.brush.take().unwrap();
+    assert!(
+        t.gui.planner.templates.iter().any(
+            |mix| mix.name.contains("dry valley") && mix.mix.iter().any(|(id, _)| id == &first)
+        )
+    );
+    t.gui.search = "esclerofilo".into();
+    t.frame(vec![]);
+    t.click(65., 267.);
+    let first = t.gui.brush.take().unwrap();
+    assert!(t.gui.planner.templates.iter().any(
+        |mix| mix.name.starts_with("Esclerófilo") && mix.mix.iter().any(|(id, _)| id == &first)
+    ));
+}
+
+#[test]
+fn study_pauses_growth_and_reloads_the_selected_plant() {
+    let mut t = Harness::new();
+    t.gui.year = 4.;
+    t.gui.playing = true;
+    t.gui.season = Season::Autumn;
+    t.gui.study = Some(study::Study::new("arrayan", 87));
+    t.frame(vec![]);
+    assert_eq!(t.gui.year, 4.);
+    assert!(!t.gui.playing);
+    t.gui.catalog.plants.retain(|p| p.id != "patagua");
+    t.key(Key::F5, true);
+    assert!(t.gui.catalog.get("patagua").is_some());
+    assert!(t.gui.study.is_some());
+}

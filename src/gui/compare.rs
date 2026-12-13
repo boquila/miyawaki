@@ -382,6 +382,7 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
     let [red, g, b] = s.foliage;
     let leaf = Color32::from_rgb(red, g, b);
     let base = c - along * r * 0.72;
+    let vein = s.leaf_vein.map(|[r, g, b]| Color32::from_rgb(r, g, b));
     let basal = s.phyllotaxis == Phyllotaxis::Basal;
     if !basal {
         p.line_segment(
@@ -473,6 +474,16 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
                 LeafShape::Lanceolate => 0.15,
                 LeafShape::Heart | LeafShape::Round | LeafShape::Lobed => 0.36,
                 _ => 0.25,
+            };
+            let (start, v) = if let Some([r, g, b]) = s.petiole {
+                let junction = start + v * 0.2;
+                p.line_segment(
+                    [start, junction],
+                    Stroke::new(1.7, Color32::from_rgb(r, g, b)),
+                );
+                (junction, v * 0.8)
+            } else {
+                (start, v)
             };
             let mid = v.rot90() * width;
             if s.bipinnate {
@@ -571,7 +582,7 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
                         for t in [0.26, 0.42, 0.58, 0.74] {
                             p.line_segment(
                                 [start + v * t, edge(t + 0.13)],
-                                Stroke::new(0.65, Color32::from_white_alpha(85)),
+                                Stroke::new(0.65, vein.unwrap_or(Color32::from_white_alpha(85))),
                             );
                         }
                     }
@@ -597,7 +608,10 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
             }
             p.line_segment(
                 [start, start + v * 0.93],
-                Stroke::new(0.9, Color32::from_rgb(162, 183, 94)),
+                Stroke::new(
+                    if vein.is_some() { 1.45 } else { 0.9 },
+                    vein.unwrap_or(Color32::from_rgb(162, 183, 94)),
+                ),
             );
         }
     }

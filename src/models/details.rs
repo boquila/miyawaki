@@ -70,6 +70,7 @@ pub(super) fn draw(m: &mut Mesh, s: &Species) -> bool {
     let (x, y, z) = (V::X, V::Y, V::Z);
     match s.floral_detail {
         Standard => return false,
+        LobedBell => lobed_bell(m, s, o, vec3(0.17, -0.87, 0.58), 1., true),
         Pompon | Globe => head(m, s.floral_detail == Pompon, c, core),
         Stellate => {
             // Narrow petals in the gaps between five broader green sepals.
@@ -241,4 +242,88 @@ pub(super) fn draw(m: &mut Mesh, s: &Species) -> bool {
         }
     }
     true
+}
+
+/// Free petals form a bell. Each flared rim ends in three lobes.
+/// https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2023/01/Crinodendron_patagua_18RCE_FINAL.pdf
+pub(super) fn lobed_bell(m: &mut Mesh, s: &Species, base: V, direction: V, size: f32, study: bool) {
+    let n = direction.normalize();
+    let x = n.any_orthonormal_vector();
+    let y = n.cross(x);
+    let at = |a: f32| x * a.cos() + y * a.sin();
+    let c = s.flower_color().unwrap_or(s.accent);
+    let root = base + n * size * 0.58;
+    limb(m, base, root, size * 0.052, size * 0.077, 5, s.foliage);
+    let count = s.petals.unwrap_or(5).clamp(3, 10);
+    let rows = if study { 10 } else { 3 };
+    let cols = if study { 24 } else { 6 };
+    for i in 0..count {
+        let angle = i as f32 * TAU / count as f32;
+        let d = at(angle);
+        let side = n.cross(d);
+        m.tri(
+            root - side * size * 0.26,
+            root + side * size * 0.26,
+            root + (d * 0.61 + n * 0.39) * size,
+            s.foliage,
+        );
+        let point = |i: usize, j: usize| {
+            let t = i as f32 / rows as f32;
+            let u = j as f32 / cols as f32;
+            let ray = at(angle + (u - 0.5) * TAU / count as f32 * 1.03);
+            let edge = (u * 3. * PI).sin().abs() * t.powi(6);
+            let radius = 0.12 + 0.69 * t.sqrt() + t.powi(4) * 0.16 + edge * 0.055;
+            root + (n * (t * 1.42 + edge * 0.28) + ray * radius) * size
+        };
+        for i in 0..rows {
+            for j in 0..cols {
+                let t = i as f32 / rows as f32;
+                let tint = shade(c, 0.82 + t * 0.24);
+                m.quad(
+                    point(i, j),
+                    point(i + 1, j),
+                    point(i + 1, j + 1),
+                    point(i, j + 1),
+                    tint,
+                );
+            }
+        }
+    }
+    if study || m.close {
+        let count = s.stamens.unwrap_or(15).clamp(1, 24);
+        for i in 0..count {
+            let d = at(i as f32 * TAU / count as f32);
+            let end = root + (d * 0.38 + n * (1.12 + (i % 3) as f32 * 0.093)) * size;
+            if !study {
+                let w = d.cross(n) * size * 0.047;
+                m.tri(root, end - w * 0.34, end + w * 0.34, c);
+                m.tri(
+                    end - w,
+                    end + w,
+                    end + n * size * 0.17,
+                    s.flower_center.unwrap_or([212, 144, 61]),
+                );
+                continue;
+            }
+            limb(m, root, end, size * 0.022, size * 0.015, 3, c);
+            limb(
+                m,
+                end,
+                end + n * size * 0.16,
+                size * 0.057,
+                size * 0.029,
+                4,
+                s.flower_center.unwrap_or([212, 144, 61]),
+            );
+        }
+        limb(
+            m,
+            root,
+            root + n * size * 1.42,
+            size * 0.081,
+            size * 0.039,
+            6,
+            [180, 185, 104],
+        );
+    }
 }

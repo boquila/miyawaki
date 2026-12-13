@@ -430,15 +430,17 @@ impl eframe::App for Gui {
 impl Gui {
     fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        if self.study.is_some() {
+            self.playing = false;
+            self.field_guide(ui);
+            self.show_message(ui, ui.max_rect());
+            self.capture(&ctx);
+            return;
+        }
         if self.playing {
             self.set_year(self.year + ctx.input(|i| i.stable_dt.min(0.1)) * 0.84);
             self.playing = self.year < LAST_YEAR as f32;
             ctx.request_repaint();
-        }
-        if self.study.is_some() {
-            self.field_guide(ui);
-            self.capture(&ctx);
-            return;
         }
         self.shortcuts(&ctx);
         let full = ui.max_rect();
@@ -516,8 +518,13 @@ impl Gui {
             self.viewport(ui, view);
         }
         self.dialogs(&ctx);
+        self.show_message(ui, view);
+        self.capture(&ctx);
+    }
+
+    fn show_message(&self, ui: &mut Ui, view: Rect) {
         if let Some((text, until)) = &self.message
-            && ctx.input(|i| i.time) < *until
+            && ui.input(|i| i.time) < *until
         {
             let r = Rect::from_center_size(
                 view.center_top() + vec2(0., 78.),
@@ -526,6 +533,5 @@ impl Gui {
             panel(ui.painter(), r);
             ui.place(r.shrink(8.), Label::new(text).wrap());
         }
-        self.capture(&ctx);
     }
 }

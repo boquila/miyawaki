@@ -223,7 +223,18 @@ pub fn specimen<const N: usize>(
 
 pub fn fruit_view(f: &crate::catalog::Fruit) -> egui::ColorImage {
     let mut m = Mesh::default();
-    models::fruit::draw(&mut m, f, Vec3::ZERO, vec3(0.24, -0.65, 0.86), 1., true);
+    models::fruit::draw(
+        &mut m,
+        f,
+        Vec3::ZERO,
+        if f.shape == crate::catalog::FruitShape::Pod {
+            vec3(0.34, -0.98, 0.07)
+        } else {
+            vec3(0.24, -0.65, 0.86)
+        },
+        1.,
+        true,
+    );
     raster::<384>(&m, Quat::IDENTITY, false)
 }
 pub fn macro_view(s: &Species) -> egui::ColorImage {

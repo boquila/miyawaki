@@ -92,7 +92,21 @@ impl Tree<'_> {
                         Strap | Linear | Needle => 0.09,
                         _ => 0.32,
                     };
-                    leaves::blade(m, s, base, tip, edge * scale * width, light);
+                    let start = if let Some(c) = s.petiole {
+                        let junction = base.lerp(tip, 0.25);
+                        let w = edge * scale * 0.022;
+                        m.quad(
+                            base - w,
+                            base + w,
+                            junction + w * 0.76,
+                            junction - w * 0.76,
+                            c,
+                        );
+                        junction
+                    } else {
+                        base
+                    };
+                    leaves::blade(m, s, start, tip, edge * scale * width, light);
                 }
             }
         }

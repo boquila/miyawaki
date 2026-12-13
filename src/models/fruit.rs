@@ -15,6 +15,35 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
     let c = fruit.color;
     let foot = base + n * size * 0.86;
     limb(m, base, foot, size * 0.086, size * 0.064, 5, [122, 100, 52]);
+    if fruit.shape == FruitShape::Pod {
+        // A flattened legume. Bend the centreline in its blade plane, then
+        // undulate the two broad faces over individual seed positions.
+        let across = n.cross(V::Z).normalize_or(x);
+        let face = across.cross(n);
+        let steps = if study { 48 } else { 12 };
+        let mut previous = [foot; 4];
+        for i in 1..=steps {
+            let t = i as f32 / steps as f32;
+            let turn = t * 1.72;
+            let pivot = foot + (n * turn.sin() + across * (1. - turn.cos())) * size * 2.9;
+            let swell = (4. * t * (1. - t)).powf(0.39);
+            let edge = (across * turn.cos() - n * turn.sin()) * size * 0.39 * swell;
+            let belly = face * size * swell * (0.13 + 0.048 * (t * TAU * 8.).cos());
+            let next = [pivot + edge, pivot + belly, pivot - edge, pivot - belly];
+            for j in 0..4 {
+                let k = (j + 1) % 4;
+                m.quad(
+                    previous[j],
+                    previous[k],
+                    next[k],
+                    next[j],
+                    shade(c, if j % 2 == 0 { 1.05 } else { 0.91 }),
+                );
+            }
+            previous = next;
+        }
+        return;
+    }
     if fruit.shape == FruitShape::Follicles {
         // Five woody boat-shaped follicles. A recessed seam separates
         // the raised lips of each open chamber.
@@ -49,8 +78,8 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
         }
         return;
     }
-    let berry = fruit.shape == FruitShape::Berry;
-    let half = if berry { 0.91 } else { 1.19 };
+    let round = fruit.round || fruit.shape == FruitShape::Berry;
+    let half = if round { 0.91 } else { 1.19 };
     let center = foot + n * half * size;
     let (steps, slices) = if study { (16, 24) } else { (4, 6) };
     for j in 0..slices {
@@ -58,7 +87,7 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
         let b = ray(TAU * (j + 1) as f32 / slices as f32);
         let point = |i: usize, d: V| {
             let (r, h) = (TAU * 0.5 * i as f32 / steps as f32).sin_cos();
-            center + (n * (half * h) + d * r * if berry { 0.94 } else { 0.74 - 0.09 * h }) * size
+            center + (n * (half * h) + d * r * if round { 0.94 } else { 0.74 - 0.09 * h }) * size
         };
         for i in 0..steps {
             let tint = if a.dot(V::X) > 0.42 && i == steps / 2 + 1 {
@@ -75,8 +104,8 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
             );
         }
     }
-    // Persistent calyx at the distal pole of the berry.
-    if berry {
+    // Persistent calyx at the distal pole of selected berries.
+    if fruit.calyx {
         let p = center + n * half * size;
         for i in 0..4 {
             let d = ray(i as f32 * TAU * 0.25) * size;

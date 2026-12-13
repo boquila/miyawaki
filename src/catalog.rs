@@ -108,6 +108,7 @@ pub enum FloralDetail {
     FreeTepals,
     TwoLipped,
     Stellate,
+    LobedBell,
 }
 
 fn one() -> f32 {
@@ -144,12 +145,17 @@ pub struct Fruit {
     pub seasons: Vec<Season>,
     #[serde(default = "one")]
     pub scale: f32,
+    #[serde(default)]
+    pub round: bool,
+    #[serde(default)]
+    pub calyx: bool,
 }
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 pub enum FruitShape {
     Berry,
     Drupe,
     Follicles,
+    Pod,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -163,6 +169,8 @@ pub struct Species {
     pub accent: [u8; 3],
     pub bark: [u8; 3],
     pub leaf_underside: Option<[u8; 3]>,
+    pub leaf_vein: Option<[u8; 3]>,
+    pub petiole: Option<[u8; 3]>,
     #[serde(default)]
     pub habit: Habit,
     #[serde(default)]

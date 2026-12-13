@@ -16,6 +16,12 @@ pub(super) fn blade(m: &mut Mesh, s: &Species, root: V, tip: V, width: V, color:
     }
     let lift = normal * width.length() * 0.44;
     let ridge = root + d * 0.49 + lift;
+    if let Some(vein) = s.leaf_vein {
+        let w = width * 0.066;
+        let mid = ridge + lift * 0.034;
+        m.tri(root, mid - w, mid + w, vein);
+        m.tri(mid - w, mid + w, tip, vein);
+    }
     let profile = match s.leaf_shape {
         Heart => [(-0.06, 0.68), (0.28, 1.), (0.61, 0.78), (0.84, 0.39)],
         Round => [(0.12, 0.67), (0.38, 1.), (0.71, 0.96), (0.92, 0.57)],

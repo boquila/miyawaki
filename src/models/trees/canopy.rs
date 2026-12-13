@@ -34,7 +34,7 @@ impl Tree<'_> {
             } else {
                 1.
             };
-            let interior = if m.close && s.bipinnate {
+            let interior = if m.close && s.leaf_shape == LeafShape::Compound {
                 0.34
             } else if m.close {
                 0.72
@@ -205,6 +205,10 @@ impl Tree<'_> {
     fn flowers(&self, m: &mut Mesh, tip: V, axis: V, u: V, color: Color) {
         let s = self.s;
         let size = self.r.min(self.h * 0.42) * 0.046 * s.flower_scale.clamp(0.28, 1.65);
+        if s.floral_detail == crate::catalog::FloralDetail::LobedBell {
+            crate::models::details::lobed_bell(m, s, tip, axis * 0.18 - V::Y, size, false);
+            return;
+        }
         let count = s.flowers_per_cluster.unwrap_or(2).clamp(1, 8);
         let n = s.petals.unwrap_or(5).clamp(3, 10);
         let center = s.flower_center.unwrap_or([252, 182, 57]);

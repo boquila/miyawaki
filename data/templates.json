@@ -9,5 +9,11 @@
    "mix":[["coigue",18],["ulmo",16],["canelo",13],["arrayan",14],["avellano",7],["chilco",12],["murtilla",11],["michay",9]]},
   {"name":"Patagonian edge","density":0.12,"cluster_m":6.0,
    "mix":[["lenga",28],["nirre",22],["calafate",14],["chaura",10],["zarzaparrilla",6],["coiron",14],["capachito",6]]},
+  {"name":"Esclerófilo · hillside","density":0.12,"cluster_m":4.0,
+   "mix":[["quillay",20],["litre",16],["peumo",12],["boldo",14],["molle",9],["bollen",9],["mayu",12],["colliguay",8]]},
+  {"name":"Esclerófilo · dry valley","density":0.06,"cluster_m":6.0,
+   "mix":[["espino",28],["algarrobo",16],["guayacan",9],["huingan",12],["maiten",10],["romerillo",15],["colliguay",10]]},
+  {"name":"Esclerófilo · ravine","density":0.14,"cluster_m":4.0,
+   "mix":[["belloto-del-norte",14],["patagua",17],["chequen",14],["peumo",18],["maqui",10],["lingue",10],["arrayan",9],["canelo",8]]},
   {"name":"Clearing","density":0.0,"cluster_m":0.0,"mix":[]}
 ]
