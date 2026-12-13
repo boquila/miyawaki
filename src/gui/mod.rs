@@ -1,9 +1,11 @@
+mod care;
 mod compare;
 mod controls;
 mod graphics;
 mod library;
 mod planner;
 mod profile;
+mod scale;
 mod seasons;
 mod study;
 mod style;
@@ -30,6 +32,7 @@ pub struct Gui {
     plan: Plan,
     dimensions: Site,
     catalog: Catalog,
+    care: care::Panel,
     thumbs: HashMap<String, TextureHandle>,
     tab: Option<Group>,
     search: String,
@@ -44,6 +47,7 @@ pub struct Gui {
     person: Camera,
     walking: bool,
     grid: bool,
+    scale: scale::Scale,
     brush: Option<String>,
     rotation: f32,
     selected: Option<usize>,
@@ -128,7 +132,10 @@ impl Gui {
             .find(|s| format!("{s:?}").eq_ignore_ascii_case(&season_name))
             .unwrap_or(restored.0);
         let planner = planner::Planner::new(&catalog, storage, &mut message);
+        let care = care::Panel::new(catalog, &mut message);
+        let catalog = care.model.scenario(&care.reference, park.care);
         let mut app = Self {
+            care,
             planner,
             plan: Plan::default(),
             dimensions: park.site,
@@ -165,6 +172,7 @@ impl Gui {
             person: Camera::walker(),
             walking: view == "walk",
             grid: false,
+            scale: Default::default(),
             brush: None,
             rotation: 0.,
             selected: None,
@@ -214,6 +222,22 @@ impl Gui {
                 }
             }
         }
+        if view == "care" && app.capture.is_some() {
+            app.park.care = crate::establishment::Care {
+                dry: true,
+                soil: crate::establishment::Soil::Compacted,
+                ..Default::default()
+            };
+            app.apply_care();
+            app.care.open = true;
+            app.care.demo = true;
+            app.year = 5.;
+        }
+        if view == "dimensions" || view == "people" {
+            app.walking = view == "people";
+            app.scale.dimensions = !app.walking;
+            app.set_people();
+        }
         if view == "inspect" {
             app.selected = app.park.items.iter().rposition(|i| i.id == "arrayan");
         }
@@ -254,7 +278,8 @@ impl Gui {
     fn thumbnails(&mut self, ctx: &Context) {
         self.thumbs.clear();
         let options = TextureOptions::LINEAR;
-        for s in &self.catalog.plants {
+        // Library portraits describe the reference species independently of the site.
+        for s in &self.care.reference.plants {
             self.thumbs.insert(
                 s.id.clone(),
                 ctx.load_texture(
@@ -290,6 +315,7 @@ impl Gui {
     }
     fn change_view(&mut self, walk: bool) {
         self.cancel();
+        self.care.close();
         if self.planner.active && !walk {
             self.god = Camera::fit(self.park.site);
         }
@@ -308,8 +334,13 @@ impl Gui {
     }
     fn step(&mut self, redo: bool) {
         let old = self.park.site;
+        let old_care = self.park.care;
         self.history.step(&mut self.park, redo);
+        if old_care != self.park.care {
+            self.apply_care();
+        }
         if self.park.site != old {
+            self.scale = Default::default();
             self.god = Camera::fit(self.park.site);
             self.person = Camera::walker();
         }
@@ -321,6 +352,8 @@ impl Gui {
     fn replace(&mut self, p: Park) {
         self.edit();
         self.park = p;
+        self.scale = Default::default();
+        self.apply_care();
         self.change_view(false);
         self.god = Camera::fit(self.park.site);
         self.person = Camera::walker();
@@ -369,11 +402,13 @@ impl Gui {
         match Catalog::load().and_then(|c| {
             self.park.validate(&c)?;
             let templates = crate::planting::templates(&c)?;
-            Ok((c, templates))
+            Ok((c, templates, crate::establishment::Model::load()?))
         }) {
             Err(e) => self.notify(ctx, e),
-            Ok((c, templates)) => {
-                self.catalog = c;
+            Ok((c, templates, model)) => {
+                self.care.reference = c;
+                self.care.model = model;
+                self.apply_care();
                 self.plan = Plan::default();
                 self.scene_builder = Default::default();
                 self.planner.reload(templates, &self.catalog);
@@ -500,6 +535,7 @@ impl Gui {
                     camera,
                     grid: false,
                     selected: None,
+                    ghost: None,
                     preview: mesh::Mesh::default(),
                 },
             );
@@ -532,14 +568,17 @@ impl Gui {
         let h = full.height();
         ui.painter().rect_filled(full, 0, WHITE);
         self.header(ui, w);
-        let sidebar = if self.walking {
+        let sidebar = if self.walking && !self.care.open {
             0.
         } else {
             (w * 0.225).clamp(276., 316.)
         };
-        if !self.walking {
+        if sidebar > 0. {
             let bar = rect(0., 66., sidebar, h - 66.);
-            if self.planner.active {
+            if self.care.open {
+                self.plan.sync(&self.park, &self.catalog);
+                self.care_panel(ui, bar);
+            } else if self.planner.active {
                 self.planner_panel(ui, bar)
             } else {
                 self.library(ui, bar)

@@ -20,6 +20,7 @@ pub struct Scope {
     pub walk: bool,
     pub near: bool,
     pub laptop: bool,
+    pub people: Option<(Vec3, f32)>,
 }
 impl Scope {
     pub fn new(cam: Camera, r: egui::Rect, site: Site, count: usize) -> Self {
@@ -50,6 +51,7 @@ impl Scope {
             walk: cam.walk,
             near,
             laptop: false,
+            people: None,
         }
     }
 }

@@ -21,6 +21,7 @@ impl Comparison {
 
 impl Gui {
     pub(super) fn compare(&mut self) {
+        self.care.close();
         if self.catalog.plants.is_empty() {
             return;
         }

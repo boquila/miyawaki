@@ -6,6 +6,7 @@ mod distance;
 pub(crate) mod fruit;
 mod ground;
 mod leaves;
+pub(crate) mod people;
 pub(crate) use distance::proxy;
 mod shapes;
 mod trees;

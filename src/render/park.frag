@@ -76,6 +76,11 @@ vec3 environment(){
 void main(){
     if(pass==0) return;
     if(pass==1){frag=vec4(environment(),1.);return;}
+    if(pass==6){
+        float alpha=.52;
+        frag=vec4(vec3(.03,.78,1.)*(.76+.55*color.g)*alpha,alpha);
+        return;
+    }
     vec3 c=color;
     if(pass==2 && world.y>=-.0005 && world.y<.018){
         vec2 p=world.xz;

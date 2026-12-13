@@ -13,6 +13,7 @@ pub struct View {
     pub grid: bool,
     pub selected: Option<usize>,
     pub preview: Mesh,
+    pub ghost: Option<Arc<Vec<crate::mesh::Vertex>>>,
 }
 
 struct Device {
@@ -27,6 +28,7 @@ struct Device {
     draw_ms: f64,
     fbo: gl::Framebuffer,
     scene: Weak<Scene>,
+    ghost: Weak<Vec<crate::mesh::Vertex>>,
 }
 
 impl Renderer {
@@ -167,6 +169,7 @@ impl Device {
                 draw_ms: 0.,
                 fbo,
                 scene: Weak::new(),
+                ghost: Weak::new(),
             }
         }
     }
@@ -279,7 +282,35 @@ impl Device {
                 gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
                 gl.depth_func(gl::LESS);
             }
+            if let Some(ghost) = &view.ghost
+                && !ghost.is_empty()
+            {
+                gl.bind_vertex_array(Some(self.preview_vao));
+                if self.ghost.as_ptr() != Arc::as_ptr(ghost) {
+                    gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.preview_vbo));
+                    gl.buffer_data_u8_slice(
+                        gl::ARRAY_BUFFER,
+                        bytemuck::cast_slice(ghost.as_slice()),
+                        gl::STREAM_DRAW,
+                    );
+                    self.ghost = Arc::downgrade(ghost);
+                }
+                // Isolate the nearest ghost surface. A single translucent layer
+                // stays legible even when the alternative is inside the crown.
+                gl.clear(gl::DEPTH_BUFFER_BIT);
+                gl.uniform_1_i32(pass.as_ref(), 6);
+                gl.color_mask(false, false, false, false);
+                gl.draw_arrays(gl::TRIANGLES, 0, ghost.len() as i32);
+                gl.color_mask(true, true, true, true);
+                gl.depth_func(gl::EQUAL);
+                gl.enable(gl::BLEND);
+                gl.blend_func(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
+                gl.draw_arrays(gl::TRIANGLES, 0, ghost.len() as i32);
+                gl.disable(gl::BLEND);
+                gl.depth_func(gl::LESS);
+            }
             if !view.preview.vertices.is_empty() {
+                self.ghost = Weak::new();
                 gl.bind_vertex_array(Some(self.preview_vao));
                 gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.preview_vbo));
                 gl.buffer_data_u8_slice(

@@ -10,6 +10,7 @@ impl Gui {
         self.plan.sync(&self.park, &self.catalog);
         let mut scope =
             crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
+        scope.people = self.scale.people;
         scope.laptop = self.graphics.laptop()
             && self.export.is_none()
             && self.export_result.is_none()
@@ -53,6 +54,17 @@ impl Gui {
         let cursor = response.hover_pos();
         let delta = response.drag_delta();
         let shift = ui.input(|i| i.modifiers.shift);
+        let measuring = self.scale.dimensions && !self.walking && ui.input(|i| i.modifiers.alt);
+        if measuring && let Some(pos) = cursor {
+            ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+            if response.clicked() {
+                let b = self.ruler_point(r, pos);
+                self.scale.ruler = Some(match self.scale.ruler {
+                    Some((a, None)) => (a, Some(b)),
+                    _ => (b, None),
+                });
+            }
+        }
         if (self.walking && response.clicked()
             || ui.input(|i| i.key_pressed(Key::I)) && !ui.ctx().egui_wants_keyboard_input())
             && !self.settings
@@ -101,7 +113,8 @@ impl Gui {
                         (self.god.zoom * (scroll * 0.003).exp()).clamp(0.55 / site.scale(), 9.);
                     self.pan(world - self.god.ground(r, pos));
                 }
-                if !self.planner.active && response.clicked() {
+                if !measuring && !self.planner.active && response.clicked() {
+                    self.scale.ruler = None;
                     let at = self.god.ground(r, pos);
                     if let Some(id) = self.brush.clone() {
                         if site.contains([at.x, at.z]) {
@@ -122,6 +135,7 @@ impl Gui {
                         self.selected = pick.filter(|&i| i < self.park.items.len());
                         if let Some(i) = pick.and_then(|k| k.checked_sub(self.park.items.len())) {
                             let patch = self.scene.generated[i].patch;
+                            self.care.close();
                             self.open_planner();
                             self.planner.fit = false;
                             self.choose_patch(Some(patch));
@@ -129,10 +143,14 @@ impl Gui {
                     }
                 }
             }
-            if was_planning {
+            if was_planning && !self.care.open && !measuring {
+                if response.clicked() || response.drag_started() {
+                    self.scale.ruler = None;
+                }
                 self.planner_input(ui, r, &response);
             }
-            if response.drag_started_by(PointerButton::Primary)
+            if !measuring
+                && response.drag_started_by(PointerButton::Primary)
                 && !shift
                 && let Some(i) = self.selected
                 && let Some(pos) = ui.input(|i| i.pointer.press_origin())
@@ -189,6 +207,7 @@ impl Gui {
         let camera = if self.walking { self.person } else { self.god };
         let mut preview = mesh::Mesh::new(self.season);
         if let (Some(id), Some(pos)) = (&self.brush, cursor)
+            && !measuring
             && id != PATCH
             && !response.dragged()
             && !response.clicked()
@@ -207,11 +226,15 @@ impl Gui {
                 camera,
                 grid: self.grid,
                 selected: self.selected,
+                ghost: self.care.overlay(&self.scene, &self.park, &self.catalog),
                 preview,
             },
         );
+        if self.scale.dimensions && !self.walking {
+            self.dimensions_overlay(&p, r, cursor, measuring);
+        }
         if !self.walking {
-            if let Some(id) = self.brush.as_ref() {
+            if let Some(id) = self.brush.as_ref().filter(|_| !measuring) {
                 if let Some(pos) = cursor {
                     let at = camera.ground(r, pos);
                     if site.contains([at.x, at.z]) {
@@ -245,14 +268,18 @@ impl Gui {
             } else if let Some(i) = self.selected {
                 let item = &self.park.items[i];
                 self.ring(&p, r, item.center(), item.size(&self.catalog, self.year).1);
-                self.inspector(ui, r, i);
+                if self.scale.ruler.is_none() && !measuring && !self.care.open {
+                    self.inspector(ui, r, i);
+                }
             }
         }
-        if self.planner.active {
+        if self.planner.active && !self.care.open {
             self.draw_patches(ui, r, cursor);
         }
         self.overlay(ui, r, camera);
-        if !self.planner.drawing
+        if !measuring
+            && self.scale.ruler.is_none()
+            && !self.planner.drawing
             && self.planner.drag.is_none()
             && (!self.planner.active || self.god.zoom > 0.22)
             && self.brush.is_none()
@@ -360,6 +387,7 @@ impl Gui {
     fn overlay(&mut self, ui: &Ui, r: Rect, camera: Camera) {
         let p = ui.painter();
         self.season_bar(ui, r);
+        self.scale_buttons(ui, r);
         let export = rect(r.right() - 62., r.top() + 87., 42., 39.);
         panel(p, export);
         if tool(
@@ -397,7 +425,7 @@ impl Gui {
                 INK,
                 true,
             );
-            if self.planner.active || site.scale() > 1. || self.grid {
+            if self.planner.active || site.scale() > 1. || self.grid || self.scale.dimensions {
                 let ppm = r.height() / camera.height(r);
                 let scale = [0.1, 0.2, 0.5, 1., 2., 5., 10., 20., 50., 100., 200., 500.]
                     .into_iter()
@@ -417,7 +445,7 @@ impl Gui {
                 if self.grid {
                     left(
                         p,
-                        info.left_bottom() + vec2(4., 15.),
+                        r.left_bottom() + vec2(23., -64.),
                         format!("Grid  {} m", camera.grid_step()),
                         12.,
                         INK,
@@ -426,7 +454,7 @@ impl Gui {
                 }
             }
             if self.scene.sampled && !self.grid && self.selected.is_none() {
-                let tag = rect(info.left(), info.bottom() + 4., 154., 21.);
+                let tag = rect(info.left(), r.bottom() - 77., 154., 21.);
                 p.rect_filled(tag, 6, Color32::from_white_alpha(225));
                 left(
                     p,
@@ -493,8 +521,12 @@ impl Gui {
             }
             ui.ctx().request_repaint();
         }
-        let hint = if self.walking {
+        let hint = if self.care.open && self.planner.active {
+            "Hover a treatment to compare the whole planting"
+        } else if self.walking {
             "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
+        } else if self.scale.dimensions && !self.planner.drawing {
+            "Alt-click two points   Measure      ·      Esc   Clear ruler"
         } else if self.planner.drawing {
             "Drag a box    ·    Or click corners, then Enter    ·    Esc cancels"
         } else if self.planner.active {
@@ -531,7 +563,7 @@ impl Gui {
         } else {
             r.left() + 20.
         };
-        let y = r.top() + 69.;
+        let y = r.top() + if x < r.left() + 40. { 108. } else { 69. };
         let bounds = rect(x, y, 245., if species.is_some() { 307. } else { 154. });
         let p = ui.painter();
         panel(p, bounds);

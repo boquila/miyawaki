@@ -338,3 +338,132 @@ fn study_scrubs_age_and_exposes_a_fixed_woody_scaffold() {
     let study = t.gui.study.as_ref().unwrap();
     assert!(study.blind && !study.mode.wood_only && !study.mode.fixed);
 }
+
+#[test]
+fn preview_then_apply_water_without_moving_or_replanting() {
+    let mut t = Harness::new();
+    let mut p = Park::empty();
+    p.add("arrayan", 1., 2., 0.);
+    p.add(BENCH, 0., 0., 0.);
+    t.gui.replace(p.clone());
+    t.gui.set_year(5.);
+    t.click(399., 738.);
+    assert!(t.gui.care.open);
+    t.click(51., 151.);
+    let dry = t.gui.park.clone();
+    assert!(dry.care.dry && dry.care.summers == 0);
+    let height = t.gui.catalog.get("arrayan").unwrap().size(5.).0;
+    let undo = t.gui.history.undo.len();
+    let ghost = |g: &mut Gui| g.care.overlay(&g.scene, &g.park, &g.catalog);
+    t.frame(vec![Event::PointerMoved(pos2(141., 151.))]);
+    let first = ghost(&mut t.gui).unwrap();
+    assert_eq!(first.len(), t.gui.scene.items[0].len());
+    assert!(
+        first
+            .iter()
+            .zip(&t.gui.scene.mesh.vertices[t.gui.scene.items[0].clone()])
+            .any(|(a, b)| a[1] > b[1])
+    );
+    assert!(Arc::ptr_eq(&first, &ghost(&mut t.gui).unwrap()));
+    t.frame(vec![Event::PointerMoved(pos2(270., 300.))]);
+    assert!(ghost(&mut t.gui).is_none());
+    assert_eq!(t.gui.history.undo.len(), undo);
+    assert_eq!(t.gui.park, dry);
+    t.click(141., 151.);
+    assert_eq!(t.gui.park.care.summers, 2);
+    assert!(t.gui.catalog.get("arrayan").unwrap().size(5.).0 > height);
+    t.gui.step(false);
+    assert_eq!(t.gui.park, dry);
+    t.gui.reload(&t.ctx);
+    assert_eq!(t.gui.catalog.get("arrayan").unwrap().size(5.).0, height);
+    t.gui.step(true);
+    assert_eq!(t.gui.park.items, p.items);
+    let mut store = Memory::default();
+    eframe::App::save(&mut t.gui, &mut store);
+    let restored = Gui::new(&Context::default(), Some(&store));
+    assert_eq!(restored.park, t.gui.park);
+    assert_eq!(
+        restored.catalog.get("arrayan").unwrap().size(5.),
+        t.gui.catalog.get("arrayan").unwrap().size(5.)
+    );
+    t.click(223., 151.);
+    assert_eq!(t.gui.park.care.soil, crate::establishment::Soil::Rebuilt);
+    t.click(233., 120.);
+    assert_eq!(t.gui.park, p);
+}
+
+#[test]
+fn scale_tools_snap_and_never_edit_the_design() {
+    let mut t = Harness::new();
+    let mut p = Park::empty();
+    p.add("arrayan", -1., 0., 0.);
+    p.add(BENCH, 2., 4., 0.);
+    t.gui.replace(p.clone());
+    t.frame(vec![]);
+    let edits = t.gui.history.undo.len();
+    assert!(!t.gui.scale.dimensions && t.gui.scale.people.is_none());
+    t.click(349., 147.);
+    t.click(462., 147.);
+    assert!(t.gui.scale.dimensions && t.gui.scale.people.is_some());
+    let r = rect(276., 66., 748., 606.);
+    t.gui.build_scene(r);
+    assert_eq!(t.gui.scene.items.len(), 2);
+    assert!(t.gui.scene.items[0].start > t.gui.scene.ground_end);
+    t.modifiers = Modifiers::ALT;
+    for i in &p.items {
+        let q = t.gui.god.screen(r, i.center());
+        t.click(q.x + 2., q.y - 3.);
+    }
+    let (a, b) = t.gui.scale.ruler.unwrap();
+    assert_eq!(a.distance(b.unwrap()), 5.);
+    t.modifiers = Modifiers::NONE;
+    t.key(Key::Escape, true);
+    t.key(Key::Escape, false);
+    assert!(t.gui.scale.ruler.is_none());
+    t.click(565., 32.);
+    assert!(t.gui.walking && t.gui.scale.people.is_some());
+    t.click(63., 99.);
+    assert!(t.gui.scale.people.is_none());
+    assert_eq!(t.gui.history.undo.len(), edits);
+    assert_eq!(t.gui.park, p);
+}
+
+#[test]
+fn patch_preview_uses_the_same_generated_stems() {
+    let mut t = Harness::new();
+    let mut p = Park::empty();
+    p.patches.push(Patch {
+        points: p.site.corners(),
+        recipe: Recipe {
+            name: "Trial".into(),
+            density: 0.1,
+            cluster_m: 0.,
+            mix: vec![("arrayan".into(), 1)],
+        },
+        seed: 57,
+    });
+    t.gui.replace(p);
+    t.gui.set_year(5.);
+    t.frame(vec![]);
+    let plants = t.gui.plan.plants.clone();
+    t.click(399., 738.);
+    t.click(51., 151.);
+    t.frame(vec![Event::PointerMoved(pos2(141., 151.))]);
+    let g = &mut t.gui;
+    assert!(Arc::ptr_eq(&plants, &g.plan.plants));
+    let ghost = g.care.overlay(&g.scene, &g.park, &g.catalog).unwrap();
+    assert_eq!(
+        ghost.len(),
+        g.scene.items.iter().map(|r| r.len()).sum::<usize>()
+    );
+    assert!(!ghost.is_empty());
+    assert!(ghost.iter().flatten().all(|v| v.is_finite()));
+    g.set_year(0.);
+    g.build_scene(rect(276., 66., 748., 606.));
+    assert!(
+        g.care
+            .overlay(&g.scene, &g.park, &g.catalog)
+            .unwrap()
+            .is_empty()
+    );
+}

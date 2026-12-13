@@ -110,13 +110,14 @@ impl Gui {
             focus: glam::Vec3::ZERO,
             ..Default::default()
         };
-        let pixels = ((r.width() - 160.) / site.width).min((r.height() - 154.) / site.depth);
+        let pixels = ((r.width() - 160.) / site.width).min((r.height() - 188.) / site.depth);
         cam.zoom = cam.height(r) * pixels / r.height();
         cam.focus.x = 16. / pixels;
-        cam.focus.z = -8. / pixels;
+        cam.focus.z = -14. / pixels;
         self.god = cam;
     }
     pub(super) fn open_planner(&mut self) {
+        self.scale.ruler = None;
         self.cancel();
         self.comparison = None;
         self.planner.active = true;
@@ -368,6 +369,9 @@ impl Gui {
                 self.transform(&mut pts, j, self.location(r, pos))
             }
             outline(&pts, active, true);
+            if active {
+                self.patch_dimensions(&p, r, &pts, true);
+            }
             let badge = self.badge(&pts, r, active);
             let at = badge.center();
             if active && cursor.is_some_and(|q| badge.contains(q)) {
@@ -421,6 +425,7 @@ impl Gui {
                 }
             }
             outline(&pts, true, pts.len() > 2);
+            self.patch_dimensions(&p, r, &pts, pts.len() > 2);
         }
     }
 }

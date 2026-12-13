@@ -78,6 +78,21 @@ impl Mesh {
         start..self.vertices.len()
     }
 
+    fn people(&mut self, at: Vec3, yaw: f32) {
+        use models::people::{ADULT, CHILD, figure};
+        for (height, offset, child) in [(ADULT, -0.34, false), (CHILD, 0.34, true)] {
+            let start = self.vertices.len();
+            self.rotation = Quat::from_rotation_y(yaw);
+            figure(self, child);
+            for v in &mut self.vertices[start..] {
+                v[0] = v[0] * height + offset;
+                v[1] *= height;
+                v[2] = v[2] * height + if child { 0.27 } else { 0. };
+            }
+            self.place(start, at);
+        }
+    }
+
     pub(crate) fn generated(&mut self, plant: crate::planting::Plant, cat: &Catalog, year: f32) {
         let start = self.vertices.len();
         self.rotation = Quat::from_rotation_y(plant.yaw());
@@ -201,6 +216,9 @@ impl Scene {
         terrain::build(&mut mesh, park.path, park.site);
         terrain::litter(&mut mesh, park, cat, year);
         let ground_end = mesh.vertices.len();
+        if let Some((at, yaw)) = scope.people {
+            mesh.people(at, yaw);
+        }
         let mut nearest = Vec::new();
         let mut simplified = vec![false; park.items.len()];
         if scope.laptop && park.items.len() > 32 {

@@ -175,14 +175,47 @@ impl Gui {
             INK,
             true,
         );
-        left(
-            p,
-            at + vec2(40., 13.),
-            "Growth estimate",
-            12.5,
-            MUTED,
-            false,
-        );
+        if self.comparison.is_none() {
+            let b = rect(at.x + 32., at.y + 5., 110., 29.);
+            let response = hit(ui, b, "site_care").on_hover_text("Compare establishment scenarios");
+            p.rect_filled(
+                b,
+                7,
+                if self.care.open {
+                    GREEN
+                } else if response.hovered() {
+                    LINE
+                } else {
+                    TINT
+                },
+            );
+            let col = if self.care.open { WHITE } else { GREEN };
+            left(
+                p,
+                b.left_center() + vec2(8., -1.),
+                "Soil & water",
+                12.8,
+                col,
+                true,
+            );
+            icon(p, b.right_center() - vec2(14., 0.), Icon::Down, col);
+            if !self.park.care.reference() {
+                p.circle_filled(b.left_center() - vec2(5., 0.), 3., GREEN);
+            }
+            if response.clicked() {
+                if self.care.open {
+                    self.care.close();
+                } else {
+                    self.brush = None;
+                    self.moving = None;
+                    self.planner.reset();
+                    self.scale.ruler = None;
+                    self.care.open = true;
+                    self.playing = false;
+                }
+                ui.ctx().request_repaint();
+            }
+        }
     }
 
     pub(super) fn dialogs(&mut self, ctx: &Context) {
@@ -227,7 +260,7 @@ impl Gui {
                     ui.separator();
                     self.graphics.controls(ui);
                     ui.separator();
-                    ui.label("Edit data/plants.json for growth and traits. Edit data/templates.json for planting rules.");
+                    ui.label("Edit data/plants.json for traits, data/establishment.json for soil and water, and data/templates.json for planting rules.");
                     if ui.button("Reload catalog  (F5)").clicked() {
                         self.reload(ctx);
                         self.settings = false;
@@ -251,7 +284,7 @@ impl Gui {
                 ui.label("Choose a season independently of age. Click Compare, select a column and pick a plant from the library. Drag either specimen to turn it.");
                 ui.label("Hover a plant and press I, or click it while walking. Blind review hides the names. Use the arrow keys to browse and Space to reveal.");
                 ui.heading("Growth");
-                ui.label("Year 0 is planting time. Sizes are illustrative estimates. Light, water, survival and competition are not simulated.");
+                ui.label("Year 0 is planting time. Sizes are illustrative estimates. Use Soil & water for establishment scenarios. Survival, shade and competition are omitted.");
                 ui.label("Open Patch planner to draw areas. Later patches replace earlier planting inside their boundaries. Check the mix against local habitat and soil.");
             });
         }
@@ -262,6 +295,10 @@ impl Gui {
             if self.settings || self.help {
                 self.settings = false;
                 self.help = false;
+            } else if !self.walking && self.scale.ruler.take().is_some() {
+                ctx.request_repaint();
+            } else if self.care.open {
+                self.care.close();
             } else if self.planner.drawing {
                 self.planner.reset();
             } else if !ctx.egui_wants_keyboard_input() {
@@ -294,6 +331,9 @@ impl Gui {
             if key(Key::O) {
                 self.open_file(ctx);
             }
+            return;
+        }
+        if self.care.open && self.planner.active {
             return;
         }
         if self.planner.active {
