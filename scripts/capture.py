@@ -13,6 +13,8 @@ APP = "miyawaki.exe" if os.name == "nt" else "miyawaki"
 GALLERY = {
     # File stem, view, season and whether to hide the editor.
     "park": ("6", "Spring", False),
+    **{s: (s, "Spring", False) for s in ("gallery", "lagoon", "pocket", "water", "soil", "method")},
+    "plaza": ("plaza", "Autumn", False),
     "care": ("care", "Spring", False),
     "dimensions": ("dimensions", "Spring", False),
     "people": ("people", "Spring", False),
@@ -38,18 +40,24 @@ GALLERY = {
     "winter-walk": ("walk", "Winter", True),
     **{s.lower(): ("10", s, True) for s in ("Spring", "Summer", "Autumn", "Winter")},
 }
-SMOKE = ("park", "winter-walk", "arrayan", "site", "care", "dimensions", "people")
+SMOKE = ("park", "winter-walk", "arrayan", "site", "care", "dimensions", "people",
+         "gallery", "water", "method")
+PREVIEWS = ("native", "people", "lagoon", "plaza", "pocket", "reserve")
 
 
-def capture(binary, output, views):
+def capture(binary, output, views, *, thumbnails=False):
     binary = binary.resolve(strict=True)
     output.mkdir(parents=True, exist_ok=True)
     seen = set()
     for name in views:
-        view, season, clean = GALLERY[name]
         env = os.environ.copy()
-        for flag in ("CLEAN", "WOOD", "FIXED", "YEAR", "GRAPHICS", "PROFILE", "SYNC_GL"):
+        for flag in ("CLEAN", "THUMB", "WOOD", "FIXED", "YEAR", "GRAPHICS", "PROFILE", "SYNC_GL"):
             env.pop("MIYAWAKI_" + flag, None)
+        if thumbnails:
+            view, season, clean = name, "Autumn" if name == "plaza" else "Spring", True
+            env["MIYAWAKI_THUMB"] = "1"
+        else:
+            view, season, clean = GALLERY[name]
         if name in ("framework", "seedling"):
             env.update(MIYAWAKI_WOOD="1", MIYAWAKI_FIXED="1",
                        MIYAWAKI_YEAR="3" if name == "seedling" else "10")
@@ -71,7 +79,8 @@ def capture(binary, output, views):
             raise ValueError(f"{name} produced an incomplete PNG")
         w, h = struct.unpack(">II", data[16:24])
         digest = hashlib.sha256(data).digest()
-        if min(w, h) < 480 or len(data) < 16_384 or digest in seen:
+        small = (w, h) != (480, 360) if thumbnails else min(w, h) < 480
+        if small or len(data) < 16_384 or digest in seen:
             raise ValueError(f"{name} produced a small, blank or duplicate frame")
         seen.add(digest)
         (output / f"{name}.png").write_bytes(data)
@@ -80,12 +89,15 @@ def capture(binary, output, views):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gallery", action="store_true", help="Refresh assets/screenshots")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--gallery", action="store_true", help="Refresh assets/screenshots")
+    mode.add_argument("--previews", action="store_true", help="Refresh embedded scenario cards")
     parser.add_argument("--binary", type=Path)
     args = parser.parse_args()
-    profile = "release" if args.gallery else "debug"
+    profile = "release" if args.gallery or args.previews else "debug"
     capture(
         args.binary or ROOT / "target" / profile / APP,
-        ROOT / ("assets/screenshots" if args.gallery else "target/smoke"),
-        GALLERY if args.gallery else SMOKE,
+        ROOT / ("assets/scenarios" if args.previews else "assets/screenshots" if args.gallery else "target/smoke"),
+        PREVIEWS if args.previews else GALLERY if args.gallery else SMOKE,
+        thumbnails=args.previews,
     )

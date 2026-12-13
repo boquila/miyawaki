@@ -19,6 +19,7 @@ For a 4 × 5 m bed at three woody plants per square metre, compare these quantit
 | Water | 47 | 5.64 m³ | 0 | 0 |
 | Shallow till and two summers | 47 | 5.64 m³ | 3 m³ | 0 |
 | Full prep | 47 | 5.64 m³ | 12 m³ | 2 m³ |
+| Full prep plus year 3 irrigation | 69 | 8.28 m³ | 12 m³ | 2 m³ |
 
 - Water counts every hand-placed and generated tree or shrub, even in a sampled view. The allowance is **2 L per plant per week**. The first and second dry seasons use 17 and 30 weekly rounds, rounded from the four and seven dry months observed by [Ovalle et al., sections 2.2–2.3](https://capes.cl/wp-content/uploads/2016/04/Ovalle-et-al.-2015.pdf#page=4). This budgets the dry periods only. Their trial also watered both arms for 90 days after transplant. The app excludes common planting water, herbs, flushing, leakage and replacement plants. **None** means no supplemental summer water.
 - The [Chilean Miyawaki preparation guide](https://www.miyawaki.cl/paso4-preparacion-del-area-del-proyecto-miyawaki/) describes a much more intensive starting regime around 5 L/m²/day. At three plants/m² that is 35 L/m²/week versus the app's 6 L/m²/week. Do not assume the same survival, or that either rate will meet local demand. Compare measured soil moisture, infiltration, rainfall and delivered litres before extending a schedule.
@@ -29,7 +30,11 @@ A useful first decision is whether soil is actually restricting roots. On intact
 
 ## Water evidence
 
-**Dry** tests a water deficit during both establishment summers. A covered summer assumes that irrigation fully relieves the deficit. This is an optimistic bound. **Enough rain** applies no deficit, so adding water changes the budget alone. Dose is a costing input. There is no fitted litres-to-height law.
+The dry-site presets assume three dry summers. The **Water** preset irrigates the first two. Click **Water** in the tab row and choose **3**. The blue number compares height at the end of that summer with and without the selected dose. The lower card compares the actual timeline year. A year 3 intervention starts to show after year 2. Earlier years stay fixed. With **Enough rain**, watering only changes the budget.
+
+The [CONAF Cerro El Roble report, page 25](https://investigacion.conaf.cl/archivos/repositorio_documento/2018/12/034_2010-DOCUMENTOS_INFORME-FINAL.pdf#page=25) describes conditional irrigation under stress in years 2 and 3. It supplies no universal third-year height effect. For years 3–10 the app uses **22 weekly rounds** as a reference, rounding the November–March period in a [central Chile field experiment](https://www.mdpi.com/1999-4907/17/9/1027). Extending that duration to later years is a scenario choice. At 2 L per week for 60 plants, year 3 adds **2.64 m³**. Turn individual years on or off to model a discontinuous programme.
+
+In a dry year let `r` be the fraction of that year's potential extension retained without watering. The model uses `r + (1 − r) × relief`. With irrigation off, relief is zero. Otherwise it is `min(1, litres / reference litres) × min(1, weeks / reference weeks)`. For example, 1 L for 11 of 22 weeks covers 25% of the modelled deficit. The two caps prevent a large dose from replacing missed weeks. Full relief is optimistic. This interpolation is a sensitivity test without a fitted dose curve. The bundled data extrapolate **all** year 3–10 drought responses using the 0.4993 fallback below.
 
 | Plants | Dry share of annual extension, years 1 and 2 | Evidence and interpretation |
 | --- | --- | --- |
@@ -42,6 +47,10 @@ A useful first decision is whether soil is actually restricting roots. On intact
 | Herbs and grasses | Unchanged | Insufficient basis to apply woody height or spread responses to seasonal, clonal or bulbous plants. |
 
 ## Soil evidence
+
+**Soil** converts each requested depth to a volume before mixing. At 20 m², **Leaf mix** gives 1 m³ compost and 1 m³ cultivated *tierra de hojas*. A 7.6 cm surface layer adds 1.52 m³ of wood chips. Use leaf mould made from collected leaves. Leave forest topsoil and litter in place. A [Universidad de Chile study](https://repositorio.uchile.cl/handle/2250/209658) considers composted pruning waste as an alternative to harvested leaf soil. Treating the two compost inputs as interchangeable in the model is a simplification. Humus de lombriz, wood mulch and weed years are planning quantities. They receive no independent growth or water credit.
+
+For intact ground the quantities alone change. Select a disturbed profile or a preparation recipe to test root-zone recovery. On disturbed ground the model interpolates from compacted to shallow tillage as loosening reaches 15 cm. The remaining shift toward the rebuilt spread factor is proportional to both the fraction of the next 45 cm loosened and the fraction of 10 cm supplied by compost plus leaf mould. Both fractions stop at 1. The silt penalty eases with deeper loosening alone. These intermediate responses are design assumptions between trial treatments.
 
 [Layman et al. 2016, experiment 1](https://www.treefund.org/wp-content/uploads/2006/07/Layman_etal_2016.pdf) compared four profiles in Virginia. These treatments are analogues for disturbed construction sites. The table gives approximate sixth-year canopy areas read from [Figure 2](https://www.treefund.org/wp-content/uploads/2006/07/Layman_etal_2016.pdf#page=7) in m² and measured five-year bulk densities at 15–20 cm from Table 1 in g/cm³.
 
@@ -62,10 +71,11 @@ For each species take the square root of treated area divided by intact area to 
 
 Edit [establishment.json](../data/establishment.json), press **F5**, then repeat the same comparison. Saved designs remember the scenario and area, and use the current calibration. Archive the data files with a design for reproducibility.
 
-- `dry_increment_ratio` and each `species.<id>.dry` entry are retained fractions in [0, 1]. A `null` year uses the fallback. Record a study and endpoint in `source`. Keep measured heights and original observations in [plants.json](../data/plants.json).
+- `dry_increment_ratio` and each `species.<id>.dry` entry are retained fractions in [0, 1]. Supply one to ten entries starting in year 1. A `null` or missing year uses the fallback. To replace the third-year assumption for one species, enter its observed fraction as the third value. Record a study and endpoint in `source`. Keep measured heights and original observations in [plants.json](../data/plants.json).
 - `soil_years` sets the horizon N. For compacted silt the height increment factor is `max(0, (0.87 H[N] − H[0]) / (H[N] − H[0]))` for a positive total gain. Edit `compacted_silt_height_ratio` to test the interval above. Other profiles use 1. Edit each soil's `spread_ratio` independently.
 - For each positive annual increment, multiply height gain by the water and height factors, and spread gain by the water and spread factors. Using water sensitivity for spread and multiplying responses are modelling assumptions. Negative increments pass through. After each treatment window the corresponding factor returns to 1. Earlier absolute differences persist, with no compounding or assumed catch-up. Fractional years interpolate between adjacent values.
-- `dry_weeks` and `litres_per_plant_week` set the program budget. Each profile's `work_cm` and `compost_cm` set quantities. `bulk_density` documents the trial. Changing these fields alone leaves the growth response unchanged.
+- `dry_weeks` and `litres_per_plant_week` set reference rounds and doses. `work_cm` and `compost_cm` set profile depths and interpolation anchors. `bulk_density` documents the trial. `miyawaki` controls density, number of irrigated summers, mulch and weed years for the [switch](miyawaki.md).
+- Saved `care.schedule` holds ten summers with `dry`, `irrigate`, `weeks` and `litres`. Older designs without it retain their original two dry summers when `dry` is true and water the first `summers` years. Explicit depths in `care.layers` override the profile. Existing custom schedules and layers stay in the design after F5. Reapply a preset to pick up changed defaults.
 
 ## How to decide locally
 

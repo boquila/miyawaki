@@ -12,7 +12,7 @@ cargo build --locked
 python scripts/capture.py
 ```
 
-The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture script launches the native binary, checks for distinct PNGs from seven views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
+The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture script launches the native binary, checks for distinct PNGs from ten views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
 
 ## Check growth and performance
 
@@ -24,10 +24,12 @@ The [performance notes](performance.md) explain the scene builder and the separa
 
 ```sh
 cargo build --locked --release
+python scripts/capture.py --previews
+cargo build --locked --release
 python scripts/capture.py --gallery
 ```
 
-The gallery uses the compiled catalog so rebuild after editing the JSON. Review changes under `assets/screenshots/` before committing. For a single specimen use the [capture variables](guide.md#source-layout) with a view such as `plant:litre`.
+The first capture writes six clean 480 × 360 images into `assets/scenarios/`. The second build embeds those cards in the scenario picker. The gallery uses the compiled catalog so rebuild after editing the JSON. Review changes under `assets/screenshots/` before committing. For a single specimen use the [capture variables](guide.md#source-layout) with a view such as `plant:litre`.
 
 ## Workflows
 
