@@ -1,0 +1,75 @@
+# Miyawaki guide
+
+Design a native Chilean park from a 24 × 18 m garden to a 25 ha landscape. Inspect its first ten years from above or at eye level. The sample design opens at year 6 with 240 plants, three benches and a winding gravel path.
+
+![God view at year 6](../assets/screenshots/park.png)
+
+## Run
+
+Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder next to it. From a source checkout, use `cargo run --release` with stable Rust and a desktop OpenGL 3.3 driver. The app works offline.
+
+1. Click the park name to rename the design, switch the path on or off, start an empty park or return to the demo.
+2. Choose a plant or **Objects → Park bench** and click the ground. Click again to place another. **R** rotates the preview. Right-click or press **Esc** to finish.
+3. Click a model to inspect it. Hover on the chart to see annual height, spread and the source note. Drag the selected model to move it. **R** rotates by 45° and **Delete** removes it.
+4. Drag empty ground to orbit, right-drag to pan and scroll to zoom. The square corners button resets the camera. The grid adapts to the zoom level.
+5. Click or drag along the timeline to select a year. **Space** plays or pauses growth. All plants start in year 0. Benches stay the same size.
+6. In **Walk**, use WASD or the arrow keys, hold Shift for a faster pace and drag to turn. **Esc** restores the overhead camera. Walking is bounded to the plot and allows passage through models.
+7. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo. **Ctrl+S** saves a JSON layout and **Ctrl+O** opens one. The app also remembers the last park locally. Layouts store species IDs, positions in metres, rotations in radians, seeds, year and season. They use the current catalog when reopened.
+8. Use the camera button or **Ctrl+E** in either park view to save a PNG without the interface. The full window becomes the frame, so the aspect ratio can differ slightly from the editor.
+
+![Eye-level view of the same planting](../assets/screenshots/walk.png)
+
+## Plan a large site
+
+Open **Patch planner → 20 ha example**. Draw a rectangle or polygon, set plants per square metre and species weights, and decide how strongly plants cluster. Later patches override earlier areas. Save reusable mixes, double-click the plan to visit a spot, and export quantities or individual coordinates to CSV. [See the planner guide](patches.md) for all controls and the [template file](../data/templates.json) for editable defaults.
+
+![Twenty-hectare site plan](../assets/screenshots/site.png)
+
+## Identify and compare
+
+Press **I** while hovering over a plant, click one in Walk, or use the expand button in Compare. Rotate the model, examine the shoot and flower, and switch seasons. **Blind review** hides names and changes the browsing order. Left and Right cycle through specimens and Space reveals the name. The [tree audit](tree-audit.md) and [flower audit](flower-audit.md) explain the botanical references and remaining simplifications.
+
+![Chilco study](../assets/screenshots/study.png)
+
+Pause over a plant in either view to see its names and seasonal state. Choose **Compare** in the library or **Compare plant traits** on a selected specimen. Click a column and pick a replacement from the library. Drag a portrait to turn it. Hover over the portrait to magnify it, or hover over the leaf or flower study to enlarge that detail. Search also matches traits, bloom seasons and the names of planting mixes. Try `esclerofilo` to browse the three [central Chilean woodland mixes](esclerofilo.md). For example, try `Winter`, `Opposite` or `Lanceolate`.
+
+![Arrayán and Quillay in the botanical comparison](../assets/screenshots/compare.png)
+
+Portraits fit each specimen independently. Read the dimensions below them for scale, or place both in the park to compare at true relative size. Library images show the reference plant in bloom when available. The comparison and park follow the selected season, while the leaf and flower insets stay available year-round for identification. In Specimen study the flower inset switches to a fruit study during the configured fruiting season. The models show representative structures and simplify anatomy. See the [flower comparison](../assets/screenshots/flowers.png).
+
+## Four seasons at year 10
+
+Choose the Chilean season separately from age. Deciduous trees retain their branching in winter. Evergreen canopies, grass seed heads, flowers, dormancy, ground color and light change independently. [Walk through winter](../assets/screenshots/winter-walk.png) to inspect sightlines.
+
+| Spring · Sep–Nov | Summer · Dec–Feb |
+|---|---|
+| ![Spring](../assets/screenshots/spring.png) | ![Summer](../assets/screenshots/summer.png) |
+| **Autumn · Mar–May** | **Winter · Jun–Aug** |
+| ![Autumn](../assets/screenshots/autumn.png) | ![Winter](../assets/screenshots/winter.png) |
+
+## Change the plants
+
+Edit [data/plants.json](../data/plants.json), save and press **F5**. To correct year 2 for arrayán, change the third number in `height_m` and `spread_m` of the `arrayan` record. Both are absolute dimensions in metres. To add a species, copy a similar entry and give it a unique ID, names, form, colors, sizes and provenance. See the [editing and sources guide](plants.md).
+
+The catalog has 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs. [Rasgos-CL](https://github.com/dylancraven/Rasgos-CL) supplies 258 reference values across the 54 woody species, covering maximum height, leaf organization and persistence, fruit type and pollination. Missing values appear as dashes. Annual size curves and seasonal windows remain design estimates. The demo spans several Chilean habitats. Check local suitability before planting.
+
+**Quick bed** plants 12 mixed trees and shrubs in a 2 × 2 m bed as one undoable edit. Each plant can then be moved independently. Density changes spacing only. The model omits competition, site conditions and mortality. The [method guide](miyawaki.md) covers local species selection, soil preparation, field monitoring and evidence limits.
+
+## Source layout
+
+See [development and CI](development.md) to run local checks, refresh all screenshots and verify release archives.
+
+| Module | Responsibility |
+| --- | --- |
+| `src/main.rs`, `src/lib.rs`, `src/gui/` | Thin native entry point, eframe app shell, egui controls and interactions |
+| `src/catalog.rs` | Validates JSON and interpolates height and spread |
+| `src/park.rs` | Serializable park, demo layout, quick bed and undo history |
+| `src/planting.rs`, `src/landscape.rs` | Deterministic area planting, CSV exports and camera-dependent model detail |
+| `src/models/` | Procedural plant forms and bench geometry |
+| `src/terrain.rs` | Ground, fixed path and decorative terrain |
+| `src/camera.rs`, `src/mesh.rs` | Cameras, picking, scene assembly and library thumbnails |
+| `src/render/` | Glow draw callback, GPU buffers, lighting and shadow map |
+
+Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
+
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `walk`, `inspect`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.

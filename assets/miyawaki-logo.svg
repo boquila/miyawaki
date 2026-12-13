@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 108" role="img" aria-labelledby="title">
+  <title id="title">Miyawaki</title>
+  <style>
+    text { font: 600 78px "Segoe UI", "DejaVu Sans", sans-serif; fill: #1b342d }
+    @media (prefers-color-scheme: dark) { text { fill: #ecf7ef } }
+  </style>
+  <g transform="translate(53 53) scale(3.2)">
+    <path fill="#176e4e" d="M0 11 .2 3 -2 -3 -7 -7 -15 -9 -14 0 -10 6 -5 9Z"/>
+    <path fill="#6ca942" d="M0 6 -.2 -2 2 -8 7 -12 15 -14 14 -5 10 1 5 4Z"/>
+    <path stroke="#fff" stroke-width="1.4" d="M0 10 -10 -3 M0 5 10 -8"/>
+    <path stroke="#176e4e" stroke-width="2" d="M0 13V5"/>
+  </g>
+  <text x="121" y="79" textLength="359" lengthAdjust="spacingAndGlyphs">Miyawaki</text>
+</svg>
