@@ -19,6 +19,24 @@ Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder ne
 
 ![Eye-level view of the same planting](../assets/screenshots/walk.png)
 
+## Measure the park
+
+**Dimensions** and **People** start off. Find them below the plant count. They leave the planting list and undo history alone.
+
+- **Dimensions** shows site lengths and a scale bar. Selecting a plant or bench switches to height, width and distances from its centre to the nearer boundary on each axis. Zoom in to reveal short dimensions. Patch planner adds lengths to the active boundary.
+- Hold **Alt** and click two ground points to measure horizontal distance. The ruler snaps to manual object centres, site corners and patch vertices within ten screen points. Press **Esc** to clear. The plane is flat. Allow for slopes and real survey tolerances before setting out a site.
+- **People** places two stationary figures mid-stride near the view centre or selected object. In Walk, they appear ahead of you. Toggle off and back on to place them elsewhere. The adult is 1.70 m tall. The child is 1.22 m, rounded from the [WHO height reference for boys at age seven](https://www.who.int/docs/default-source/child-growth/growth-reference-5-19-years/height-for-age-%285-19-years%29/hfa-boys-5-19years-z.pdf#page=1). Figures appear in the rendered PNG if enabled. Dimension lines stay in the editor.
+
+![Site dimensions and static figures](../assets/screenshots/dimensions.png)
+
+![Adult and child at walking height](../assets/screenshots/people.png)
+
+## Compare establishment options
+
+Select **Year 5** and click **Soil & water** under the year. Click **No care** and hover **Water**. The blue alternative and the height and spread readings compare two dry summers with and without supplemental irrigation. Click to apply. Hover **Full prep** to add deep soil work and compost. **Reset** returns to the catalog curves. **Esc** closes the panel. The design saves the applied site settings.
+
+The [evidence and costing guide](establishment.md) explains the area estimate, water budget, growth assumptions and editable calibration. The panel totals the complete program even at an intermediate year. Quantities use the entire planting list.
+
 ## Graphics
 
 Click the park name and find **Graphics**. **Auto** starts with full detail and switches to **Laptop** for the session if motion stays slow. Choose **Laptop** directly to reduce geometry, shadow resolution and the frequency of growth updates. **Detail** keeps the highest park quality. The preference stays on this computer.
@@ -61,7 +79,7 @@ Edit [data/plants.json](../data/plants.json), save and press **F5**. To correct 
 
 The catalog has 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs. [Rasgos-CL](https://github.com/dylancraven/Rasgos-CL) supplies 258 reference values across the 54 woody species, covering maximum height, leaf organization and persistence, fruit type and pollination. Missing values appear as dashes. Annual size curves and seasonal windows remain design estimates. The demo spans several Chilean habitats. Check local suitability before planting.
 
-**Quick bed** plants 12 mixed trees and shrubs in a 2 × 2 m bed as one undoable edit. Each plant can then be moved independently. Density changes spacing only. The model omits competition, site conditions and mortality. The [method guide](miyawaki.md) covers local species selection, soil preparation, field monitoring and evidence limits.
+**Quick bed** plants 12 mixed trees and shrubs in a 2 × 2 m bed as one undoable edit. Each plant can then be moved independently. Density changes spacing only. The model omits competition and mortality. The [method guide](miyawaki.md) covers local species selection, soil preparation, field monitoring and evidence limits.
 
 ## Source layout
 
@@ -70,6 +88,8 @@ See [development and CI](development.md) to run local checks, refresh all screen
 | Module | Responsibility |
 | --- | --- |
 | `src/main.rs`, `src/lib.rs`, `src/gui/` | Thin native entry point, eframe app shell, egui controls and interactions |
+| `src/establishment.rs`, `src/gui/care.rs` | Site response model, input quantities and ghost comparison |
+| `src/gui/scale.rs`, `src/models/people.rs` | Projected measurements and static scale figures |
 | `src/catalog.rs` | Validates JSON and interpolates height and spread |
 | `src/park.rs` | Serializable park, demo layout, quick bed and undo history |
 | `src/planting.rs`, `src/landscape.rs` | Deterministic area planting, CSV exports and camera-dependent model detail |
@@ -80,4 +100,4 @@ See [development and CI](development.md) to run local checks, refresh all screen
 
 Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
 
-For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `walk`, `inspect`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `care`, `dimensions`, `people`, `walk`, `inspect`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.

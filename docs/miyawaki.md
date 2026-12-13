@@ -11,7 +11,7 @@ A Miyawaki planting starts with a local reference forest. Identify which species
 
 ## Reading the timeline
 
-The app draws each plant's estimated height and spread independently. Overlapping crowns show where the estimates compete for space. The preview assumes survival and omits shading responses, drought, competition and pruning. Year 10 is a design checkpoint, with no assumption of forest maturity.
+The app draws each plant's estimated height and spread independently. Overlapping crowns show where the estimates compete for space. [Soil & water](establishment.md) tests early drought and soil preparation while holding the planting layout fixed. The preview assumes survival and omits shading responses, competition and pruning. Year 10 is a design checkpoint, with no assumption of forest maturity.
 
 Keep planting density separate from growth rate. A [systematic review by Morales and colleagues](https://doi.org/10.1111/1365-2664.70242) found that only 7 of 51 documents included a control. Evidence for accelerated growth and self-sufficiency was limited. Applying a blanket growth multiplier would misrepresent that evidence.
 

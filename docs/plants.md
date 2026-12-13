@@ -1,6 +1,6 @@
 # Editing the plant library
 
-The [catalog](../data/plants.json) contains 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs native to Chile. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under favorable conditions. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. The model omits pruning, water stress, shading, mortality and interactions between plants. Use the [pocket forest guide](miyawaki.md) to plan local observations.
+The [catalog](../data/plants.json) contains 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs native to Chile. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under favorable conditions. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. [Site scenarios](establishment.md) adjust woody establishment. The model omits pruning, shading, mortality and interactions between plants. Use the [pocket forest guide](miyawaki.md) to plan local observations.
 
 ## Correct a size
 

@@ -34,6 +34,7 @@ def package(binary, archive):
             raise ValueError("Use .zip or .tar.gz")
         extracted = Path(work) / "Miyawaki"
         for name in (APP, "data/plants.json", "data/templates.json", "data/reserva-central.json",
+                     "data/establishment.json", "docs/establishment.md",
                      "docs/guide.md", "assets/screenshots/park.png"):
             if not (extracted / name).is_file():
                 raise FileNotFoundError(name)

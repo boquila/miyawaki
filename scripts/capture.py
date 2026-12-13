@@ -13,6 +13,9 @@ APP = "miyawaki.exe" if os.name == "nt" else "miyawaki"
 GALLERY = {
     # File stem, view, season and whether to hide the editor.
     "park": ("6", "Spring", False),
+    "care": ("care", "Spring", False),
+    "dimensions": ("dimensions", "Spring", False),
+    "people": ("people", "Spring", False),
     "walk": ("walk", "Spring", False),
     "compare": ("compare", "Spring", False),
     "study": ("study", "Spring", False),
@@ -35,7 +38,7 @@ GALLERY = {
     "winter-walk": ("walk", "Winter", True),
     **{s.lower(): ("10", s, True) for s in ("Spring", "Summer", "Autumn", "Winter")},
 }
-SMOKE = ("park", "winter-walk", "arrayan", "site")
+SMOKE = ("park", "winter-walk", "arrayan", "site", "care", "dimensions", "people")
 
 
 def capture(binary, output, views):

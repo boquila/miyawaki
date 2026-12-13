@@ -1,6 +1,6 @@
 # Evidence for tree growth and reproduction
 
-The park shows **one possible trajectory for a surviving plant**. Trial conditions differ between species. Comparisons in one park do not predict which species will outperform its neighbors. The model omits transplant shock, failure, competition, irrigation, damage and management. No Miyawaki multiplier is applied.
+The park shows **one possible trajectory for a surviving plant**. Trial conditions differ between species. Comparisons in one park do not predict which species will outperform its neighbors. The optional [establishment model](establishment.md) applies soil and summer water scenarios to these baseline curves. The app omits transplant shock, failure, competition and damage. No Miyawaki multiplier is applied.
 
 Edit [the catalog](../data/plants.json) directly using the [editing guide](plants.md). The formulas below record how the current values were prepared. They do not run in the app. In these notes, `t` counts years **since planting**. Height and crown diameter use metres. Values rounded to centimetres do not imply that degree of accuracy.
 
