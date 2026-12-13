@@ -1,0 +1,22 @@
+{
+  "soil_years": 6,
+  "compacted_silt_height_ratio": 0.87,
+  "soils": {
+    "Intact":    {"spread_ratio":1.0,    "bulk_density":1.61, "work_cm":0,  "compost_cm":0},
+    "Compacted": {"spread_ratio":0.9000, "bulk_density":1.76, "work_cm":0,  "compost_cm":0},
+    "Tilled":    {"spread_ratio":0.9528, "bulk_density":1.68, "work_cm":15, "compost_cm":0},
+    "Rebuilt":   {"spread_ratio":1.0583, "bulk_density":1.49, "work_cm":60, "compost_cm":10}
+  },
+  "litres_per_plant_week": 2,
+  "dry_weeks": [17,30],
+  "dry_increment_ratio": 0.4993,
+  "species": {
+    "quillay":  {"dry":[1,1],          "source":"Ovalle 2015, Fig. 3b"},
+    "peumo":    {"dry":[0,0],          "source":"Ovalle 2015, Fig. 3b, stalled growth scenario"},
+    "espino":   {"dry":[0.3525,null],  "source":"Santiago 2025, Table 1, shoot proxy"},
+    "colliguay":{"dry":[0.3121,null],  "source":"Santiago 2025, Table 1, shoot proxy"},
+    "romerillo":{"dry":[1,null],       "source":"Santiago 2025, Table 1"},
+    "litre":    {"dry":[1,null],       "source":"Forests 2026 17(9) 1027, Table 2, pooled null"},
+    "boldo":    {"dry":[1,null],       "source":"Forests 2026 17(9) 1027, Table 2, pooled null"}
+  }
+}

@@ -444,22 +444,28 @@ pub struct Catalog {
     pub plants: Vec<Species>,
 }
 
-impl Catalog {
-    /// A missing override is fine. A malformed override should reach the user.
-    pub fn load() -> Result<Self, String> {
-        let beside_exe = std::env::current_exe()
-            .ok()
-            .and_then(|path| path.parent().map(|dir| dir.join(FILE)));
-        for path in std::iter::once(PathBuf::from(FILE)).chain(beside_exe) {
-            match fs::read_to_string(&path) {
-                Ok(json) => {
-                    return Self::from_json(&json).map_err(|e| format!("{}: {e}", path.display()));
-                }
-                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-                Err(e) => return Err(format!("{}: {e}", path.display())),
-            }
+/// Use the same search order for editable data in the checkout and in packages.
+pub(crate) fn load_data<T>(
+    file: &str,
+    bundled: &str,
+    parse: impl Fn(&str) -> Result<T, String>,
+) -> Result<T, String> {
+    let beside_exe = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(|dir| dir.join(file)));
+    for path in std::iter::once(PathBuf::from(file)).chain(beside_exe) {
+        match fs::read_to_string(&path) {
+            Ok(json) => return parse(&json).map_err(|e| format!("{}: {e}", path.display())),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(format!("{}: {e}", path.display())),
         }
-        Self::from_json(BUNDLED)
+    }
+    parse(bundled)
+}
+
+impl Catalog {
+    pub fn load() -> Result<Self, String> {
+        load_data(FILE, BUNDLED, Self::from_json)
     }
 
     pub fn bundled() -> Result<Self, String> {

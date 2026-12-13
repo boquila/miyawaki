@@ -1,5 +1,6 @@
 mod camera;
 pub mod catalog;
+mod establishment;
 pub mod gui;
 mod landscape;
 mod mesh;
