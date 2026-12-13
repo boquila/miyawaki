@@ -1,0 +1,285 @@
+use super::*;
+
+// Exercise the actual egui hit targets, projection and state transitions without an OS window.
+struct Harness {
+    ctx: Context,
+    gui: Gui,
+    modifiers: Modifiers,
+}
+
+impl Harness {
+    fn new() -> Self {
+        let ctx = Context::default();
+        let mut gui = Gui::new(&ctx, None);
+        gui.capture = None;
+        gui.replace(Park::empty());
+        let mut t = Self {
+            ctx,
+            gui,
+            modifiers: Modifiers::NONE,
+        };
+        t.frame(vec![]);
+        t.frame(vec![]);
+        t
+    }
+    fn frame(&mut self, events: Vec<Event>) {
+        let input = RawInput {
+            screen_rect: Some(rect(0., 0., 1024., 768.)),
+            events: std::iter::once(Event::ModifiersChanged(self.modifiers))
+                .chain(events)
+                .collect(),
+            ..Default::default()
+        };
+        self.ctx
+            .run_ui(input, |ui| self.gui.show(ui))
+            .textures_delta
+            .clear();
+    }
+    fn pointer(&mut self, x: f32, y: f32, pressed: bool) {
+        let pos = pos2(x, y);
+        self.frame(vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: self.modifiers,
+            },
+        ]);
+    }
+    fn click(&mut self, x: f32, y: f32) {
+        self.pointer(x, y, true);
+        self.pointer(x, y, false);
+        self.frame(vec![]);
+    }
+    fn key(&mut self, key: Key, pressed: bool) {
+        self.frame(vec![Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }]);
+    }
+}
+
+#[test]
+fn edit_then_walk() {
+    let mut t = Harness::new();
+    t.click(65., 267.);
+    assert_eq!(t.gui.brush.as_deref(), Some("arrayan"));
+    t.click(650., 380.);
+    assert_eq!(t.gui.park.items.len(), 1);
+    t.key(Key::Escape, true);
+    t.key(Key::Escape, false);
+    assert!(t.gui.brush.is_none());
+    t.click(650., 352.);
+    assert_eq!(t.gui.selected, Some(0));
+    let before = t.gui.park.items[0].center();
+    t.pointer(650., 352., true);
+    t.frame(vec![Event::PointerMoved(pos2(698., 352.))]);
+    t.pointer(698., 352., false);
+    assert!(t.gui.park.items[0].center().distance(before) > 1.);
+    t.key(Key::R, true);
+    assert!(t.gui.park.items[0].yaw > 0.);
+    t.key(Key::Delete, true);
+    assert!(t.gui.park.items.is_empty());
+    t.click(730., 32.);
+    assert_eq!(t.gui.park.items.len(), 1);
+    t.click(565., 32.);
+    assert!(t.gui.walking);
+    let at = t.gui.person.focus;
+    t.key(Key::W, true);
+    assert!(at.distance(t.gui.person.focus) > 0.);
+    t.key(Key::Escape, true);
+    assert!(!t.gui.walking);
+}
+
+#[test]
+fn compare_and_change_season_without_editing_the_park() {
+    let mut t = Harness::new();
+    t.click(900., 106.);
+    assert_eq!(t.gui.season, Season::Winter);
+    t.click(208., 97.);
+    assert!(t.gui.comparison.is_some());
+    t.click(167., 186.);
+    t.click(70., 262.);
+    assert_eq!(t.gui.comparison.as_ref().unwrap().ids[1], "amancay");
+    t.click(715., 105.);
+    assert_eq!(t.gui.season, Season::Summer);
+    t.click(461., 33.);
+    assert!(t.gui.comparison.is_none());
+    assert_eq!(t.gui.year, 6.);
+    assert!(t.gui.park.items.is_empty());
+}
+
+#[test]
+fn objects_patch_and_timeline() {
+    let mut t = Harness::new();
+    t.click(227., 187.);
+    t.click(71., 270.);
+    assert_eq!(t.gui.brush.as_deref(), Some(BENCH));
+    t.click(620., 390.);
+    t.click(120., 736.);
+    t.click(740., 365.);
+    assert_eq!(t.gui.park.items.len(), 13);
+    t.click(494., 712.);
+    assert_eq!(t.gui.year, 0.);
+    t.click(976., 712.);
+    assert_eq!(t.gui.year, 10.);
+    t.click(324., 720.);
+    assert!(t.gui.playing && t.gui.year < 1.);
+    t.click(982., 312.);
+    assert!(t.gui.god.zoom > 1.);
+    assert_eq!(t.gui.park.items.len(), 13);
+}
+
+#[test]
+fn patch_drawing_rules_history_and_study() {
+    let mut t = Harness::new();
+    t.click(120., 697.);
+    assert!(t.gui.planner.active);
+    t.click(86., 698.);
+    assert!(t.gui.planner.drawing);
+    t.pointer(430., 215., true);
+    t.frame(vec![Event::PointerMoved(pos2(615., 418.))]);
+    t.pointer(615., 418., false);
+    t.frame(vec![]);
+    assert_eq!(t.gui.park.patches.len(), 1);
+    assert!(!t.gui.plan.plants.is_empty());
+    let original = t.gui.park.clone();
+    t.pointer(430., 215., true);
+    t.frame(vec![Event::PointerMoved(pos2(475., 241.))]);
+    t.pointer(475., 241., false);
+    assert_ne!(original.patches, t.gui.park.patches);
+    t.click(730., 32.);
+    assert_eq!(t.gui.park, original);
+    t.click(480., 340.);
+    let undo = t.gui.history.undo.len();
+    t.pointer(105., 324., true);
+    for x in [113., 124., 136.] {
+        t.frame(vec![Event::PointerMoved(pos2(x, 324.))]);
+    }
+    t.pointer(136., 324., false);
+    t.frame(vec![]);
+    assert_ne!(
+        t.gui.park.patches[0].recipe.density,
+        original.patches[0].recipe.density
+    );
+    assert_eq!(undo + 1, t.gui.history.undo.len());
+    t.click(65., 412.);
+    assert!(t.gui.study.is_some());
+    t.click(325., 35.);
+    assert!(t.gui.study.as_ref().unwrap().blind);
+    t.key(Key::ArrowRight, true);
+    t.key(Key::Space, true);
+    t.key(Key::Escape, true);
+    assert!(t.gui.study.is_none());
+    t.frame(vec![]);
+    t.click(86., 698.);
+    t.click(700., 221.);
+    t.click(816., 322.);
+    t.click(683., 484.);
+    t.key(Key::Enter, true);
+    assert_eq!(t.gui.park.patches.len(), 2);
+    t.key(Key::Delete, true);
+    assert_eq!(t.gui.park.patches.len(), 1);
+}
+
+#[test]
+fn example_and_fill_site() {
+    let mut t = Harness::new();
+    t.click(100., 693.);
+    t.click(207., 134.);
+    assert_eq!(t.gui.park.site, Site::LARGE);
+    assert_eq!(t.gui.park.patches.len(), 5);
+    let n = t.gui.plan.plants.len();
+    assert!(n > 65000);
+    t.click(198., 694.);
+    assert_eq!(t.gui.park.patches.len(), 6);
+    assert!(t.gui.plan.plants.iter().all(|plant| plant.patch == 5));
+    t.click(730., 32.);
+    assert_eq!(t.gui.plan.plants.len(), n);
+    t.click(482., 292.);
+    t.click(482., 292.);
+    assert!(!t.gui.planner.active);
+    assert_eq!(t.gui.god.zoom, 1.);
+    t.click(565., 32.);
+    assert!(t.gui.walking);
+    assert_eq!(t.gui.person.focus.x, t.gui.god.focus.x);
+}
+
+#[test]
+fn comparison_expands_and_returns() {
+    let mut t = Harness::new();
+    t.click(204., 97.);
+    t.click(600., 174.);
+    assert!(t.gui.study.is_some());
+    t.key(Key::Escape, true);
+    assert!(t.gui.study.is_none() && t.gui.comparison.is_some());
+}
+
+#[derive(Default)]
+struct Memory(HashMap<String, String>);
+impl eframe::Storage for Memory {
+    fn get_string(&self, k: &str) -> Option<String> {
+        self.0.get(k).cloned()
+    }
+    fn set_string(&mut self, k: &str, v: String) {
+        self.0.insert(k.into(), v);
+    }
+    fn remove_string(&mut self, k: &str) {
+        self.0.remove(k);
+    }
+    fn flush(&mut self) {}
+}
+#[test]
+fn patch_move_copy_and_persistence() {
+    let mut t = Harness::new();
+    t.click(120., 697.);
+    t.click(86., 698.);
+    let drag = |t: &mut Harness, a: Pos2, b: Pos2| {
+        t.pointer(a.x, a.y, true);
+        t.frame(vec![Event::PointerMoved(b)]);
+        t.pointer(b.x, b.y, false);
+        t.frame(vec![]);
+    };
+    drag(&mut t, pos2(440., 235.), pos2(612., 355.));
+    let original = t.gui.park.patches[0].clone();
+    drag(&mut t, pos2(526., 295.), pos2(526., 479.));
+    let moved = t.gui.park.patches[0].clone();
+    assert_ne!(original.points, moved.points);
+    assert_eq!(original.seed, moved.seed);
+    t.modifiers = Modifiers::COMMAND;
+    drag(&mut t, pos2(526., 479.), pos2(732., 479.));
+    t.modifiers = Modifiers::NONE;
+    assert_eq!(t.gui.park.patches.len(), 2);
+    assert_eq!(t.gui.park.patches[0], moved);
+    assert_eq!(t.gui.park.patches[1].recipe, original.recipe);
+    t.gui.planner.custom.push(Recipe {
+        name: "Espinal".into(),
+        ..original.recipe.clone()
+    });
+    let mut store = Memory::default();
+    eframe::App::save(&mut t.gui, &mut store);
+    let ctx = Context::default();
+    let restored = Gui::new(&ctx, Some(&store));
+    assert_eq!(restored.park, t.gui.park);
+    assert_eq!(restored.planner.custom, t.gui.planner.custom);
+}
+
+#[test]
+fn patch_template_and_weight_controls() {
+    let mut t = Harness::new();
+    t.click(125., 697.);
+    t.click(211., 699.);
+    assert_eq!(t.gui.park.patches[0].recipe.mix.len(), 9);
+    t.click(240., 413.);
+    assert_eq!(t.gui.park.patches[0].recipe.mix.len(), 8);
+    t.click(121., 284.);
+    t.frame(vec![]);
+    t.click(109., 340.);
+    t.frame(vec![]);
+    assert_eq!(t.gui.park.patches[0].recipe.name, "Miyawaki grove");
+    assert_eq!(t.gui.plan.plants.len(), 1296);
+}

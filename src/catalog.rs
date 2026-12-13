@@ -6,6 +6,114 @@ const FILE: &str = "data/plants.json";
 const BUNDLED: &str = include_str!("../data/plants.json");
 pub const LAST_YEAR: usize = 10;
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, serde::Serialize, Eq, PartialEq, Hash)]
+pub enum Season {
+    #[default]
+    Spring,
+    Summer,
+    Autumn,
+    Winter,
+}
+impl Season {
+    pub const ALL: [Self; 4] = [Self::Spring, Self::Summer, Self::Autumn, Self::Winter];
+    pub fn months(self) -> &'static str {
+        match self {
+            Self::Spring => "Sep–Nov",
+            Self::Summer => "Dec–Feb",
+            Self::Autumn => "Mar–May",
+            Self::Winter => "Jun–Aug",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum Habit {
+    #[default]
+    Evergreen,
+    Deciduous,
+    SemiDeciduous,
+    Perennial,
+    Grass,
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum Architecture {
+    #[default]
+    Standard,
+    MultiStem,
+    Umbrella,
+    Open,
+    Layered,
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum Bark {
+    #[default]
+    Smooth,
+    Mottled,
+    Fissured,
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum Phyllotaxis {
+    #[default]
+    Alternate,
+    Opposite,
+    Basal,
+    Whorled,
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum LeafShape {
+    #[default]
+    Oval,
+    Lanceolate,
+    Linear,
+    Round,
+    Lobed,
+    Compound,
+    Scale,
+    Needle,
+    Strap,
+    Heart,
+    Spiny,
+}
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum Inflorescence {
+    #[default]
+    Standard,
+    Pendant,
+    Raceme,
+    Spike,
+    Tube,
+    Lily,
+    Star,
+    Pouch,
+    Cup,
+    Plume,
+    Rush,
+    Rosette,
+    Panicle,
+    Orchid,
+    Awned,
+    Cyme,
+    Umbel,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum FloralDetail {
+    #[default]
+    Standard,
+    Pompon,
+    Globe,
+    Pea,
+    Urn,
+    Recurved,
+    FreeTepals,
+    TwoLipped,
+    Stellate,
+}
+
+fn one() -> f32 {
+    1.
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 pub enum Group {
     Tree,
@@ -39,6 +147,55 @@ pub struct Species {
     pub foliage: [u8; 3],
     pub accent: [u8; 3],
     pub bark: [u8; 3],
+    pub leaf_underside: Option<[u8; 3]>,
+    #[serde(default)]
+    pub habit: Habit,
+    #[serde(default)]
+    pub signature: String,
+    #[serde(default)]
+    pub architecture: Architecture,
+    #[serde(default)]
+    pub bark_pattern: Bark,
+    pub bark_accent: Option<[u8; 3]>,
+    #[serde(default)]
+    pub phyllotaxis: Phyllotaxis,
+    #[serde(default)]
+    pub leaf_shape: LeafShape,
+    #[serde(default)]
+    pub leaf_teeth: u8,
+    #[serde(default)]
+    pub bipinnate: bool,
+    /// Number of points per spine cluster on the shoot.
+    #[serde(default)]
+    pub thorn_count: u8,
+    #[serde(default)]
+    pub apiculate: bool,
+    #[serde(default = "one")]
+    pub leaf_scale: f32,
+    #[serde(default = "one")]
+    pub crown_density: f32,
+    #[serde(default)]
+    pub inflorescence: Inflorescence,
+    #[serde(default)]
+    pub floral_detail: FloralDetail,
+    #[serde(default)]
+    pub bloom: Vec<Season>,
+    pub flower: Option<[u8; 3]>,
+    pub flower_center: Option<[u8; 3]>,
+    pub scape: Option<[u8; 3]>,
+    #[serde(default = "one")]
+    pub flower_scale: f32,
+    pub petals: Option<u8>,
+    pub stamens: Option<u8>,
+    pub flowers_per_cluster: Option<u8>,
+    pub autumn: Option<[u8; 3]>,
+    pub autumn_retention: Option<f32>,
+    pub winter_retention: Option<f32>,
+    pub summer_retention: Option<f32>,
+    pub rasgos_pollination: Option<String>,
+    pub rasgos_fruit: Option<String>,
+    pub rasgos_leaf_habit: Option<String>,
+    pub rasgos_leaf: Option<String>,
     /// Reference trait only. It cannot predict the growth rate.
     pub rasgos_max_height_m: Option<f32>,
     pub height_m: [f32; LAST_YEAR + 1],
@@ -47,9 +204,46 @@ pub struct Species {
 }
 
 impl Species {
+    pub fn status(&self, season: Season) -> &'static str {
+        if self.bloom.contains(&season) {
+            if self.form == Form::Grass {
+                "Seed heads"
+            } else {
+                "Flowering"
+            }
+        } else if self.retention(season) == 0. {
+            "Leafless"
+        } else if self.retention(season) < 0.6 {
+            "Reduced foliage"
+        } else {
+            "In leaf"
+        }
+    }
+    pub fn flower_color(&self) -> Option<[u8; 3]> {
+        self.flower
+            .or_else(|| (self.group != Group::Tree).then_some(self.accent))
+    }
+    pub fn retention(&self, season: Season) -> f32 {
+        match season {
+            Season::Spring => 1.,
+            Season::Summer => self.summer_retention.unwrap_or(1.),
+            Season::Autumn => self.autumn_retention.unwrap_or(1.),
+            Season::Winter => self.winter_retention.unwrap_or(match self.habit {
+                Habit::Deciduous => 0.,
+                Habit::SemiDeciduous => 0.42,
+                Habit::Perennial => 0.3,
+                Habit::Grass => 0.8,
+                Habit::Evergreen => 1.,
+            }),
+        }
+    }
     /// Returns total height and full crown or clump diameter, both in metres.
     pub fn size(&self, year: f32) -> (f32, f32) {
-        let year = year.max(0.0).min(LAST_YEAR as f32);
+        let year = if year.is_nan() {
+            0.0
+        } else {
+            year.clamp(0.0, LAST_YEAR as f32)
+        };
         let i = year.floor() as usize;
         let j = year.ceil() as usize;
         let sample = |values: &[f32]| values[i] + year.fract() * (values[j] - values[i]);
@@ -57,15 +251,62 @@ impl Species {
     }
 
     fn validate(&self) -> Result<(), String> {
-        if self.id.is_empty() || self.id == "bench" || !self.id.bytes().all(|c| {
-            c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'
-        }) {
+        if self.id.is_empty()
+            || matches!(self.id.as_str(), "bench" | "patch")
+            || !self
+                .id
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        {
             return Err(format!("invalid plant ID {:?}", self.id));
         }
         if self.name.trim().is_empty() || self.scientific.trim().is_empty() {
             return Err(format!("{} needs a common and scientific name", self.id));
         }
-        if self.rasgos_max_height_m.is_some_and(|h| !h.is_finite() || h <= 0.0) {
+        for (field, value) in [
+            ("leaf_scale", self.leaf_scale),
+            ("flower_scale", self.flower_scale),
+            ("crown_density", self.crown_density),
+        ] {
+            if !(0.1..=3.).contains(&value) {
+                return Err(format!("{} {field} must be between 0.1 and 3", self.id));
+            }
+        }
+        for (field, value) in [
+            ("summer_retention", self.summer_retention),
+            ("autumn_retention", self.autumn_retention),
+            ("winter_retention", self.winter_retention),
+        ] {
+            if value.is_some_and(|x| !(0. ..=1.).contains(&x)) {
+                return Err(format!("{} {field} must be between 0 and 1", self.id));
+            }
+        }
+        // A flower such as Azara serrata may have showy stamens but no petals.
+        if self.petals == Some(0) && self.stamens.unwrap_or(0) == 0 {
+            return Err(format!("{} needs stamens for a petal-free flower", self.id));
+        }
+        if self.flowers_per_cluster == Some(0) {
+            return Err(format!("{} flowers_per_cluster must be positive", self.id));
+        }
+        if self
+            .bloom
+            .iter()
+            .enumerate()
+            .any(|(i, s)| self.bloom[..i].contains(s))
+        {
+            return Err(format!("{} repeated bloom season", self.id));
+        }
+        if self
+            .growth_source
+            .as_ref()
+            .is_some_and(|s| s.trim().is_empty())
+        {
+            return Err(format!("{} has an empty growth_source", self.id));
+        }
+        if self
+            .rasgos_max_height_m
+            .is_some_and(|h| !h.is_finite() || h <= 0.0)
+        {
             return Err(format!("{} has invalid rasgos_max_height_m", self.id));
         }
         for (field, values) in [("height_m", &self.height_m), ("spread_m", &self.spread_m)] {
@@ -88,12 +329,14 @@ pub struct Catalog {
 impl Catalog {
     /// A missing override is fine. A malformed override should reach the user.
     pub fn load() -> Result<Self, String> {
-        let beside_exe = std::env::current_exe().ok().and_then(|path| {
-            path.parent().map(|dir| dir.join(FILE))
-        });
+        let beside_exe = std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(|dir| dir.join(FILE)));
         for path in std::iter::once(PathBuf::from(FILE)).chain(beside_exe) {
             match fs::read_to_string(&path) {
-                Ok(json) => return Self::from_json(&json).map_err(|e| format!("{}: {e}", path.display())),
+                Ok(json) => {
+                    return Self::from_json(&json).map_err(|e| format!("{}: {e}", path.display()));
+                }
                 Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
                 Err(e) => return Err(format!("{}: {e}", path.display())),
             }
@@ -101,12 +344,18 @@ impl Catalog {
         Self::from_json(BUNDLED)
     }
 
+    pub fn bundled() -> Result<Self, String> {
+        Self::from_json(BUNDLED)
+    }
+
+    #[cfg(test)]
     pub fn embedded() -> Self {
         Self::from_json(BUNDLED).expect("invalid bundled plant catalog")
     }
 
     pub fn from_json(json: &str) -> Result<Self, String> {
-        let catalog: Self = serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+        let catalog: Self =
+            serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
         if catalog.plants.is_empty() {
             return Err("empty plant catalog".into());
         }
@@ -133,13 +382,49 @@ mod tests {
     fn bundled_catalog_covers_three_strata() {
         let catalog = Catalog::embedded();
         for group in [Group::Tree, Group::Shrub, Group::Flower] {
-            assert!(catalog.plants.iter().filter(|p| p.group == group).count() >= 10);
+            assert!(catalog.plants.iter().filter(|p| p.group == group).count() >= 20);
         }
         for plant in &catalog.plants {
             if let Some(max) = plant.rasgos_max_height_m {
                 assert!(plant.height_m.iter().all(|&h| h <= max), "{}", plant.id);
             }
         }
+    }
+
+    #[test]
+    fn winter_behavior_and_independent_overrides() {
+        let c = Catalog::embedded();
+        let arrayan = c.get("arrayan").unwrap();
+        let oak = c.get("roble").unwrap();
+        assert_eq!(arrayan.retention(Season::Winter), 1.);
+        assert_eq!(oak.retention(Season::Winter), 0.);
+        assert_eq!(oak.retention(Season::Summer), 1.);
+        let fuchsia = c.get("palo-rosado").unwrap();
+        assert!(fuchsia.retention(Season::Summer) < fuchsia.retention(Season::Winter));
+        assert!(fuchsia.bloom.contains(&Season::Winter));
+        let mut data: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
+        data["plants"][0]["winter_retention"] = 1.2.into();
+        assert!(
+            Catalog::from_json(&data.to_string())
+                .unwrap_err()
+                .contains("winter_retention")
+        );
+    }
+
+    #[test]
+    fn flower_without_petals_and_dormant_bulb() {
+        let c = Catalog::embedded();
+        let mut corcolen = c.get("corcolen").unwrap().clone();
+        assert_eq!(corcolen.petals, Some(0));
+        assert!(corcolen.stamens.is_some_and(|n| n > 0));
+        corcolen.stamens = None;
+        assert!(corcolen.validate().unwrap_err().contains("stamens"));
+        let mut huilli = c.get("huilli").unwrap().clone();
+        assert!(huilli.retention(Season::Summer) < huilli.retention(Season::Autumn));
+        assert!(huilli.retention(Season::Autumn) < huilli.retention(Season::Winter));
+        assert_eq!(huilli.status(Season::Spring), "Flowering");
+        huilli.autumn_retention = Some(1.1);
+        assert!(huilli.validate().unwrap_err().contains("autumn_retention"));
     }
 
     #[test]
@@ -162,10 +447,22 @@ mod tests {
     fn invalid_overrides_get_diagnostics() {
         let mut data: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
         data["plants"][1]["id"] = data["plants"][0]["id"].clone();
-        assert!(Catalog::from_json(&data.to_string()).unwrap_err().contains("duplicate"));
+        assert!(
+            Catalog::from_json(&data.to_string())
+                .unwrap_err()
+                .contains("duplicate")
+        );
         data["plants"][0]["spread_m"][3] = 0.into();
-        assert!(Catalog::from_json(&data.to_string()).unwrap_err().contains("spread_m[3]"));
+        assert!(
+            Catalog::from_json(&data.to_string())
+                .unwrap_err()
+                .contains("spread_m[3]")
+        );
         data["plants"][0]["height_m"] = serde_json::json!([1]);
-        assert!(Catalog::from_json(&data.to_string()).unwrap_err().contains("length"));
+        assert!(
+            Catalog::from_json(&data.to_string())
+                .unwrap_err()
+                .contains("length")
+        );
     }
 }

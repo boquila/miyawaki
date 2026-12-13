@@ -1,0 +1,126 @@
+use crate::planting::Site;
+use egui::{Pos2, Rect, Vec2};
+use glam::{Mat4, Vec3, vec3};
+
+#[derive(Clone, Copy)]
+pub struct Camera {
+    pub focus: Vec3,
+    pub yaw: f32,
+    pub tilt: f32,
+    pub zoom: f32,
+    pub walk: bool,
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Self {
+            focus: vec3(0., 1.05, 0.),
+            yaw: 0.54,
+            tilt: 0.63,
+            zoom: 1.,
+            walk: false,
+        }
+    }
+}
+impl Camera {
+    pub fn fit(site: Site) -> Self {
+        Self {
+            zoom: 1. / site.scale(),
+            ..Default::default()
+        }
+    }
+    pub fn walker() -> Self {
+        Self {
+            focus: vec3(2.42, 1.63, 8.35),
+            yaw: 0.56,
+            tilt: 0.11,
+            walk: true,
+            zoom: 1.,
+        }
+    }
+    pub fn navigate(&mut self, forward: f32, right: f32, site: Site) {
+        let v = glam::Quat::from_rotation_y(self.yaw) * vec3(right, 0., -forward);
+        self.focus += v;
+        self.focus.x = self.focus.x.clamp(-site.x(), site.x());
+        self.focus.z = self.focus.z.clamp(-site.z(), site.z());
+    }
+    fn direction(&self) -> Vec3 {
+        vec3(
+            self.yaw.sin() * self.tilt.cos(),
+            self.tilt.sin(),
+            self.yaw.cos() * self.tilt.cos(),
+        )
+    }
+    pub fn grid_step(&self) -> f32 {
+        if self.zoom < 0.08 {
+            20.
+        } else if self.zoom < 0.24 {
+            5.
+        } else {
+            1.
+        }
+    }
+    pub fn height(&self, r: Rect) -> f32 {
+        21.7_f32.max(35.85 / r.aspect_ratio()) / self.zoom
+    }
+    pub fn matrix(&self, r: Rect) -> Mat4 {
+        let d = self.direction();
+        if self.walk {
+            glam::camera::rh::proj::opengl::perspective(
+                67_f32.to_radians(),
+                r.aspect_ratio(),
+                0.035,
+                1200.,
+            ) * glam::camera::rh::view::look_to_mat4(self.focus, -d, Vec3::Y)
+        } else {
+            let h = self.height(r) * 0.5;
+            let w = h * r.aspect_ratio();
+            glam::camera::rh::proj::opengl::orthographic(-w, w, -h, h, 0.1, 1640.)
+                * glam::camera::rh::view::look_to_mat4(self.focus + d * 810., -d, Vec3::Y)
+        }
+    }
+    pub fn screen(&self, r: Rect, point: Vec3) -> Pos2 {
+        let ndc = self.matrix(r).project_point3(point);
+        r.center() + Vec2::new(ndc.x * r.width(), -ndc.y * r.height()) * 0.5
+    }
+    pub fn ray(&self, r: Rect, p: Pos2) -> (Vec3, Vec3) {
+        let t = (p - r.center()) * 2.;
+        let inv = self.matrix(r).inverse();
+        let start = inv.project_point3(vec3(t.x / r.width(), -t.y / r.height(), -1.));
+        let direction = if self.walk {
+            (start - self.focus).normalize()
+        } else {
+            -self.direction()
+        };
+        (start, direction)
+    }
+    pub fn ground(&self, r: Rect, p: Pos2) -> Vec3 {
+        let (a, d) = self.ray(r, p);
+        a - d * (a.y / d.y)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn walk_ray_points_at_off_center_plant() {
+        let camera = Camera::walker();
+        let r = Rect::from_min_size(egui::pos2(0., 66.), egui::vec2(1024., 606.));
+        let plant = vec3(3.9, 1.5, 1.1);
+        let (a, d) = camera.ray(r, camera.screen(r, plant));
+        assert!(d.dot(plant - a) > 0.);
+        assert!(d.cross(plant - a).length() < 0.001);
+    }
+    #[test]
+    fn cursor_plane_roundtrip() {
+        let r = Rect::from_min_size(egui::pos2(320., 70.), egui::vec2(970., 632.));
+        for yaw in [0., 1., 3., 5.] {
+            let c = Camera {
+                yaw,
+                ..Default::default()
+            };
+            let p = vec3(7., 0., -2.);
+            assert!(c.ground(r, c.screen(r, p)).distance(p) < 0.0001);
+        }
+    }
+}

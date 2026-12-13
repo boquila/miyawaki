@@ -1,0 +1,640 @@
+use super::*;
+use glam::{Vec3, vec3};
+
+impl Gui {
+    pub(super) fn build_scene(&mut self, r: Rect) {
+        let camera = if self.walking { self.person } else { self.god };
+        self.plan.sync(&self.park, &self.catalog);
+        let scope = crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
+        if self.dirty || self.scene.scope != scope {
+            let mut scene = Scene::build(&self.park, &self.catalog, self.year, self.season);
+            scene.populate(&self.plan, &self.catalog, self.year, scope);
+            self.scene = Arc::new(scene);
+            self.dirty = false;
+        }
+    }
+    pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect) {
+        let response = ui.interact(r, ui.scope_id().with("scene"), Sense::click_and_drag());
+        let p = ui.painter().with_clip_rect(r);
+        let site = self.park.site;
+        let was_planning = self.planner.active;
+        if self.planner.active && self.planner.fit {
+            self.fit_view(r);
+            self.planner.fit = false;
+        }
+        self.build_scene(r);
+        let cursor = response.hover_pos();
+        let delta = response.drag_delta();
+        let shift = ui.input(|i| i.modifiers.shift);
+        if (self.walking && response.clicked()
+            || ui.input(|i| i.key_pressed(Key::I)) && !ui.ctx().egui_wants_keyboard_input())
+            && !self.settings
+            && !self.help
+            && !self.planner.drawing
+        {
+            let camera = if self.walking { self.person } else { self.god };
+            let pick = cursor
+                .and_then(|pos| {
+                    self.scene
+                        .pick(&self.park, &self.catalog, self.year, camera.ray(r, pos))
+                })
+                .or(self.selected);
+            if let Some(k) = pick {
+                let (id, seed) = if let Some(item) = self.park.items.get(k) {
+                    (item.id.as_str(), item.seed)
+                } else {
+                    let plant = self.scene.generated[k - self.park.items.len()];
+                    (self.catalog.plants[plant.species].id.as_str(), plant.seed)
+                };
+                if id != BENCH {
+                    self.study = Some(study::Study::new(id, seed));
+                    self.playing = false;
+                    ui.ctx().request_repaint();
+                }
+            }
+        }
+        if self.walking {
+            if response.dragged() {
+                self.person.yaw -= delta.x * 0.005;
+                self.person.tilt = (self.person.tilt + delta.y * 0.005).clamp(-1.45, 1.45);
+            }
+        } else {
+            if !self.planner.active && response.secondary_clicked() {
+                self.cancel();
+            }
+            if let Some(pos) = cursor {
+                let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+                if scroll != 0. {
+                    let world = self.god.ground(r, pos);
+                    self.god.zoom =
+                        (self.god.zoom * (scroll * 0.003).exp()).clamp(0.55 / site.scale(), 9.);
+                    self.pan(world - self.god.ground(r, pos));
+                }
+                if !self.planner.active && response.clicked() {
+                    let at = self.god.ground(r, pos);
+                    if let Some(id) = self.brush.clone() {
+                        if site.contains([at.x, at.z]) {
+                            self.edit();
+                            if id == PATCH {
+                                self.park.patch(at.x, at.z);
+                            } else {
+                                self.park.add(&id, at.x, at.z, self.rotation);
+                            }
+                        }
+                    } else {
+                        let pick = self.scene.pick(
+                            &self.park,
+                            &self.catalog,
+                            self.year,
+                            self.god.ray(r, pos),
+                        );
+                        self.selected = pick.filter(|&i| i < self.park.items.len());
+                        if let Some(i) = pick.and_then(|k| k.checked_sub(self.park.items.len())) {
+                            let patch = self.scene.generated[i].patch;
+                            self.open_planner();
+                            self.planner.fit = false;
+                            self.choose_patch(Some(patch));
+                        }
+                    }
+                }
+            }
+            if was_planning {
+                self.planner_input(ui, r, &response);
+            }
+            if response.drag_started_by(PointerButton::Primary)
+                && !shift
+                && let Some(i) = self.selected
+                && let Some(pos) = ui.input(|i| i.pointer.press_origin())
+                && self
+                    .scene
+                    .pick(&self.park, &self.catalog, self.year, self.god.ray(r, pos))
+                    == Some(i)
+            {
+                self.moving = Some(self.park.items[i].center() - self.god.ground(r, pos));
+                self.edit();
+            }
+            if response.dragged()
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                if self.planner.active
+                    && !shift
+                    && response.dragged_by(PointerButton::Primary)
+                    && (self.planner.drawing || self.planner.drag.is_some())
+                {
+                    // Drawing and boundary edits own this drag.
+                } else if let (Some(offset), Some(i)) = (self.moving, self.selected) {
+                    let at = self.god.ground(r, pos) + offset;
+                    self.park.items[i].x = at.x.clamp(-self.park.site.x(), self.park.site.x());
+                    self.park.items[i].z = at.z.clamp(-self.park.site.z(), self.park.site.z());
+                    self.dirty = true;
+                } else if shift
+                    || response.dragged_by(PointerButton::Secondary)
+                    || response.dragged_by(PointerButton::Middle)
+                {
+                    self.pan(self.god.ground(r, pos - delta) - self.god.ground(r, pos));
+                } else {
+                    self.god.yaw -= delta.x * 0.008;
+                    self.god.tilt = (self.god.tilt + delta.y * 0.006).clamp(0.16, 1.56);
+                }
+            }
+            if response.drag_stopped() {
+                self.moving = None;
+            }
+        }
+        self.build_scene(r);
+        let camera = if self.walking { self.person } else { self.god };
+        let mut preview = mesh::Mesh::new(self.season);
+        if let (Some(id), Some(pos)) = (&self.brush, cursor)
+            && id != PATCH
+            && !response.dragged()
+            && !response.clicked()
+        {
+            let at = camera.ground(r, pos);
+            if site.contains([at.x, at.z]) {
+                let item = self.park.preview(id, at.x, at.z, self.rotation);
+                preview.item(&item, &self.catalog, self.year);
+            }
+        }
+        self.renderer.paint(
+            &p,
+            r,
+            self.scene.clone(),
+            crate::render::View {
+                camera,
+                grid: self.grid,
+                selected: self.selected,
+                preview,
+            },
+        );
+        if !self.walking {
+            if let Some(id) = self.brush.as_ref() {
+                if let Some(pos) = cursor {
+                    let at = camera.ground(r, pos);
+                    if site.contains([at.x, at.z]) {
+                        ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+                        let project = |v| camera.screen(r, v);
+                        if id == PATCH {
+                            let mid = at.clamp(
+                                vec3(1. - site.x(), 0., 1. - site.z()),
+                                vec3(site.x() - 1., 0., site.z() - 1.),
+                            );
+                            let corners = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)];
+                            p.add(Shape::convex_polygon(
+                                corners.map(|(x, z)| project(mid + vec3(x, 0., z))).to_vec(),
+                                Color32::from_white_alpha(70),
+                                Stroke::new(2., WHITE),
+                            ));
+                        } else {
+                            let diameter =
+                                self.catalog.get(id).map_or(1.86, |s| s.size(self.year).1);
+                            self.ring(&p, r, at, diameter);
+                            let end = at
+                                + vec3(self.rotation.sin(), 0., self.rotation.cos())
+                                    * diameter
+                                    * 0.5;
+                            p.line_segment([pos, project(end)], Stroke::new(2., WHITE));
+                        }
+                    } else {
+                        ui.ctx().set_cursor_icon(CursorIcon::NotAllowed);
+                    }
+                }
+            } else if let Some(i) = self.selected {
+                let item = &self.park.items[i];
+                self.ring(&p, r, item.center(), item.size(&self.catalog, self.year).1);
+                self.inspector(ui, r, i);
+            }
+        }
+        if self.planner.active {
+            self.draw_patches(ui, r, cursor);
+        }
+        self.overlay(ui, r, camera);
+        if !self.planner.drawing
+            && self.planner.drag.is_none()
+            && (!self.planner.active || self.god.zoom > 0.22)
+            && self.brush.is_none()
+            && !self.dirty
+            && !self.playing
+            && !response.dragged()
+            && let Some(pos) = cursor
+            && !ui.input(|i| i.pointer.any_down() || !i.keys_down.is_empty())
+        {
+            let delay = 0.42
+                - ui.input(|i| {
+                    i.pointer
+                        .time_since_last_movement()
+                        .min(i.pointer.time_since_last_click())
+                });
+            if delay > 0. {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs_f32(delay));
+            } else if let Some(idx) =
+                self.scene
+                    .pick(&self.park, &self.catalog, self.year, camera.ray(r, pos))
+                && self.selected != Some(idx)
+                && let Some(species) = self
+                    .park
+                    .items
+                    .get(idx)
+                    .and_then(|item| self.catalog.get(&item.id))
+                    .or_else(|| {
+                        idx.checked_sub(self.park.items.len())
+                            .and_then(|j| self.scene.generated.get(j))
+                            .map(|plant| &self.catalog.plants[plant.species])
+                    })
+            {
+                let x = if pos.x + 266. > r.right() {
+                    pos.x - 260.
+                } else {
+                    pos.x + 16.
+                };
+                let bounds = rect(
+                    x,
+                    (pos.y - 39.).clamp(r.top() + 4., r.bottom() - 82.),
+                    244.,
+                    78.,
+                );
+                panel(&p, bounds);
+                let at = bounds.left_center();
+                p.image(
+                    self.thumbs[&species.id].id(),
+                    Rect::from_center_size(at + vec2(36., 0.), Vec2::splat(56.)),
+                    rect(0., 0., 1., 1.),
+                    WHITE,
+                );
+                left(&p, at + vec2(72., -21.), &species.name, 15., INK, true);
+                left(
+                    &p,
+                    at + vec2(72., 0.),
+                    &species.scientific,
+                    12.5,
+                    MUTED,
+                    false,
+                );
+                left(
+                    &p,
+                    at + vec2(72., 20.),
+                    format!("{}   ·   I to study", species.status(self.season)),
+                    12.,
+                    GREEN,
+                    true,
+                );
+            }
+        }
+        if self.dirty {
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn ring(&self, p: &Painter, r: Rect, at: Vec3, diameter: f32) {
+        let pts: Vec<_> = (0..48)
+            .map(|k| {
+                let a = k as f32 * std::f32::consts::TAU / 48.;
+                self.god.screen(
+                    r,
+                    at + vec3(a.cos(), 0., a.sin()) * diameter.max(0.55) * 0.54,
+                )
+            })
+            .collect();
+        p.add(Shape::closed_line(
+            pts.clone(),
+            Stroke::new(4., Color32::from_black_alpha(65)),
+        ));
+        p.add(Shape::closed_line(pts, Stroke::new(2., WHITE)));
+    }
+    fn pan(&mut self, delta: Vec3) {
+        self.god.focus.x =
+            (self.god.focus.x + delta.x).clamp(-self.park.site.x(), self.park.site.x());
+        self.god.focus.z =
+            (self.god.focus.z + delta.z).clamp(-self.park.site.z(), self.park.site.z());
+    }
+
+    fn overlay(&mut self, ui: &Ui, r: Rect, camera: Camera) {
+        let p = ui.painter();
+        self.season_bar(ui, r);
+        let export = rect(r.right() - 62., r.top() + 87., 42., 39.);
+        panel(p, export);
+        if tool(
+            ui,
+            export.shrink(2.),
+            Icon::Camera,
+            "Export clean PNG  (Ctrl+E)",
+            false,
+        ) {
+            self.export_png(ui.ctx());
+        }
+        if !self.walking {
+            let info = rect(r.left() + 20., r.top() + 20., 212., 35.);
+            panel(p, info);
+            icon(p, info.left_center() + vec2(19., 0.), Icon::Tree, GREEN);
+            let count =
+                self.park.items.iter().filter(|i| i.id != BENCH).count() + self.plan.plants.len();
+            let site = self.park.site;
+            left(
+                p,
+                info.left_center() + vec2(36., -1.),
+                if site.area() >= 10000. {
+                    format!(
+                        "{} plants   ·   {:.1} ha",
+                        planner::quantity(count),
+                        site.area() / 10000.
+                    )
+                } else {
+                    format!(
+                        "{count} plants   ·   {:.0} × {:.0} m",
+                        site.width, site.depth
+                    )
+                },
+                13.4,
+                INK,
+                true,
+            );
+            if self.planner.active || site.scale() > 1. || self.grid {
+                let ppm = r.height() / camera.height(r);
+                let scale = [0.1, 0.2, 0.5, 1., 2., 5., 10., 20., 50., 100., 200., 500.]
+                    .into_iter()
+                    .rev()
+                    .find(|m| m * ppm <= 84.)
+                    .unwrap_or(0.1);
+                let a = r.left_bottom() + vec2(23., -21.);
+                let b = a + vec2(scale * ppm, 0.);
+                let frame = rect(a.x - 7., a.y - 29., (scale * ppm + 14.).max(60.), 37.);
+                p.rect_filled(frame, 6, Color32::from_white_alpha(226));
+                let stroke = Stroke::new(1.6, INK);
+                p.line_segment([a, b], stroke);
+                for q in [a, b] {
+                    p.line_segment([q, q - vec2(0., 6.)], stroke);
+                }
+                left(p, a - vec2(0., 17.), format!("{scale} m"), 12., INK, true);
+                if self.grid {
+                    left(
+                        p,
+                        info.left_bottom() + vec2(4., 15.),
+                        format!("Grid  {} m", camera.grid_step()),
+                        12.,
+                        INK,
+                        true,
+                    );
+                }
+            }
+            if self.scene.sampled && !self.grid && self.selected.is_none() {
+                let tag = rect(info.left(), info.bottom() + 4., 154., 21.);
+                p.rect_filled(tag, 6, Color32::from_white_alpha(225));
+                left(
+                    p,
+                    tag.left_center() + vec2(8., -1.),
+                    "Sampled view  ·  full counts",
+                    11.6,
+                    MUTED,
+                    true,
+                );
+            }
+            let tools = rect(r.right() - 62., r.center().y - 83., 42., 166.);
+            panel(p, tools);
+            for (j, (ico, tip)) in [
+                (Icon::Plus, "Zoom in"),
+                (Icon::Minus, "Zoom out"),
+                (Icon::Fit, "Fit park"),
+                (Icon::Grid, "Toggle scale grid"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if tool(
+                    ui,
+                    rect(
+                        tools.left() + 3.,
+                        tools.top() + 5. + 40. * j as f32,
+                        36.,
+                        36.,
+                    ),
+                    ico,
+                    tip,
+                    j == 3 && self.grid,
+                ) {
+                    match j {
+                        0 => self.god.zoom = (self.god.zoom * 1.25).min(9.),
+                        1 => self.god.zoom = (self.god.zoom / 1.25).max(0.55 / site.scale()),
+                        2 => self.fit_view(r),
+                        _ => self.grid = !self.grid,
+                    }
+                    ui.ctx().request_repaint();
+                }
+            }
+        }
+        let at = r.right_top() + vec2(-45., 48.);
+        p.circle_filled(at, 26., Color32::from_white_alpha(212));
+        let n = vec2(camera.yaw.sin(), -camera.yaw.cos());
+        let e = vec2(-n.y, n.x);
+        for (dir, c) in [(1., GREEN), (-1., Color32::from_rgb(157, 176, 168))] {
+            p.add(Shape::convex_polygon(
+                vec![at - e * 4.8, at + n * dir * 13., at + e * 4.8],
+                c,
+                Stroke::NONE,
+            ));
+        }
+        center(p, at + n * 19., "N", 10., INK, true);
+        if hit(ui, Rect::from_center_size(at, Vec2::splat(52.)), "north")
+            .on_hover_text("Face north")
+            .clicked()
+        {
+            if self.walking {
+                self.person.yaw = 0.;
+            } else {
+                self.god.yaw = 0.;
+            }
+            ui.ctx().request_repaint();
+        }
+        let hint = if self.walking {
+            "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
+        } else if self.planner.drawing {
+            "Drag a box    ·    Or click corners, then Enter    ·    Esc cancels"
+        } else if self.planner.active {
+            "Click to edit    ·    Drag corners    ·    Double-click to visit"
+        } else if self.brush.as_deref() == Some(PATCH) {
+            "Click   Plant patch      ·      Esc   Finish"
+        } else if self.brush.is_some() {
+            "Click   Place      ·      R   Rotate      ·      Esc   Finish"
+        } else if self.selected.is_some() {
+            "Drag selection   Move      ·      R   Rotate      ·      Del   Remove"
+        } else {
+            "Drag   Orbit      ·      Right drag   Pan      ·      Scroll   Zoom"
+        };
+        let pos = r.center_bottom() - vec2(0., 30.);
+        if self.walking
+            || self.planner.active
+            || self.brush.is_some()
+            || self.god.zoom * self.park.site.scale() > 1.15
+        {
+            let bg = Rect::from_center_size(pos, vec2(398., 34.));
+            p.rect_filled(bg, 17, Color32::from_black_alpha(150));
+            center(p, pos, hint, 13., WHITE, true);
+        } else {
+            center(p, pos, hint, 13., MUTED, true);
+        }
+    }
+
+    fn inspector(&mut self, ui: &Ui, r: Rect, i: usize) {
+        let item = &self.park.items[i];
+        let species = self.catalog.get(&item.id);
+        let target = self.god.screen(r, item.center());
+        let x = if target.x < r.center().x {
+            r.right() - 326.
+        } else {
+            r.left() + 20.
+        };
+        let y = r.top() + 69.;
+        let bounds = rect(x, y, 245., if species.is_some() { 307. } else { 154. });
+        let p = ui.painter();
+        panel(p, bounds);
+        ui.interact(
+            bounds,
+            ui.scope_id().with("inspector"),
+            Sense::click_and_drag(),
+        );
+        left(
+            p,
+            pos2(x + 16., y + 24.),
+            species.map_or("Park bench", |s| &s.name),
+            18.,
+            INK,
+            true,
+        );
+        left(
+            p,
+            pos2(x + 16., y + 46.),
+            species.map_or("Wood & cast iron", |s| &s.scientific),
+            13.,
+            MUTED,
+            false,
+        );
+        let (h, w) = item.size(&self.catalog, self.year);
+        for (j, (title, val)) in [
+            ("Height", h),
+            (if species.is_some() { "Spread" } else { "Width" }, w),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let at = pos2(x + 16. + j as f32 * 112., y + 72.);
+            left(p, at, title, 12., MUTED, false);
+            left(
+                p,
+                at + vec2(0., 19.),
+                format!("{val:.2} m"),
+                16.,
+                GREEN,
+                true,
+            );
+        }
+        if let Some(s) = species {
+            let graph = rect(x + 17., y + 118., 210., 42.);
+            let max = s.height_m.iter().copied().fold(0., f32::max);
+            let pt = |year: f32, height: f32| {
+                pos2(
+                    graph.left() + graph.width() * year / LAST_YEAR as f32,
+                    graph.bottom() - graph.height() * height / max,
+                )
+            };
+            let mut line = vec![];
+            for (k, v) in s.height_m.iter().enumerate() {
+                let at = pt(k as f32, *v);
+                p.line_segment([pos2(at.x, graph.bottom()), at], Stroke::new(2., LINE));
+                line.push(at);
+            }
+            p.add(Shape::line(line, Stroke::new(2., GREEN)));
+            p.circle_filled(pt(self.year, h), 4., GREEN);
+            let graph_hit = ui.interact(graph, ui.scope_id().with("growth"), Sense::hover());
+            if let Some(pos) = graph_hit.hover_pos() {
+                let yr = ((pos.x - graph.left()) / graph.width() * LAST_YEAR as f32).round();
+                let (height, spread) = s.size(yr);
+                p.circle_filled(pt(yr, height), 3., INK);
+                let source = s
+                    .growth_source
+                    .as_deref()
+                    .unwrap_or("Illustrative growth estimates");
+                graph_hit.on_hover_text(format!(
+                    "Year {yr}    Height {height:.2} m    Spread {spread:.2} m\n{source}"
+                ));
+            }
+            left(
+                p,
+                pos2(x + 16., y + 173.),
+                "Est. height   ·   Years 0–10",
+                12.,
+                MUTED,
+                false,
+            );
+            if let Some(max) = s.rasgos_max_height_m {
+                left(
+                    p,
+                    pos2(x + 16., y + 192.),
+                    format!("Rasgos-CL max. height   {max} m"),
+                    12.,
+                    MUTED,
+                    false,
+                );
+            }
+        }
+        let mut compare = false;
+        if let Some(s) = species {
+            let status = s.status(self.season);
+            left(
+                p,
+                pos2(x + 16., y + 211.),
+                format!("{:?}   ·   {status}", s.habit),
+                12.,
+                GREEN,
+                true,
+            );
+            let button = rect(x + 14., y + 229., 217., 30.);
+            let resp = hit(ui, button, "compare_selected");
+            p.rect_filled(button, 7, if resp.hovered() { LINE } else { TINT });
+            center(p, button.center(), "Compare plant traits", 13., GREEN, true);
+            compare = resp.clicked();
+        }
+        if compare {
+            self.compare();
+            return;
+        }
+        let bottom = bounds.bottom() - 40.;
+        if tool(
+            ui,
+            rect(x + 207., y + 8., 30., 30.),
+            Icon::Close,
+            "Deselect",
+            false,
+        ) {
+            self.cancel();
+        }
+        if tool(
+            ui,
+            rect(x + 14., bottom, 62., 32.),
+            Icon::Rotate,
+            "Rotate 45°",
+            false,
+        ) {
+            self.rotate();
+        }
+        if tool(
+            ui,
+            rect(x + 91., bottom, 62., 32.),
+            Icon::Copy,
+            "Place another",
+            false,
+        ) {
+            let item = &self.park.items[i];
+            self.rotation = item.yaw;
+            self.brush = Some(item.id.clone());
+            self.selected = None;
+        }
+        if tool(
+            ui,
+            rect(x + 168., bottom, 62., 32.),
+            Icon::Trash,
+            "Delete object",
+            false,
+        ) {
+            self.remove();
+        }
+    }
+}

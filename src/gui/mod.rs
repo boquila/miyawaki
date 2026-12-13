@@ -1,0 +1,528 @@
+mod compare;
+mod controls;
+mod library;
+mod planner;
+mod seasons;
+mod study;
+mod style;
+#[cfg(test)]
+mod tests;
+mod viewport;
+
+use crate::{
+    camera::Camera,
+    catalog::{Catalog, Group, LAST_YEAR, Season, Species},
+    mesh::{self, Scene},
+    park::{BENCH, Design, History, PATCH, Park},
+    planting::{Patch, Plan, Point, Recipe, Site},
+    render::Renderer,
+};
+use egui::*;
+use std::{collections::HashMap, sync::Arc};
+use style::*;
+
+pub struct Gui {
+    park: Park,
+    history: History,
+    planner: planner::Planner,
+    plan: Plan,
+    dimensions: Site,
+    catalog: Catalog,
+    thumbs: HashMap<String, TextureHandle>,
+    tab: Option<Group>,
+    search: String,
+    year: f32,
+    season: Season,
+    comparison: Option<compare::Comparison>,
+    study: Option<study::Study>,
+    export: Option<std::path::PathBuf>,
+    export_result: Option<std::sync::mpsc::Receiver<String>>,
+    playing: bool,
+    god: Camera,
+    person: Camera,
+    walking: bool,
+    grid: bool,
+    brush: Option<String>,
+    rotation: f32,
+    selected: Option<usize>,
+    moving: Option<glam::Vec3>,
+    scene: Arc<Scene>,
+    dirty: bool,
+    renderer: Renderer,
+    settings: bool,
+    help: bool,
+    message: Option<(String, f64)>,
+    capture: Option<String>,
+    frames: u32,
+    restore_failed: bool,
+}
+
+impl Gui {
+    pub fn run() -> eframe::Result {
+        let opts = eframe::NativeOptions {
+            viewport: ViewportBuilder::default()
+                .with_inner_size([1400., 880.])
+                .with_min_inner_size([970., 640.]),
+            depth_buffer: 24,
+            multisampling: 4,
+            renderer: eframe::Renderer::Glow,
+            persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none(),
+            ..Default::default()
+        };
+        eframe::run_native(
+            "Miyawaki",
+            opts,
+            Box::new(|cc| Ok(Box::new(Self::new(&cc.egui_ctx, cc.storage)))),
+        )
+    }
+
+    fn new(ctx: &Context, storage: Option<&dyn eframe::Storage>) -> Self {
+        setup(ctx);
+        let capture = std::env::var("MIYAWAKI_CAPTURE").ok();
+        let mut message = None;
+        let catalog = Catalog::load().unwrap_or_else(|e| {
+            message = Some((format!("Using bundled data. {e}"), 12.));
+            Catalog::bundled().unwrap_or_else(|_| {
+                // A local rebuild can embed the same broken file. Keep F5 available.
+                message = Some((format!("Fix the catalog and press F5. {e}"), 60.));
+                Catalog { plants: Vec::new() }
+            })
+        });
+        let mut restore_failed = false;
+        let mut park = Park::demo();
+        park.items
+            .retain(|i| i.id == BENCH || catalog.get(&i.id).is_some());
+        if let Some(saved) = storage
+            .filter(|_| capture.is_none())
+            .and_then(|s| eframe::get_value::<Park>(s, "park"))
+        {
+            if let Err(e) = saved.validate(&catalog) {
+                restore_failed = true;
+                message = Some((
+                    format!(
+                        "Autosave paused. {e}. Restore the catalog and restart to recover your park."
+                    ),
+                    30.,
+                ));
+            } else {
+                park = saved;
+            }
+        }
+        let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
+        let season_name = std::env::var("MIYAWAKI_SEASON").unwrap_or_default();
+        let restored = storage
+            .filter(|_| capture.is_none() && !restore_failed)
+            .and_then(|s| eframe::get_value::<(Season, f32)>(s, "preview"))
+            .unwrap_or((Season::Spring, 6.));
+        let season = Season::ALL
+            .into_iter()
+            .find(|s| format!("{s:?}").eq_ignore_ascii_case(&season_name))
+            .unwrap_or(restored.0);
+        let planner = planner::Planner::new(&catalog, storage, &mut message);
+        let mut app = Self {
+            planner,
+            plan: Plan::default(),
+            dimensions: park.site,
+            park,
+            history: History::default(),
+            catalog,
+            thumbs: HashMap::new(),
+            tab: Some(Group::Tree),
+            search: String::new(),
+            season,
+            comparison: None,
+            study: None,
+            export: None,
+            export_result: None,
+            year: view
+                .parse::<f32>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .unwrap_or(restored.1)
+                .clamp(0., LAST_YEAR as f32),
+            playing: false,
+            god: Camera::default(),
+            person: Camera::walker(),
+            walking: view == "walk",
+            grid: false,
+            brush: None,
+            rotation: 0.,
+            selected: None,
+            moving: None,
+            scene: Default::default(),
+            dirty: true,
+            renderer: Renderer::default(),
+            settings: false,
+            help: false,
+            message,
+            capture,
+            frames: 0,
+            restore_failed,
+        };
+        app.god = Camera::fit(app.park.site);
+        if matches!(
+            view.as_str(),
+            "site" | "forest" | "dense" | "grove" | "trail"
+        ) {
+            let mut p = planner::example().unwrap_or_else(|_| Park::empty());
+            if view == "dense" {
+                p.path = false;
+                if let Some(recipe) = p.patches.last().map(|b| b.recipe.clone()) {
+                    p.patches[0].recipe = recipe;
+                }
+                p.patches.truncate(1);
+                if let Some(b) = p.patches.first_mut() {
+                    b.points = p.site.corners();
+
+                    b.recipe.density = 3.;
+                }
+            }
+            if p.validate(&app.catalog).is_ok() {
+                app.replace(p);
+                app.history = History::default();
+                if view == "grove" || view == "trail" {
+                    app.god.focus = glam::vec3(-114., 1.05, -14.);
+                    app.person.focus = glam::vec3(-114., 1.63, -14.);
+                    app.walking = view == "trail";
+                    app.god.zoom = 0.92;
+                } else if view != "forest" {
+                    app.open_planner();
+                    app.choose_patch(Some(0));
+                }
+            }
+        }
+        if view == "inspect" {
+            app.selected = app.park.items.iter().rposition(|i| i.id == "arrayan");
+        }
+        if view == "compare" || view == "flowers" {
+            app.compare();
+            if view == "flowers" {
+                app.tab = Some(Group::Flower);
+                if let Some(c) = &mut app.comparison {
+                    c.ids = ["amancay".into(), "capachito".into()];
+                }
+            }
+        }
+        if matches!(
+            view.as_str(),
+            "study" | "spines" | "lily" | "needle" | "blind"
+        ) {
+            let id = match view.as_str() {
+                "spines" => "espino",
+                "lily" => "amancay",
+                "needle" => "araucaria",
+                "blind" => "fuinque",
+                _ => "chilco",
+            };
+            let mut study = study::Study::new(id, 87);
+            study.blind = view == "blind";
+            app.study = Some(study);
+        }
+        app.thumbnails(ctx);
+        app
+    }
+    fn thumbnails(&mut self, ctx: &Context) {
+        self.thumbs.clear();
+        let options = TextureOptions::LINEAR;
+        for s in &self.catalog.plants {
+            self.thumbs.insert(
+                s.id.clone(),
+                ctx.load_texture(
+                    &s.id,
+                    mesh::portrait::<160>(
+                        Some(s),
+                        s.bloom.first().copied().unwrap_or_default(),
+                        10.,
+                        -0.47,
+                    ),
+                    options,
+                ),
+            );
+        }
+        self.thumbs.insert(
+            BENCH.into(),
+            ctx.load_texture(
+                BENCH,
+                mesh::portrait::<160>(None, self.season, 10., -0.47),
+                options,
+            ),
+        );
+    }
+    fn notify(&mut self, ctx: &Context, text: impl Into<String>) {
+        self.message = Some((text.into(), ctx.input(|i| i.time) + 5.));
+        ctx.request_repaint_after(std::time::Duration::from_secs(5));
+    }
+    fn cancel(&mut self) {
+        self.brush = None;
+        self.selected = None;
+        self.moving = None;
+        self.rotation = 0.;
+    }
+    fn change_view(&mut self, walk: bool) {
+        self.cancel();
+        if self.planner.active && !walk {
+            self.god = Camera::fit(self.park.site);
+        }
+        self.planner.close();
+        self.comparison = None;
+        if walk && !self.walking && self.park.site.scale() > 1. {
+            self.person.focus.x = self.god.focus.x;
+            self.person.focus.z = self.god.focus.z;
+            self.person.yaw = self.god.yaw;
+        }
+        self.walking = walk;
+    }
+    fn edit(&mut self) {
+        self.history.record(&self.park);
+        self.dirty = true;
+    }
+    fn step(&mut self, redo: bool) {
+        let old = self.park.site;
+        self.history.step(&mut self.park, redo);
+        if self.park.site != old {
+            self.god = Camera::fit(self.park.site);
+            self.person = Camera::walker();
+        }
+        self.choose_patch(None);
+        self.planner.fit = self.park.site != old;
+        self.cancel();
+        self.dirty = true;
+    }
+    fn replace(&mut self, p: Park) {
+        self.edit();
+        self.park = p;
+        self.change_view(false);
+        self.god = Camera::fit(self.park.site);
+        self.person = Camera::walker();
+        self.playing = false;
+        self.settings = false;
+    }
+    fn save_file(&mut self, ctx: &Context) {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Park design", &["json"])
+            .set_file_name(format!("{}.json", self.park.name))
+            .save_file()
+        {
+            let result = serde_json::to_string_pretty(&Design {
+                park: self.park.clone(),
+                season: self.season,
+                year: Some(self.year),
+            })
+            .map_err(|e| e.to_string())
+            .and_then(|data| std::fs::write(&path, data).map_err(|e| e.to_string()));
+            self.notify(ctx, result.err().unwrap_or_else(|| "Design saved".into()));
+        }
+    }
+    fn open_file(&mut self, ctx: &Context) {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Park design", &["json"])
+            .pick_file()
+        {
+            let result = std::fs::read_to_string(path)
+                .map_err(|e| e.to_string())
+                .and_then(|s| {
+                    serde_json::from_str::<Design>(s.trim_start_matches('\u{feff}'))
+                        .map_err(|e| e.to_string())
+                })
+                .and_then(|p| p.park.validate(&self.catalog).map(|_| p));
+            match result {
+                Ok(p) => {
+                    self.replace(p.park);
+                    self.season = p.season;
+                    self.set_year(p.year.unwrap_or(6.));
+                }
+                Err(e) => self.notify(ctx, e),
+            }
+        }
+    }
+    fn reload(&mut self, ctx: &Context) {
+        match Catalog::load().and_then(|c| {
+            self.park.validate(&c)?;
+            let templates = crate::planting::templates(&c)?;
+            Ok((c, templates))
+        }) {
+            Err(e) => self.notify(ctx, e),
+            Ok((c, templates)) => {
+                self.catalog = c;
+                self.plan = Plan::default();
+                self.planner.reload(templates, &self.catalog);
+
+                if let Some(compare) = &mut self.comparison {
+                    if compare.ids.iter().all(|id| self.catalog.get(id).is_some()) {
+                        compare.invalidate();
+                    } else {
+                        self.comparison = None;
+                    }
+                }
+                self.thumbnails(ctx);
+                self.history
+                    .undo
+                    .retain(|p| p.validate(&self.catalog).is_ok());
+                self.history
+                    .redo
+                    .retain(|p| p.validate(&self.catalog).is_ok());
+                if self
+                    .brush
+                    .as_ref()
+                    .is_some_and(|id| self.catalog.get(id).is_none())
+                {
+                    self.brush = None;
+                }
+                self.dirty = true;
+                self.notify(ctx, format!("Loaded {} plants", self.catalog.plants.len()));
+            }
+        }
+    }
+    fn set_year(&mut self, y: f32) {
+        let year = y.clamp(0., LAST_YEAR as f32);
+        self.dirty |= self.year != year;
+        self.year = year;
+    }
+    fn play(&mut self) {
+        if self.year >= LAST_YEAR as f32 {
+            self.set_year(0.);
+        }
+        self.playing = !self.playing;
+    }
+    fn capture(&mut self, ctx: &Context) {
+        if self.capture.is_some() {
+            self.frames += 1;
+            ctx.request_repaint();
+            if self.frames == 5 {
+                let path = self.capture.take().unwrap();
+                ctx.request_screenshot(move |img| {
+                    image::save_buffer(
+                        path,
+                        bytemuck::cast_slice(&img.pixels),
+                        img.width() as u32,
+                        img.height() as u32,
+                        image::ColorType::Rgba8,
+                    )
+                    .unwrap();
+                });
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+        }
+    }
+}
+
+impl eframe::App for Gui {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        if self.frames == 0 && !self.restore_failed {
+            eframe::set_value(storage, "park", &self.park);
+            eframe::set_value(storage, "custom", &self.planner.custom);
+            eframe::set_value(storage, "preview", &(self.season, self.year));
+        }
+    }
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        if let Some(gl) = gl {
+            self.renderer.destroy(gl);
+        }
+    }
+    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.show(ui);
+    }
+}
+
+impl Gui {
+    fn show(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        if self.playing {
+            self.set_year(self.year + ctx.input(|i| i.stable_dt.min(0.1)) * 0.84);
+            self.playing = self.year < LAST_YEAR as f32;
+            ctx.request_repaint();
+        }
+        if self.study.is_some() {
+            self.field_guide(ui);
+            self.capture(&ctx);
+            return;
+        }
+        self.shortcuts(&ctx);
+        let full = ui.max_rect();
+        if let Some(rx) = &self.export_result
+            && let Ok(status) = rx.try_recv()
+        {
+            self.export_result = None;
+            self.notify(&ctx, status);
+        }
+        // The GL backend can read pixels on a later pass. Keep overlays hidden
+        // until it has actually delivered the requested frame.
+        let clean_capture = (self.capture.is_some() || self.frames > 0)
+            && std::env::var_os("MIYAWAKI_CLEAN").is_some();
+        if self.export.is_some() || self.export_result.is_some() || clean_capture {
+            let camera = if self.walking { self.person } else { self.god };
+            self.build_scene(full);
+            self.renderer.paint(
+                ui.painter(),
+                full,
+                self.scene.clone(),
+                crate::render::View {
+                    camera,
+                    grid: false,
+                    selected: None,
+                    preview: mesh::Mesh::default(),
+                },
+            );
+            if clean_capture {
+                self.capture(&ctx);
+                return;
+            }
+            let Some(path) = self.export.take() else {
+                ctx.request_repaint();
+                return;
+            };
+            let (send, recv) = std::sync::mpsc::channel();
+            self.export_result = Some(recv);
+            ctx.request_screenshot(move |img| {
+                let result = image::save_buffer_with_format(
+                    path,
+                    bytemuck::cast_slice(&img.pixels),
+                    img.width() as u32,
+                    img.height() as u32,
+                    image::ColorType::Rgba8,
+                    image::ImageFormat::Png,
+                );
+                let _ = send
+                    .send(result.map_or_else(|e| e.to_string(), |_| "Park view exported".into()));
+            });
+            ctx.request_repaint();
+            return;
+        }
+        let w = full.width();
+        let h = full.height();
+        ui.painter().rect_filled(full, 0, WHITE);
+        self.header(ui, w);
+        let sidebar = if self.walking {
+            0.
+        } else {
+            (w * 0.225).clamp(276., 316.)
+        };
+        if !self.walking {
+            let bar = rect(0., 66., sidebar, h - 66.);
+            if self.planner.active {
+                self.planner_panel(ui, bar)
+            } else {
+                self.library(ui, bar)
+            }
+        }
+        let view = rect(sidebar, 66., w - sidebar, h - 162.);
+        self.timeline(ui, rect(sidebar, h - 96., w - sidebar, 96.));
+        if self.comparison.is_some() {
+            self.comparison_view(ui, view);
+        } else {
+            self.viewport(ui, view);
+        }
+        self.dialogs(&ctx);
+        if let Some((text, until)) = &self.message
+            && ctx.input(|i| i.time) < *until
+        {
+            let r = Rect::from_center_size(
+                view.center_top() + vec2(0., 78.),
+                vec2(view.width().min(560.), 60.),
+            );
+            panel(ui.painter(), r);
+            ui.place(r.shrink(8.), Label::new(text).wrap());
+        }
+        self.capture(&ctx);
+    }
+}

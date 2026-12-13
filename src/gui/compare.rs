@@ -1,0 +1,604 @@
+use super::*;
+use crate::catalog::{Form, LeafShape, Phyllotaxis};
+
+pub(super) struct Comparison {
+    pub ids: [String; 2],
+    pub active: usize,
+    yaw: [f32; 2],
+    images: [Option<Portrait>; 2],
+    blossoms: HashMap<String, TextureHandle>,
+}
+struct Portrait {
+    key: (String, Season, f32, f32),
+    texture: TextureHandle,
+}
+impl Comparison {
+    pub fn invalidate(&mut self) {
+        self.images = [None, None];
+        self.blossoms.clear();
+    }
+}
+
+impl Gui {
+    pub(super) fn compare(&mut self) {
+        if self.catalog.plants.is_empty() {
+            return;
+        }
+        let focus = self
+            .selected
+            .map(|i| self.park.items[i].id.as_str())
+            .or(self.brush.as_deref())
+            .and_then(|id| self.catalog.get(id))
+            .or_else(|| {
+                self.catalog
+                    .plants
+                    .iter()
+                    .find(|s| Some(s.group) == self.tab)
+            })
+            .unwrap_or(&self.catalog.plants[0]);
+        let other = self
+            .catalog
+            .plants
+            .iter()
+            .find(|s| s.group == focus.group && s.id != focus.id)
+            .unwrap_or(focus);
+        self.tab = Some(focus.group);
+        self.comparison = Some(Comparison {
+            ids: [focus.id.clone(), other.id.clone()],
+            active: 1,
+            yaw: [-0.47; 2],
+            images: [None, None],
+            blossoms: HashMap::new(),
+        });
+        self.playing = false;
+        self.cancel();
+    }
+    pub(super) fn comparison_view(&mut self, ui: &Ui, r: Rect) {
+        let p = ui.painter();
+        p.rect_filled(r, 0, Color32::from_rgb(233, 239, 235));
+        self.season_bar(ui, r);
+        let c = self.comparison.as_mut().unwrap();
+        left(
+            p,
+            r.min + vec2(20., 27.),
+            "Plant comparison",
+            19.,
+            INK,
+            true,
+        );
+        let slot = if c.active == 0 { "A" } else { "B" };
+        left(
+            p,
+            r.min + vec2(20., 49.),
+            format!("Pick a plant for {slot} from the library"),
+            12.6,
+            MUTED,
+            false,
+        );
+        if tool(
+            ui,
+            rect(r.right() - 59., r.top() + 21., 34., 34.),
+            Icon::Close,
+            "Return to park",
+            false,
+        ) {
+            self.comparison = None;
+            return;
+        }
+        let width = (r.width() - 52.) / 2.;
+        for j in 0..2 {
+            let Some(s) = self.catalog.get(&c.ids[j]) else {
+                continue;
+            };
+            let card = rect(
+                r.left() + 18. + (width + 16.) * j as f32,
+                r.top() + 76.,
+                width,
+                r.height() - 94.,
+            );
+            let hit = ui
+                .interact(
+                    card,
+                    ui.scope_id().with(("species", j)),
+                    Sense::click_and_drag(),
+                )
+                .on_hover_cursor(CursorIcon::Grab);
+            if hit.clicked() || hit.dragged() {
+                c.active = j;
+            }
+            if hit.dragged() {
+                c.yaw[j] += hit.drag_delta().x * 0.016;
+            }
+            let key = (s.id.clone(), self.season, self.year, c.yaw[j]);
+            if c.images[j].as_ref().is_none_or(|img| img.key != key) {
+                let image = mesh::portrait::<600>(Some(s), self.season, self.year, c.yaw[j]);
+                c.images[j] = Some(Portrait {
+                    key,
+                    texture: ui.ctx().load_texture(
+                        format!("specimen{j}"),
+                        image,
+                        TextureOptions::LINEAR,
+                    ),
+                });
+            }
+            let texture = c.images[j].as_ref().unwrap().texture.id();
+            let compact = card.height() < 470.;
+            let active = j == c.active;
+            p.rect(
+                card,
+                13,
+                WHITE,
+                Stroke::new(
+                    if active { 1.8 } else { 1. },
+                    if active { GREEN } else { LINE },
+                ),
+                StrokeKind::Inside,
+            );
+            let at = card.min + vec2(29., 31.);
+            p.circle_filled(at, 14., if active { GREEN } else { PALE });
+            center(
+                p,
+                at,
+                if j == 0 { "A" } else { "B" },
+                14.,
+                if active { WHITE } else { MUTED },
+                true,
+            );
+            let zoom = rect(card.right() - 51., card.top() + 12., 36., 36.);
+            if tool(
+                ui,
+                zoom,
+                Icon::Fit,
+                if j == 0 {
+                    "Study specimen A"
+                } else {
+                    "Study specimen B"
+                },
+                false,
+            ) {
+                self.study = Some(study::Study::new(&s.id, 87));
+                self.playing = false;
+            }
+            left(p, at + vec2(25., -9.), &s.name, 18., INK, true);
+            left(p, at + vec2(25., 12.), &s.scientific, 13., MUTED, false);
+            let table = card.bottom() - if compact { 171. } else { 193. };
+            let stage = rect(
+                card.left() + 12.,
+                card.top() + 61.,
+                width - 24.,
+                table - card.top() - 68.,
+            );
+            p.rect_filled(stage, 9, Color32::from_rgb(247, 248, 242));
+            let sz = (stage.height() - 12.).min(stage.width() * 0.72);
+            let pivot = stage.center() - vec2(stage.width() * 0.129, 0.);
+            let portrait = Rect::from_center_size(pivot, Vec2::splat(sz));
+            p.add(Shape::ellipse_filled(
+                pivot + vec2(0., sz * 0.47),
+                vec2(sz * 0.26, sz * 0.03),
+                Color32::from_black_alpha(20),
+            ));
+            p.image(texture, portrait, rect(0., 0., 1., 1.), WHITE);
+            let has_bloom = s.petals.is_some() && s.flower_color().is_some();
+            let dy = if has_bloom {
+                stage.height() * 0.245
+            } else {
+                0.
+            };
+            let at = stage.right_center() - vec2(stage.width() * 0.15, 10. + dy);
+            let radius =
+                (stage.width() * 0.118).min(stage.height() * if has_bloom { 0.18 } else { 0.32 });
+            p.circle_filled(at, radius, WHITE);
+            p.circle_stroke(at, radius, Stroke::new(1., LINE));
+            shoot(p, at, radius, s);
+            center(
+                p,
+                at + vec2(0., radius + 12.),
+                if s.form == Form::Whorled {
+                    "Spiral".to_owned()
+                } else {
+                    format!("{:?}", s.phyllotaxis)
+                },
+                11.5,
+                MUTED,
+                true,
+            );
+            let hover = hit.hover_pos().filter(|_| !hit.dragged());
+            if has_bloom {
+                let tex = c.blossoms.entry(s.id.clone()).or_insert_with(|| {
+                    ui.ctx().load_texture(
+                        format!("flower-{}", s.id),
+                        mesh::macro_view(s),
+                        TextureOptions::LINEAR,
+                    )
+                });
+                let mid = at + vec2(0., 2. * dy);
+                let bg = Color32::from_rgb(63, 87, 72);
+                p.circle_filled(mid, radius, bg);
+                p.image(
+                    tex.id(),
+                    Rect::from_center_size(mid, Vec2::splat(radius * 1.60)),
+                    rect(0., 0., 1., 1.),
+                    WHITE,
+                );
+                center(p, mid + vec2(0., radius + 12.), "Flower", 11.5, MUTED, true);
+                if hover.is_some_and(|pos| pos.distance(mid) < radius + 6.) {
+                    let size = (stage.height() - 11.).min(stage.width() * 0.66);
+                    let r = Rect::from_center_size(pivot, Vec2::splat(size));
+                    p.rect_filled(r, 10, bg);
+                    p.image(tex.id(), r.shrink(8.), rect(0., 0., 1., 1.), WHITE);
+                }
+            }
+            if hover.is_some_and(|pos| pos.distance(at) < radius + 6.) {
+                let radius = (stage.height() * 0.45).min(stage.width() * 0.33);
+                p.circle_filled(pivot, radius, WHITE);
+                p.circle_stroke(pivot, radius, Stroke::new(1., LINE));
+                shoot(p, pivot, radius, s);
+            }
+            if let Some(pos) =
+                hover.filter(|pos| portrait.contains(*pos) && pos.x < at.x - radius - 4.)
+            {
+                // Move a lens over the full resolution mesh portrait to inspect leaf and flower structure.
+                let side = (stage.height() * 0.87).min(stage.width() * 0.46);
+                let x = if pos.x < stage.center().x {
+                    stage.right() - side - 3.
+                } else {
+                    stage.left() + 3.
+                };
+                let lens = rect(x, stage.center().y - side * 0.5, side, side);
+                let uv = (pos - portrait.min) / sz;
+                let uv = uv.clamp(Vec2::splat(0.135), Vec2::splat(0.865));
+                p.rect(lens, 8, WHITE, Stroke::new(1., LINE), StrokeKind::Inside);
+                p.image(
+                    texture,
+                    lens.shrink(5.),
+                    Rect::from_center_size(uv.to_pos2(), Vec2::splat(0.27)),
+                    WHITE,
+                );
+                p.circle_stroke(pos, 9., Stroke::new(1.5, GREEN));
+            }
+            traits(p, card, s, self.year, self.season, table, compact);
+        }
+    }
+}
+
+fn traits(
+    p: &Painter,
+    card: Rect,
+    s: &Species,
+    year: f32,
+    season: Season,
+    top: f32,
+    compact: bool,
+) {
+    let x = card.left() + 17.;
+    let right = card.right() - 17.;
+    let w = right - x;
+    let (h, d) = s.size(year);
+    let plant_size = if s.group == Group::Flower {
+        format!("Peak   {h:.2} × {d:.2} m")
+    } else {
+        format!("{h:.2} m tall    ×    {d:.2} m wide")
+    };
+    left(p, pos2(x, top + 11.), plant_size, 14., GREEN, true);
+    let swatches = [Some(s.foliage), Some(s.bark), s.flower_color()];
+    for (i, c) in swatches.into_iter().flatten().enumerate() {
+        let [r, g, b] = c;
+        let pos = pos2(right - 8. - 20. * i as f32, top + 11.);
+        p.circle_filled(pos, 7., Color32::from_rgb(r, g, b));
+        p.circle_stroke(pos, 7., Stroke::new(1., Color32::from_black_alpha(27)));
+    }
+    let size = (w / (s.signature.chars().count().max(1) as f32 * 0.5)).clamp(11., 13.4);
+    left(p, pos2(x, top + 35.), &s.signature, size, INK, false);
+    p.line_segment(
+        [pos2(x, top + 53.), pos2(right, top + 53.)],
+        Stroke::new(1., LINE),
+    );
+    let habit = s
+        .rasgos_leaf_habit
+        .as_deref()
+        .map(|h| h.replace('_', " "))
+        .unwrap_or_else(|| format!("{:?}", s.habit));
+    let pollination = match s.rasgos_pollination.as_deref() {
+        Some("Entomophily") => "Insects",
+        Some("Anemophily") => "Wind",
+        Some("Zoophily") => "Animals",
+        Some(a) => a,
+        None => "—",
+    };
+    let fruit = match s.rasgos_fruit.as_deref() {
+        Some("Dry_pericarp") => "Dry",
+        Some(v) => v,
+        None => "—",
+    };
+    let leaf = if s.bipinnate {
+        "Bipinnate".to_owned()
+    } else if s.form == Form::Whorled {
+        "Triangular".to_owned()
+    } else {
+        format!(
+            "{:?}{}",
+            s.leaf_shape,
+            s.rasgos_leaf
+                .as_ref()
+                .map(|t| format!("  ·  {}", t.replace('_', " ")))
+                .unwrap_or_default()
+        )
+    };
+    let windows = if s.bloom.is_empty() {
+        "—".to_string()
+    } else {
+        s.bloom
+            .iter()
+            .map(|t| format!("{t:?}"))
+            .collect::<Vec<_>>()
+            .join(" / ")
+    };
+    let (k, v) = if s.group == Group::Flower {
+        ("Flower form", format!("{:?}", s.inflorescence))
+    } else {
+        ("Pollination / fruit", format!("{pollination}  ·  {fruit}"))
+    };
+    let (last, value) = if let Some(h) = s.rasgos_max_height_m {
+        ("Rasgos-CL max.", format!("{h} m"))
+    } else {
+        (
+            "Winter retention",
+            format!("{:.0}%  ·  estimate", s.retention(Season::Winter) * 100.),
+        )
+    };
+    for (i, (key, val)) in [
+        ("Leaf habit", habit),
+        ("Leaf shape", leaf),
+        ("Bloom", windows),
+        (k, v),
+        (last, value),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = top + 67. + i as f32 * if compact { 21. } else { 25.5 };
+        left(p, pos2(x, y), key, 12.5, MUTED, false);
+        let size = ((w - 102.) / (val.chars().count().max(1) as f32 * 0.5)).clamp(10., 13.);
+        label(
+            p,
+            pos2(right, y),
+            val,
+            size,
+            if i == 2 && s.bloom.contains(&season) {
+                GREEN
+            } else {
+                INK
+            },
+            true,
+            Align2::RIGHT_CENTER,
+        );
+    }
+}
+
+/// Reference sketch of a leafy shoot even in the plant's dormant season.
+pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
+    let along = vec2(0.26, -0.966);
+    let side = along.rot90();
+    let [red, g, b] = s.foliage;
+    let leaf = Color32::from_rgb(red, g, b);
+    let base = c - along * r * 0.72;
+    let basal = s.phyllotaxis == Phyllotaxis::Basal;
+    if !basal {
+        p.line_segment(
+            [base, c + along * r * 0.68],
+            Stroke::new(1.7, Color32::from_rgb(136, 101, 63)),
+        );
+    }
+    if s.form == Form::Whorled || s.leaf_shape == LeafShape::Scale {
+        // Overlapping stiff blades seen in profile, with a broader base on Araucaria.
+        let broad = s.form == Form::Whorled;
+        for i in (0..13).rev() {
+            let at = base + along * r * (i as f32 * 0.095);
+            for k in [-1., 1., 0.] {
+                let axis = along * r * if broad { 0.51 } else { 0.26 }
+                    + side * k * r * if broad { 0.30 } else { 0.14 };
+                let axis = axis * (1. - i as f32 * 0.017);
+                let width = axis.rot90() * if broad { 0.24 } else { 0.19 };
+                for j in [-1., 1.] {
+                    let tint = leaf.gamma_multiply(if j > 0. { 0.84 } else { 1. });
+                    p.add(Shape::convex_polygon(
+                        vec![at, at + width * j, at + axis],
+                        tint,
+                        Stroke::new(0.42, Color32::from_white_alpha(102)),
+                    ));
+                }
+            }
+        }
+        return;
+    }
+    let n = if s.bipinnate {
+        if s.phyllotaxis == Phyllotaxis::Opposite {
+            2
+        } else {
+            4
+        }
+    } else if basal {
+        7
+    } else if s.phyllotaxis == Phyllotaxis::Alternate {
+        6
+    } else {
+        3
+    };
+    for i in 0..n {
+        let start = if basal {
+            base
+        } else {
+            base + along * r * (0.15 + 1.04 * i as f32 / n as f32)
+        };
+        for k in 0..s.thorn_count {
+            let part = k as f32 / (s.thorn_count.max(2) - 1) as f32 - 0.5;
+            let dir = Vec2::angled(1.42 + part * 2.7);
+            let a = dir.rot90() * r * 0.025;
+            p.add(Shape::convex_polygon(
+                vec![start + a, start - a, start + dir * r * 0.39],
+                Color32::from_rgb(160, 129, 79),
+                Stroke::NONE,
+            ));
+        }
+        let signs: &[f32] = match s.phyllotaxis {
+            Phyllotaxis::Alternate => {
+                if i % 2 == 0 {
+                    &[1.]
+                } else {
+                    &[-1.]
+                }
+            }
+            Phyllotaxis::Whorled => &[1., -1., 0.],
+            Phyllotaxis::Opposite => &[1., -1.],
+            Phyllotaxis::Basal => &[0.],
+        };
+        for &sign in signs {
+            let v = if basal {
+                Vec2::angled(-2.39 + 0.27 * i as f32) * r * (1.46 - 0.17 * (i as f32 - 3.).abs())
+            } else {
+                (along * 0.45 + side * sign * 0.67) * r * (0.75 + s.leaf_scale * 0.22)
+            };
+            let leaf = if i == 0
+                && sign > 0.
+                && let Some([a, b, c]) = s.leaf_underside
+            {
+                Color32::from_rgb(a, b, c)
+            } else {
+                leaf
+            };
+            let width = match s.leaf_shape {
+                LeafShape::Linear | LeafShape::Needle | LeafShape::Strap | LeafShape::Scale => {
+                    0.064
+                }
+                LeafShape::Lanceolate => 0.15,
+                LeafShape::Heart | LeafShape::Round | LeafShape::Lobed => 0.36,
+                _ => 0.25,
+            };
+            let mid = v.rot90() * width;
+            if s.bipinnate {
+                for j in 0..7 {
+                    let t = 0.16 + j as f32 * 0.13;
+                    let root = start + v * t;
+                    for k in [-1., 1.] {
+                        let rachis = (v * 0.18 + mid * k * 1.25) * (1. - 0.45 * t);
+                        p.line_segment([root, root + rachis], Stroke::new(r * 0.009, leaf));
+                        for l in 0..6 {
+                            let a = root + rachis * (0.1 + 0.15 * l as f32);
+                            for b in [-1., 1.] {
+                                let blade = v * b * 0.06 + rachis * 0.11;
+                                p.add(Shape::convex_polygon(
+                                    vec![
+                                        a,
+                                        a + blade * 0.55 + mid * 0.066,
+                                        a + blade,
+                                        a + blade * 0.55 - mid * 0.066,
+                                    ],
+                                    leaf,
+                                    Stroke::NONE,
+                                ));
+                            }
+                        }
+                    }
+                }
+            } else if s.form == Form::Palm {
+                for j in 1..16 {
+                    let t = j as f32 * 0.061;
+                    let root = start + v * t;
+                    for k in [-1., 1.] {
+                        p.add(Shape::convex_polygon(
+                            vec![
+                                root,
+                                root + v * 0.054,
+                                root + (mid * k * 0.98 + v * 0.28) * (1. - 0.6 * t),
+                            ],
+                            leaf,
+                            Stroke::NONE,
+                        ));
+                    }
+                }
+            } else if s.leaf_shape == LeafShape::Compound {
+                for j in 1..=4 {
+                    let root = start + v * (j as f32 * 0.17);
+                    for k in [-1., 1.] {
+                        p.add(Shape::convex_polygon(
+                            vec![
+                                root,
+                                root + mid * k * 0.94,
+                                root + v * 0.22 + mid * k * 0.84,
+                                root + v * 0.11,
+                            ],
+                            leaf,
+                            Stroke::NONE,
+                        ));
+                    }
+                }
+            } else if matches!(
+                s.leaf_shape,
+                LeafShape::Oval | LeafShape::Round | LeafShape::Lanceolate | LeafShape::Heart
+            ) {
+                for k in [-1., 1.] {
+                    let edge = |t: f32| {
+                        let f = (std::f32::consts::PI * t).sin().max(0.);
+                        let width = match s.leaf_shape {
+                            LeafShape::Lanceolate => f.powf(0.94),
+                            LeafShape::Round => f.sqrt(),
+                            LeafShape::Heart => f.sqrt() * (1.55 - t),
+                            _ => f.powf(0.62),
+                        };
+                        start + v * (0.075 + 0.925 * t) + mid * k * width
+                    };
+                    let blade = (0..=18).map(|i| edge(i as f32 / 18.)).collect();
+                    let tone = leaf.gamma_multiply(if k > 0. { 0.86 } else { 1. });
+                    p.add(Shape::convex_polygon(blade, tone, Stroke::NONE));
+                    if s.apiculate {
+                        p.add(Shape::convex_polygon(
+                            vec![edge(0.915), start + v * 1.10, start + v * 0.89],
+                            tone,
+                            Stroke::NONE,
+                        ));
+                    }
+                    for j in 0..s.leaf_teeth {
+                        let t = 0.28 + 0.55 * j as f32 / s.leaf_teeth as f32;
+                        let tooth =
+                            edge(t) + (mid * k + v * 0.31) * (0.23 / (s.leaf_teeth as f32).sqrt());
+                        p.add(Shape::convex_polygon(
+                            vec![edge(t - 0.09), tooth, edge(t + 0.06)],
+                            tone,
+                            Stroke::NONE,
+                        ));
+                    }
+                    if r > 55. {
+                        for t in [0.26, 0.42, 0.58, 0.74] {
+                            p.line_segment(
+                                [start + v * t, edge(t + 0.13)],
+                                Stroke::new(0.65, Color32::from_white_alpha(85)),
+                            );
+                        }
+                    }
+                }
+            } else {
+                for k in [-1., 1.] {
+                    let tip = start + v;
+                    let wing = start + v * 0.53 + mid * k;
+                    let bottom = start + v * 0.31 + mid * k * 0.85;
+                    p.add(Shape::convex_polygon(
+                        vec![start, bottom, wing, start + v * 0.78 + mid * k * 0.71, tip],
+                        leaf.gamma_multiply(if k > 0. { 0.86 } else { 1. }),
+                        Stroke::NONE,
+                    ));
+                    if matches!(s.leaf_shape, LeafShape::Spiny | LeafShape::Lobed) {
+                        p.add(Shape::convex_polygon(
+                            vec![bottom, wing + mid * k * 0.5, wing],
+                            leaf,
+                            Stroke::NONE,
+                        ));
+                    }
+                }
+            }
+            p.line_segment(
+                [start, start + v * 0.93],
+                Stroke::new(0.9, Color32::from_rgb(162, 183, 94)),
+            );
+        }
+    }
+}

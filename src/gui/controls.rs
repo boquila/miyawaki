@@ -1,0 +1,341 @@
+use super::*;
+
+impl Gui {
+    pub(super) fn header(&mut self, ui: &Ui, w: f32) {
+        let p = ui.painter();
+        logo(p, pos2(36., 34.));
+        left(p, pos2(60., 32.), "Miyawaki", 23., INK, true);
+        p.line_segment([pos2(185., 18.), pos2(185., 48.)], Stroke::new(1., LINE));
+        let project = rect(196., 14., 161., 38.);
+        let resp = hit(ui, project, "project").on_hover_text("Park settings and catalog");
+        if resp.hovered() {
+            p.rect_filled(project, 7, PALE);
+        }
+        left(
+            &p.with_clip_rect(
+                project
+                    .shrink2(vec2(8., 0.))
+                    .shrink2(vec2(0., 2.))
+                    .intersect(rect(194., 0., 132., 66.)),
+            ),
+            pos2(206., 32.),
+            &self.park.name,
+            15.,
+            INK,
+            true,
+        );
+        icon(p, pos2(341., 33.), Icon::Down, MUTED);
+        if resp.clicked() {
+            self.dimensions = self.park.site;
+            self.settings = true;
+        }
+        let switch = rect(w * 0.5 - 106., 12., 212., 42.);
+        p.rect_filled(switch, 11, PALE);
+        for (walk, text, ico) in [(false, "God view", Icon::God), (true, "Walk", Icon::Walk)] {
+            let area = rect(
+                switch.left() + 4. + if walk { 109. } else { 0. },
+                16.,
+                if walk { 95. } else { 109. },
+                34.,
+            );
+            let active = self.walking == walk && self.comparison.is_none();
+            let response = hit(ui, area, text);
+            let col = if active { GREEN } else { MUTED };
+            if active {
+                p.rect(area, 8, WHITE, Stroke::new(1., LINE), StrokeKind::Inside);
+            }
+            icon(p, area.left_center() + vec2(21., 0.), ico, col);
+            left(p, area.left_center() + vec2(38., -1.), text, 14., col, true);
+            if response.clicked() {
+                self.change_view(walk);
+            }
+        }
+        let x = w - 312.;
+        for (redo, i, tip) in [(false, Icon::Undo, "Undo"), (true, Icon::Redo, "Redo")] {
+            let button = rect(x + if redo { 40. } else { 0. }, 15., 36., 36.);
+            if if redo {
+                self.history.redo.is_empty()
+            } else {
+                self.history.undo.is_empty()
+            } {
+                icon(p, button.center(), i, Color32::from_rgb(170, 185, 179));
+            } else if tool(ui, button, i, tip, false) {
+                self.step(redo);
+            }
+        }
+        p.line_segment(
+            [pos2(x + 87., 20.), pos2(x + 87., 46.)],
+            Stroke::new(1., LINE),
+        );
+        if tool(
+            ui,
+            rect(x + 98., 15., 36., 36.),
+            Icon::Help,
+            "Controls and growth estimates",
+            false,
+        ) {
+            self.help = true;
+        }
+        if tool(
+            ui,
+            rect(x + 139., 15., 36., 36.),
+            Icon::Folder,
+            "Open design",
+            false,
+        ) {
+            self.open_file(ui.ctx());
+        }
+        let save = rect(w - 126., 14., 104., 38.);
+        let resp = hit(ui, save, "save").on_hover_text("Save design as JSON");
+        p.rect_filled(save, 9, if resp.hovered() { INK } else { GREEN });
+        icon(p, save.left_center() + vec2(27., 0.), Icon::Save, WHITE);
+        left(
+            p,
+            save.left_center() + vec2(46., -1.),
+            "Save",
+            15.,
+            WHITE,
+            true,
+        );
+        if resp.clicked() {
+            self.save_file(ui.ctx());
+        }
+        p.line_segment([pos2(0., 65.5), pos2(w, 65.5)], Stroke::new(1., LINE));
+    }
+
+    pub(super) fn timeline(&mut self, ui: &Ui, r: Rect) {
+        let p = ui.painter();
+        p.line_segment([r.left_top(), r.right_top()], Stroke::new(1., LINE));
+        let at = r.left_center() + vec2(48., 0.);
+        let play = hit(ui, Rect::from_center_size(at, Vec2::splat(46.)), "play")
+            .on_hover_text("Play or pause growth  (Space)");
+        p.circle_filled(at, 22., if play.hovered() { INK } else { GREEN });
+        icon(
+            p,
+            at,
+            if self.playing {
+                Icon::Pause
+            } else {
+                Icon::Play
+            },
+            WHITE,
+        );
+        if play.clicked() {
+            self.play();
+        }
+        let end = LAST_YEAR as f32;
+        let x = r.left() + 218.;
+        let y = r.center().y - 9.;
+        let step = (r.right() - x - 48.) / end;
+        let bar = rect(x - 14., y - 20., end * step + 28., 60.);
+        let response = ui
+            .interact(bar, ui.scope_id().with("timeline"), Sense::click_and_drag())
+            .on_hover_cursor(CursorIcon::PointingHand);
+        if response.is_pointer_button_down_on()
+            && let Some(cursor) = response.interact_pointer_pos()
+        {
+            self.playing = false;
+            self.set_year(((cursor.x - x) / step).round());
+        }
+        let cur = pos2(x + self.year * step, y);
+        p.line_segment([pos2(x, y), pos2(x + end * step, y)], Stroke::new(5., LINE));
+        p.line_segment([pos2(x, y), cur], Stroke::new(5., GREEN));
+        for n in 0..=LAST_YEAR {
+            let pt = pos2(x + n as f32 * step, y);
+            let active = n as f32 <= self.year;
+            p.circle_filled(
+                pt,
+                4.7,
+                if active {
+                    GREEN
+                } else {
+                    Color32::from_rgb(193, 207, 200)
+                },
+            );
+            center(
+                p,
+                pt + vec2(0., 25.),
+                n,
+                14.,
+                if active { GREEN } else { MUTED },
+                active,
+            );
+        }
+        p.circle_filled(cur, 10., GREEN);
+        p.circle_filled(cur, 5.5, WHITE);
+        left(
+            p,
+            at + vec2(39., -11.),
+            if self.year.fract() == 0. {
+                format!("Year {:.0}", self.year)
+            } else {
+                format!("Year {:.1}", self.year)
+            },
+            22.,
+            INK,
+            true,
+        );
+        left(
+            p,
+            at + vec2(40., 13.),
+            "Growth estimate",
+            12.5,
+            MUTED,
+            false,
+        );
+    }
+
+    pub(super) fn dialogs(&mut self, ctx: &Context) {
+        if self.settings {
+            let mut open = true;
+            Window::new("Park settings")
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.set_width(344.);
+                    ui.spacing_mut().item_spacing.y = 10.;
+                    ui.label("Design name");
+                    ui.text_edit_singleline(&mut self.park.name);
+                    self.site_controls(ui);
+                    let mut path = self.park.path;
+                    if ui.checkbox(&mut path, "Winding gravel path").changed() {
+                        self.edit();
+                        self.park.path = path;
+                    }
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        if ui.button("New empty park").clicked() {
+                            if let Err(e) = self.dimensions.check() {
+                                self.notify(ctx, e)
+                            } else {
+                                self.replace(Park {
+                                    site: self.dimensions,
+                                    ..Park::empty()
+                                });
+                            }
+                        }
+                        if ui.button("Load demo park").clicked() {
+                            let mut demo = Park::demo();
+                            demo.items
+                                .retain(|i| i.id == BENCH || self.catalog.get(&i.id).is_some());
+                            self.replace(demo);
+                            self.set_year(6.);
+                        }
+                    });
+                    ui.separator();
+                    ui.label("Edit data/plants.json for growth and traits. Edit data/templates.json for planting rules.");
+                    if ui.button("Reload catalog  (F5)").clicked() {
+                        self.reload(ctx);
+                        self.settings = false;
+                    }
+                });
+            self.settings &= open;
+        }
+        if self.help {
+            Window::new("Using Miyawaki").open(&mut self.help).collapsible(false).resizable(false)
+              .anchor(Align2::CENTER_CENTER,Vec2::ZERO).show(ctx,|ui|{
+                ui.set_width(435.);
+                ui.spacing_mut().item_spacing.y=10.;
+                ui.heading("Design");
+                ui.label("Choose a library card, then click the ground to place it. Repeat to plant more. Right-click or press Esc to finish.");
+                ui.label("Click a model to inspect it. Drag the selected model to move it. R rotates, Delete removes. Ctrl+Z undoes an edit.");
+                ui.label("Drag to orbit, right-drag to pan and scroll to zoom. Use the park name to start over or toggle the path.");
+                ui.heading("Walk");
+                ui.label("Move with WASD or the arrow keys. Drag to look around. Press Esc to return to God view.");
+                ui.label("Use the camera button or Ctrl+E to export a clean PNG.");
+                ui.heading("Seasons and comparison");
+                ui.label("Choose a season independently of age. Click Compare, select a column and pick a plant from the library. Drag either specimen to turn it.");
+                ui.label("Hover a plant and press I, or click it while walking. Blind review hides the names. Use the arrow keys to browse and Space to reveal.");
+                ui.heading("Growth");
+                ui.label("Year 0 is planting time. Sizes are illustrative estimates. Light, water, survival and competition are not simulated.");
+                ui.label("Open Patch planner to draw areas. Later patches replace earlier planting inside their boundaries. Check the mix against local habitat and soil.");
+            });
+        }
+    }
+
+    pub(super) fn shortcuts(&mut self, ctx: &Context) {
+        if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            if self.settings || self.help {
+                self.settings = false;
+                self.help = false;
+            } else if self.planner.drawing {
+                self.planner.reset();
+            } else if !ctx.egui_wants_keyboard_input() {
+                self.change_view(false);
+            }
+        }
+        if ctx.egui_wants_keyboard_input() || self.settings || self.help {
+            return;
+        }
+        let key = |k| ctx.input(|i| i.key_pressed(k));
+        if key(Key::Space) {
+            self.play();
+        }
+        if key(Key::F5) {
+            self.reload(ctx);
+        }
+        if ctx.input(|i| i.modifiers.command) {
+            if key(Key::E) && self.comparison.is_none() {
+                self.export_png(ctx);
+            }
+            if key(Key::Z) {
+                self.step(ctx.input(|i| i.modifiers.shift));
+            }
+            if key(Key::Y) {
+                self.step(true);
+            }
+            if key(Key::S) {
+                self.save_file(ctx);
+            }
+            if key(Key::O) {
+                self.open_file(ctx);
+            }
+            return;
+        }
+        if self.planner.active {
+            self.planner_keys(ctx);
+            return;
+        }
+        if key(Key::R) {
+            self.rotate();
+        }
+        if key(Key::Delete) || key(Key::Backspace) {
+            self.remove();
+        }
+        if self.walking {
+            let axis = |a, b| {
+                ctx.input(|i| {
+                    if i.key_down(a) || i.key_down(b) {
+                        1.
+                    } else {
+                        0.
+                    }
+                })
+            };
+            let forward = axis(Key::W, Key::ArrowUp) - axis(Key::S, Key::ArrowDown);
+            let right = axis(Key::D, Key::ArrowRight) - axis(Key::A, Key::ArrowLeft);
+            let delta = vec2(forward, right).normalized()
+                * ctx.input(|i| i.stable_dt.min(0.06) * if i.modifiers.shift { 5. } else { 2.6 });
+            if delta.length_sq() > 0. {
+                self.person.navigate(delta.x, delta.y, self.park.site);
+                ctx.request_repaint();
+            }
+        }
+    }
+    pub(super) fn rotate(&mut self) {
+        if let Some(i) = self.selected {
+            self.edit();
+            self.park.items[i].yaw += std::f32::consts::FRAC_PI_4;
+        } else {
+            self.rotation += std::f32::consts::FRAC_PI_4;
+        }
+    }
+    pub(super) fn remove(&mut self) {
+        if let Some(i) = self.selected.take() {
+            self.edit();
+            self.park.items.remove(i);
+        }
+    }
+}

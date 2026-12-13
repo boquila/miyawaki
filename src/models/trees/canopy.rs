@@ -1,0 +1,324 @@
+use super::{Color, Random, TAU, Tree, V, crown, limb, mix, radial, shade};
+use crate::{
+    catalog::{Inflorescence, LeafShape, Phyllotaxis},
+    mesh::Mesh,
+};
+
+impl Tree<'_> {
+    /// Opaque cores stand for interior foliage. Only exposed shoots get
+    /// individual blades and flowers, keeping dense plantings affordable.
+    pub(super) fn cluster(
+        &self,
+        m: &mut Mesh,
+        source: &mut Random,
+        center: V,
+        radius: V,
+        angle: f32,
+        t: f32,
+    ) {
+        let mut rng = Random::new(source.range(1., 1e8) as u32);
+        let fullness = self.leafiness;
+        if fullness <= 0. && self.bloom.is_none() {
+            return;
+        }
+        let s = self.s;
+        let color = shade(
+            mix(s.foliage, s.accent, rng.range(0., 0.38)),
+            0.85 + t * 0.21,
+        );
+        let limited = radius.y.min((self.h - center.y).max(self.h * 0.012));
+        let size = radius.with_y(limited) * fullness.sqrt();
+        if fullness > 0. {
+            let core = if s.leaf_shape == LeafShape::Compound {
+                0.82
+            } else {
+                1.
+            };
+            crown::<5>(m, &mut rng, center, size * core, color);
+        }
+        let length = (self.r * 0.119).min(self.h * 0.058) * s.leaf_scale.clamp(0.55, 1.31);
+        let shoots =
+            if s.phyllotaxis == Phyllotaxis::Opposite && s.leaf_shape == LeafShape::Compound {
+                4
+            } else if s.leaf_scale < 0.82 && s.phyllotaxis == Phyllotaxis::Opposite {
+                7
+            } else {
+                3
+            };
+        for j in 0..shoots {
+            let a = angle + (j as f32 - 1.) * 1.12 + rng.range(-0.49, 0.49);
+            let dir = radial(a);
+            let lift = if s.leaf_shape == LeafShape::Scale {
+                rng.range(0.1, 1.9)
+            } else {
+                rng.range(-0.48, 1.36)
+            };
+            let axis = (dir + V::Y * lift).normalize();
+            let tip = center + size * axis * 0.88;
+            let u = V::Y.cross(dir);
+            let v = axis.cross(u);
+            let tint = mix(color, s.accent, rng.range(0.1, 0.76));
+            if fullness > 0. && s.leaf_shape == LeafShape::Compound {
+                let base = tip.lerp(center, 0.28);
+                let length = length * fullness.sqrt() * 1.52;
+                let midrib = (axis * 0.86 - V::Y * 0.25) * length;
+                // A short rachis with paired leaflets, in place of a single
+                // solid diamond. Show the underside on the turned tips.
+                let across = if j == 1 {
+                    u
+                } else {
+                    (u + v * 0.76).normalize()
+                };
+                m.tri(
+                    base - across * length * 0.045,
+                    base + across * length * 0.045,
+                    base + midrib,
+                    tint,
+                );
+                for pair in 0..5 {
+                    let t = pair as f32 * 0.17;
+                    let p = base + midrib * t;
+                    let q = base + midrib * (t + 0.21);
+                    for side in [-1., 1.] {
+                        let end = q + across * side * length * (0.39 - 0.18 * t) + midrib * 0.13;
+                        let leaf = if pair == 3 && j == 0 {
+                            s.leaf_underside.unwrap_or(tint)
+                        } else {
+                            shade(tint, 1. + side * 0.13)
+                        };
+                        m.tri(p, q, end, leaf);
+                    }
+                }
+            } else if fullness > 0. {
+                let count = match s.phyllotaxis {
+                    Phyllotaxis::Whorled | Phyllotaxis::Alternate => 3,
+                    _ => 2,
+                };
+                for k in 0..count {
+                    let phase = match s.phyllotaxis {
+                        Phyllotaxis::Alternate => k as f32 * super::GOLDEN_ANGLE,
+                        _ => k as f32 * TAU / count as f32,
+                    };
+                    let side = u * phase.cos() + v * phase.sin();
+                    let inset = if s.phyllotaxis == Phyllotaxis::Opposite {
+                        0.08
+                    } else {
+                        0.21 - 0.042 * k as f32
+                    };
+                    let base = tip.lerp(center, inset);
+                    let span = (axis * 0.96 + side * 0.64) * length * fullness.sqrt();
+                    let width = side.cross(axis) * span.length();
+                    let mut light = shade(tint, rng.range(0.98, 1.29));
+                    if j == 2 && k == 1 {
+                        light = s.leaf_underside.unwrap_or(light);
+                    }
+                    self.blade(m, base, span, width, light);
+                }
+            }
+            if (j == 1 || j == 5)
+                && t > 0.08
+                && rng.range(0., 1.) < 0.52
+                && let Some(petals) = self.bloom
+            {
+                let p = tip + axis * length * 0.16;
+                let side = u * self.r * 0.005;
+                m.tri(center - side, center + side, p, s.foliage);
+                self.flowers(m, p, axis, u, petals);
+            }
+        }
+    }
+
+    fn blade(&self, m: &mut Mesh, base: V, axis: V, width: V, color: Color) {
+        use LeafShape::*;
+        let (w, t) = match self.s.leaf_shape {
+            Oval => (0.32, 0.48),
+            Round => (0.47, 0.5),
+            Heart => (0.43, 0.29),
+            Lanceolate | Compound => (0.18, 0.37),
+            Strap | Linear => (0.10, 0.54),
+            Lobed | Spiny => (0.37, 0.54),
+            Scale | Needle => (0.072, 0.26),
+        };
+        let middle = base + axis * t;
+        let tip = base + axis * if self.s.apiculate { 1.12 } else { 1. };
+        for side in [-1., 1.] {
+            let lateral = width * w * side;
+            let edge = middle + lateral;
+            let tint = shade(color, 1. + side * 0.08);
+            m.tri(base, tip, edge, tint);
+            match self.s.leaf_shape {
+                Lobed | Spiny | Heart => {
+                    m.tri(base, edge, base + axis * 0.16 + lateral * 0.94, tint)
+                }
+                Round => m.tri(edge, tip, base + axis * 0.86 + lateral * 0.65, tint),
+                Oval if self.s.leaf_teeth > 0 && side > 0. => {
+                    m.tri(edge, base + axis * 0.72 + lateral * 0.86, tip, tint)
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn flowers(&self, m: &mut Mesh, tip: V, axis: V, u: V, color: Color) {
+        let s = self.s;
+        let size = self.r.min(self.h * 0.42) * 0.046 * s.flower_scale.clamp(0.28, 1.65);
+        let count = s.flowers_per_cluster.unwrap_or(2).clamp(1, 8);
+        let n = s.petals.unwrap_or(5).clamp(3, 10);
+        let center = s.flower_center.unwrap_or([252, 182, 57]);
+        let axis = match s.inflorescence {
+            Inflorescence::Pendant => -V::Y,
+            Inflorescence::Spike | Inflorescence::Raceme => V::Y,
+            _ => axis,
+        };
+        let v = axis.cross(u);
+        let ray = |a: f32| u * a.cos() + v * a.sin();
+        let start = tip - axis * size * 1.6;
+        if matches!(
+            s.inflorescence,
+            Inflorescence::Raceme | Inflorescence::Spike | Inflorescence::Panicle
+        ) {
+            limb(
+                m,
+                start,
+                tip + axis * size * 3.9,
+                size * 0.13,
+                size * 0.065,
+                3,
+                s.foliage,
+            );
+        }
+        for i in 0..count {
+            let theta = i as f32 * super::GOLDEN_ANGLE;
+            let t = i as f32 / count as f32;
+            if s.floral_detail == crate::catalog::FloralDetail::Pompon {
+                let center = tip + (axis * 0.78 + ray(theta) * t.sqrt() * 1.7) * size;
+                let lateral = ray(theta + TAU * 0.25) * size * 0.094;
+                m.tri(tip - lateral, tip + lateral, center, s.bark);
+                let mut rng = Random::new(i as u32 + 42);
+                crown::<5>(m, &mut rng, center, V::splat(size * 0.93), color);
+                continue;
+            }
+            let base = match s.inflorescence {
+                Inflorescence::Tube => {
+                    let p = tip + (axis * 1.67 + ray(theta) * 1.39) * size;
+                    let side = ray(theta + TAU * 0.25) * size * 0.33;
+                    m.tri(start, p - side, p + side, color);
+                    m.tri(start, p - axis * size * 0.58, p + side, shade(color, 0.84));
+                    if s.floral_detail == crate::catalog::FloralDetail::Recurved {
+                        let style = p + axis * size * 0.96;
+                        m.tri(p - side * 0.32, p + side * 0.32, style, center);
+                        for k in 0..n {
+                            let turn = theta + TAU * k as f32 / n as f32;
+                            let curl = p + ray(turn) * size * 0.69 - axis * size * 0.62;
+                            m.tri(
+                                p + ray(turn) * size * 0.41,
+                                p + ray(turn + TAU / n as f32) * size * 0.41,
+                                curl,
+                                shade(color, 1.23),
+                            );
+                        }
+                        continue;
+                    }
+                    p
+                }
+                Inflorescence::Raceme | Inflorescence::Spike | Inflorescence::Panicle => {
+                    tip + (axis * (3.9 * t) + ray(theta) * 0.46) * size
+                }
+                _ => tip + (axis * 0.28 + ray(theta) * (i as f32).sqrt() * 1.08) * size,
+            };
+            if matches!(
+                s.floral_detail,
+                crate::catalog::FloralDetail::Recurved | crate::catalog::FloralDetail::FreeTepals
+            ) {
+                let out = (ray(theta) + axis * 0.42).normalize();
+                let cross = out.cross(axis);
+                let end = base + out * size;
+                m.tri(
+                    base - cross * size * 0.14,
+                    base + cross * size * 0.14,
+                    end,
+                    color,
+                );
+                for k in 0..4 {
+                    let a = k as f32 * TAU * 0.25;
+                    let curl = cross * a.sin() + out.cross(cross) * a.cos();
+                    m.tri(
+                        base,
+                        end + curl * size * 0.17,
+                        base + (out * 0.58 + curl * 0.46) * size,
+                        color,
+                    );
+                }
+                m.tri(
+                    end - cross * size * 0.10,
+                    end + cross * size * 0.10,
+                    end + out * size * 0.75,
+                    center,
+                );
+                continue;
+            }
+            let disk = base + axis * size * 0.32;
+            for k in 0..n {
+                let a = theta + k as f32 * TAU / n as f32;
+                if s.inflorescence == Inflorescence::Cup {
+                    let r = ray(a) * size;
+                    let w = ray(a + TAU * 0.25) * size * 0.56;
+                    let lip = base + axis * size * 0.39 + r;
+                    m.quad(base, lip - w, lip + r * 0.29, lip + w, color);
+                    m.tri(
+                        base + r * 0.27 - w * 0.35,
+                        base + r * 0.27 + w * 0.35,
+                        disk,
+                        center,
+                    );
+                    continue;
+                }
+                let corner = |a| base + ray(a) * size * 0.59;
+                let p = corner(a - TAU * 0.5 / n as f32);
+                let q = corner(a + TAU * 0.5 / n as f32);
+                m.tri(p, q, base + (ray(a) + axis * 0.28) * size, color);
+                m.tri(p, q, disk, mix(color, center, 0.46));
+            }
+        }
+    }
+
+    pub(super) fn pendant(
+        &self,
+        m: &mut Mesh,
+        source: &mut Random,
+        bud: V,
+        angle: f32,
+        girth: f32,
+    ) {
+        let mut rng = Random::new(source.range(1., 1e8) as u32);
+        let drop = V::Y * self.h * rng.range(0.15, 0.34);
+        let dir = radial(angle);
+        let elbow = bud + dir * self.r * 0.16 - drop * 0.33;
+        let end = bud + dir * self.r * 0.18 - drop;
+        limb(m, bud, elbow, girth * 0.5, girth * 0.36, 3, self.s.bark);
+        limb(m, elbow, end, girth * 0.36, girth * 0.10, 3, self.s.bark);
+        if self.leafiness > 0. {
+            let across = V::Y.cross(dir);
+            for i in 0..11 {
+                let t = i as f32 / 11.;
+                let p = if t < 0.33 {
+                    bud.lerp(elbow, t / 0.33)
+                } else {
+                    elbow.lerp(end, (t - 0.33) / 0.67)
+                };
+                let sign = if i % 2 == 0 { 1. } else { -1. };
+                let blade = (across * sign * self.r * 0.084 - drop * 0.25) * self.leafiness;
+                let width = (dir + across * sign * 0.57) * self.r * 0.038 * self.leafiness;
+                let tint = mix(self.s.foliage, self.s.accent, rng.range(0.05, 0.78));
+                for side in [-1., 1.] {
+                    m.tri(
+                        p,
+                        p + blade * 0.4 + width * side,
+                        p + blade,
+                        shade(tint, 1. + side * 0.11),
+                    );
+                }
+            }
+        }
+    }
+}

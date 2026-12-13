@@ -1,27 +1,134 @@
 //! Metre-scale models with a common local origin at ground level.
 //! Keep placement randomness separate from age so a plant retains its identity.
 mod bench;
+mod details;
+mod distance;
 mod ground;
+pub use distance::middle;
 mod shapes;
 mod trees;
 
-use crate::catalog::{Form, Species};
+use crate::catalog::{Form, Group, Habit, LAST_YEAR, Season, Species};
 use crate::mesh::Mesh;
 pub use bench::bench;
-use shapes::Random;
+pub fn blossom(mesh: &mut Mesh, species: &Species) {
+    if !details::draw(mesh, species) {
+        ground::blossom(mesh, species);
+    }
+}
+use shapes::{Random, mix};
 
-pub fn plant(m: &mut Mesh, species: &Species, year: f32, seed: u32) {
+/// Keep annual structure, seasonal foliage and reproductive timing independent.
+pub fn seasonal_colors(s: &Species, season: Season) -> ([u8; 3], [u8; 3]) {
+    let (a, b) = (s.foliage, s.accent);
+    match season {
+        Season::Spring => (mix(a, [134, 185, 69], 0.08), mix(b, [209, 225, 96], 0.09)),
+        Season::Summer => (a, b),
+        Season::Autumn if s.autumn.is_some() || s.habit == Habit::Deciduous => {
+            let c = s.autumn.unwrap_or([202, 92, 35]);
+            (mix(c, [131, 47, 26], 0.21), mix(c, [255, 194, 61], 0.37))
+        }
+        Season::Autumn if s.group == Group::Flower => {
+            (mix(a, [184, 137, 60], 0.34), mix(b, [209, 155, 66], 0.25))
+        }
+        Season::Autumn => (mix(a, [142, 117, 43], 0.12), b),
+        Season::Winter if s.group == Group::Flower && !s.bloom.contains(&season) => {
+            let t = if s.habit == Habit::Grass {
+                0.72
+            } else {
+                1. - s.retention(season)
+            };
+            (mix(a, [166, 129, 75], t), mix(b, [207, 180, 131], t))
+        }
+        Season::Winter => (mix(a, [28, 70, 69], 0.23), mix(b, [48, 80, 74], 0.29)),
+    }
+}
+
+pub fn plant(m: &mut Mesh, original: &Species, year: f32, seed: u32) {
+    let season = m.season;
+    let mut adjusted = original.clone();
+    (adjusted.foliage, adjusted.accent) = seasonal_colors(original, season);
+    let species = &adjusted;
+    let bloom = original
+        .flower_color()
+        .filter(|_| original.bloom.contains(&season));
+    let leaves = species
+        .retention(season)
+        .max(if species.group == Group::Flower {
+            0.07
+        } else {
+            0.
+        });
     let (h, diameter) = species.size(year);
     let r = diameter * 0.5;
     let mut random = Random::new(seed);
-    let age = (year * 0.1).clamp(0., 1.);
+    let age = (year / LAST_YEAR as f32).clamp(0., 1.);
     match species.form {
-        Form::Round | Form::Spreading | Form::Column | Form::Conifer | Form::Weeping =>
-            trees::broadleaf(m, species, h, r, age, &mut random),
+        Form::Round | Form::Spreading | Form::Column | Form::Conifer | Form::Weeping => {
+            trees::broadleaf(m, species, h, r, age, &mut random, leaves, bloom)
+        }
         Form::Whorled => trees::whorled(m, species, h, r, &mut random),
         Form::Palm => trees::palm(m, species, h, r, age, &mut random),
-        Form::Shrub => ground::shrub(m, species, h, r, &mut random),
-        Form::Flower => ground::flower(m, species, h, r, &mut random),
-        Form::Grass => ground::grass(m, species, h, r, &mut random),
+        Form::Shrub => ground::shrub(m, species, h, r, &mut random, leaves, bloom),
+        Form::Flower => ground::flower(m, species, h, r, &mut random, leaves, bloom),
+        Form::Grass => ground::grass(m, species, h, r, &mut random, leaves, bloom),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::Catalog;
+
+    #[test]
+    fn all_seasons_produce_selectable_models() {
+        let mut m = Mesh::default();
+        for s in &Catalog::embedded().plants {
+            for season in Season::ALL {
+                m.season = season;
+                for year in 0..=LAST_YEAR {
+                    m.vertices.clear();
+                    plant(&mut m, s, year as f32, 134);
+                    assert!(
+                        !m.vertices.is_empty()
+                            && m.vertices.iter().flatten().all(|n| n.is_finite()),
+                        "{} year {year} {season:?}",
+                        s.id
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn plant_geometry_tracks_growth_curves() {
+        let mut mesh = Mesh::default();
+        for species in &Catalog::embedded().plants {
+            mesh.season = species.bloom.first().copied().unwrap_or_default();
+            for year in 0..=LAST_YEAR {
+                let year = year as f32;
+                let (h, diameter) = species.size(year);
+                mesh.vertices.clear();
+                plant(&mut mesh, species, year, 87);
+                let mut top = 0.0_f32;
+                let mut radius = 0.0_f32;
+                for v in &mesh.vertices {
+                    assert!(v.iter().all(|n| n.is_finite()), "{}", species.id);
+                    top = top.max(v[1]);
+                    radius = radius.max(v[0].hypot(v[2]));
+                }
+                // Individual leaves can extend beyond the nominal crown.
+                assert!(
+                    (0.95..1.05).contains(&(top / h)),
+                    "{} at {year}",
+                    species.id
+                );
+                assert!(
+                    (0.85..1.15).contains(&(2. * radius / diameter)),
+                    "{} at {year}",
+                    species.id
+                );
+            }
+        }
     }
 }
