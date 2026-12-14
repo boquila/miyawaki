@@ -1,6 +1,6 @@
 # Miyawaki guide
 
-Design a native Chilean park from a 24 × 18 m garden to a 25 ha landscape. Inspect its first ten years from above or at eye level. The sample design opens at year 6 with 240 plants, three benches and a winding gravel path.
+Design a native Chilean park from a 24 × 18 m garden to a 25 ha landscape. Inspect its first 20 years from above or at eye level. The sample design opens at year 6 with 240 plants, three benches and a winding gravel path.
 
 ![God view at year 6](../assets/screenshots/park.png)
 
@@ -60,7 +60,7 @@ The replacement keeps its location, orientation and seed. The inspector updates 
 
 Find **Dimensions** and **People** below the plant count. Some scenarios start with figures visible. Both tools leave the planting list and undo history alone.
 
-- **Dimensions** shows site lengths and a scale bar. Selecting a plant or bench switches to height, width and distances from its centre to the nearer boundary on each axis. Zoom in to reveal short dimensions. Patch planner adds lengths to the active boundary.
+- **Dimensions** shows site lengths and a scale bar. Select a plant or bench to see height, width and distances from its centre to the nearer boundary on each axis. Tree width follows the current viewing angle, so orbit to check clearance in another direction. Zoom in to reveal short dimensions. Patch planner adds lengths to the active boundary.
 - Hold **Alt** and click two ground points to measure horizontal distance. The ruler snaps to manual object centres, site corners and patch vertices within ten screen points. Press **Esc** to clear. The plane is flat. Allow for slopes and real survey tolerances before setting out a site.
 - **People** places two stationary figures mid-stride near the view centre or selected object. In Walk, they appear ahead of you. Toggle off and back on to place them elsewhere. The adult is 1.70 m tall. The child is 1.22 m, rounded from the [WHO height reference for boys at age seven](https://www.who.int/docs/default-source/child-growth/growth-reference-5-19-years/height-for-age-%285-19-years%29/hfa-boys-5-19years-z.pdf#page=1). Figures appear in the rendered PNG if enabled. Dimension lines stay in the editor.
 
@@ -72,7 +72,7 @@ Find **Dimensions** and **People** below the plant count. Some scenarios start w
 
 Open **Soil & water** under the timeline. Try **Dry years 1–3**, then **2 yrs** of watering. Click **3 yrs** to see what the third summer alone adds. The panel compares the last change at the displayed age. **Hold to see before** shows the earlier treatment in the same park. Release to return. You can also click the growth chart to change years.
 
-Click a tree or shrub to see its estimates, or click empty ground to return to the planting average. **Why?** explains the evidence and any missing data. At year 0 every treatment starts with the same nursery stock. Water quantities cover all ten years.
+Click a tree or shrub to see its estimates, or click empty ground to return to the planting average. **Why?** explains the evidence and any missing data. At year 0 every treatment starts with the same nursery stock. Water quantities cover all 20 years. Width estimates in the care panel assume open space.
 
 - [Soil](../assets/screenshots/soil.png) opens preparation choices, leaf mould, mulch and treated area.
 - [By year](../assets/screenshots/water.png) lets you change rainfall, dose and weekly rounds for any summer.
@@ -107,6 +107,14 @@ In **Specimen study** drag along the height chart to change the year. Switch on 
 
 By default portraits fit each specimen independently. Read the dimensions below them for scale, or place both in the park to compare at true relative size. Library images show the reference plant in bloom when available. The comparison and park follow the selected season, while the leaf and flower insets stay available year-round for identification. In Specimen study the flower inset switches to a fruit study during the configured fruiting season. The models show representative structures and simplify anatomy. See the [flower comparison](../assets/screenshots/flowers.png).
 
+## Check the space between trees
+
+Use **Ctrl+O** to open [quillay-grove.json](../data/quillay-grove.json). The three trees are 3.6 m apart. Select the middle tree and drag the timeline from planting to year 20. The white ring narrows along the row. **Mean crown** averages 16 widths around the tree at 65% of its height. Hover over **Crowded** for the open-grown reference. Move one neighbor away and the crown regains room on that side. A trunk spacing warning means the estimated stem bases intersect. Move one tree to give it more room.
+
+![Three quillays at year 20 with the middle crown selected](../assets/screenshots/neighbors.png)
+
+The park keeps the trunks where you planted them. Higher branches can extend over shorter trees, so overhead views can still show overlapping foliage. **Study** shows the individual plant in open space. See [how the model works](architecture.md) for its limits.
+
 ## Four seasons at year 10
 
 Choose the Chilean season separately from age. Deciduous trees retain their branching in winter. Evergreen canopies, grass seed heads, flowers, dormancy, ground color and light change independently. [Walk through winter](../assets/screenshots/winter-walk.png) to inspect sightlines.
@@ -123,7 +131,7 @@ Edit [data/plants.json](../data/plants.json), save and press **F5**. To correct 
 
 The catalog has 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs. [Rasgos-CL](https://github.com/dylancraven/Rasgos-CL) supplies 258 reference values across the 54 woody species, covering maximum height, leaf organization and persistence, fruit type and pollination. Missing values appear as dashes. Annual size curves and seasonal windows remain design estimates. The demo spans several Chilean habitats. Check local suitability before planting.
 
-**Quick bed** plants 12 mixed trees and shrubs in a 2 × 2 m bed as one undoable edit. Each plant can then be moved independently. Density changes spacing only. The model omits competition and mortality. The [method guide](miyawaki.md) covers local species selection, soil preparation, field monitoring and evidence limits.
+**Quick bed** plants 12 mixed trees and shrubs in a 2 × 2 m bed as one undoable edit. Each plant can then be moved independently. Tree crowns adjust to the available space. The preview assumes survival. The [method guide](miyawaki.md) covers local species selection, soil preparation, field monitoring and evidence limits.
 
 ## Source layout
 
@@ -135,7 +143,8 @@ See [development and CI](development.md) to run local checks, refresh all screen
 | `src/establishment.rs`, `src/budget.rs`, `src/gui/care.rs`, `src/gui/care/` | Site response, quantities, costs and treatment comparisons |
 | `src/gui/scenarios.rs`, `src/gui/ground.rs`, `src/terrain/garden.rs` | Scenario loader, shape editor and geometry shared by rendering and planting |
 | `src/gui/scale.rs`, `src/models/people.rs` | Projected measurements and static scale figures |
-| `src/catalog.rs` | Validates JSON and interpolates height and spread |
+| `src/catalog.rs` | Validates JSON and projects annual height and spread |
+| `src/crowns.rs` | Indexes nearby stems and estimates directional crown limits |
 | `src/park.rs` | Serializable park, legacy file conversion, quick bed and undo history |
 | `src/planting.rs`, `src/landscape.rs` | Deterministic area planting, CSV exports and camera-dependent model detail |
 | `src/models/` | Procedural plant forms and bench geometry |
@@ -145,4 +154,4 @@ See [development and CI](development.md) to run local checks, refresh all screen
 
 Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
 
-For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `help`, `paths`, `plan`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `help`, `paths`, `plan`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `neighbors`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 20. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.

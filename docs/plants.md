@@ -1,19 +1,25 @@
 # Editing the plant library
 
-The [catalog](../data/plants.json) contains 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs native to Chile. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under favorable conditions. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. [Site scenarios](establishment.md) adjust woody establishment. The model omits pruning, shading, mortality and interactions between plants. Use the [pocket forest guide](miyawaki.md) to plan local observations.
+The [catalog](../data/plants.json) contains 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs native to Chile. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under favorable conditions. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. [Site scenarios](establishment.md) adjust woody establishment. The [crown model](architecture.md) adjusts tree spread for nearby trees. It omits pruning, shading and mortality. Use the [pocket forest guide](miyawaki.md) to plan local observations.
 
 ## Correct a size
 
 1. Find the plant by `id`. For example, `arrayan` is *Luma apiculata*.
-2. Edit the corresponding entries in `height_m` and `spread_m`. Each array holds 11 **absolute** sizes in metres. The first entry is planting stock at year 0, the third is year 2 and the last is year 10. For a year-2 tree measured at 95 cm tall with a crown 70 cm across, enter `0.95` and `0.70` in the third positions. Spread is the **full diameter**. The app interpolates linearly between adjacent years and holds the endpoint sizes outside this range.
+2. Edit the corresponding entries in `height_m` and `spread_m`. Each array holds 11 to 21 **absolute** sizes in metres. The first entry is planting stock at year 0, the third is year 2 and the 21st is year 20. For a year-2 tree measured at 95 cm tall with a crown 70 cm across, enter `0.95` and `0.70` in the third positions. Spread is the **full diameter**. The app interpolates linearly between adjacent years and holds the endpoint sizes outside this range.
 3. Record the source, location, stock size, density, watering regime and years measured in the optional `growth_source` string. Keep estimates distinguishable from measured values. Changes apply to every occurrence of the species, including those in saved parks.
 4. Save as UTF-8 and press **F5** in the app, or click the park name and choose **Catalog data → Reload catalog**. The current park and camera stay in place. If validation fails, the previous catalog stays active. It checks `data/plants.json` in the working directory first, then beside the executable, then uses the bundled copy if neither file exists. Run `cargo test catalog` from the repository to check the edited data before distributing a new build.
+
+## Extend a curve through year 20
+
+Append annual values to either array to replace the projection. The app fills the two tails independently. After the last supplied year it multiplies the preceding annual gain by `increment_retention` at each step. A flat or declining final interval gives zero further growth. Put this optional number from 0 to 1 alongside `height_m`. Defaults are 0.94 for trees, 0.78 for shrubs and 0 for herbs and grasses.
+
+For example, a tree gaining 0.50 m from year 9 to 10 gains 0.47 m in year 11 and about 0.44 m in year 12. These defaults are design assumptions. Use 0 to hold the last sizes, or enter all 21 values for full control. **Specimen study** flags extrapolation when either curve needs it.
 
 ## Correct branch growth or flowering age
 
 Use `observations` to add measurements alongside an estimate and `growth_source` to identify the site. Use [the architecture guide](architecture.md) to adjust the optional `growth` object. It controls shoot initiation, branching delays, crown shape, stem thickness, leaf dimensions and lifespan, whorls and palm fronds. The [growth evidence](growth-research.md) and [leaf measurements](leaf-dimensions.md) list the source of each calibration. Most branching rates remain estimates.
 
-Use `first_bloom_year` and `first_fruit_year` at the species level for whole years **after planting**. Zero allows the trait at planting. A value above ten hides it throughout the timeline. Fruit defaults to the first bloom year. A fruit year given alone also sets the bloom threshold. With neither field, trees have an illustrative three-year delay while shrubs and herbs can flower from planting. The small reference studies remain available for identification.
+Use `first_bloom_year` and `first_fruit_year` at the species level for whole years **after planting**. Zero allows the trait at planting. A value above 20 hides it throughout the timeline. Fruit defaults to the first bloom year. A fruit year given alone also sets the bloom threshold. With neither field, trees have an illustrative three-year delay while shrubs and herbs can flower from planting. The small reference studies remain available for identification.
 
 ## Add a species
 

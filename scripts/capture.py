@@ -15,7 +15,7 @@ GALLERY = {
     "park": ("6", "Spring", False),
     **{s: (s, "Spring", False) for s in (
         "gallery", "new", "placing", "inspect", "paths", "plan", "help", "lagoon", "pocket",
-        "water", "soil", "method", "costs", "evidence"
+        "water", "soil", "method", "costs", "evidence", "neighbors"
     )},
     "plaza": ("plaza", "Autumn", False),
     "care": ("care", "Spring", False),
@@ -45,7 +45,7 @@ GALLERY = {
     **{s.lower(): ("10", s, True) for s in ("Spring", "Summer", "Autumn", "Winter")},
 }
 SMOKE = ("park", "winter-walk", "arrayan", "site", "care", "dimensions", "people",
-         "gallery", "water", "method", "new", "swap", "plan", "paths", "help")
+         "gallery", "water", "method", "new", "swap", "plan", "paths", "help", "neighbors")
 PREVIEWS = ("native", "people", "lagoon", "plaza", "pocket", "reserve")
 
 

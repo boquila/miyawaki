@@ -6,6 +6,16 @@ Open a tree in **Specimen study**. Turn on **Fixed scale** and **Wood only**, th
 |---|---|
 | ![Small quillay at fixed scale](../assets/screenshots/seedling.png) | ![Older quillay at the same scale](../assets/screenshots/framework.png) |
 
+## Growing beside other trees
+
+In the second decade, the model slows scaffold aging to 32% of its initial rate as the leader slows. This keeps older structural branches lower in the crown. The rate is a modeling assumption in `src/models/trees/shoots.rs`. The [annual growth taper](plants.md) can be adjusted per species. The catalog describes a surviving specimen in open space.
+
+In the park, the crown solver in `src/crowns.rs` uses a grid of 3 m cells. It indexes all trees, including patch stems that are too distant to draw. For each visible tree it looks up neighbors within the sum of their projected radii. It keeps the strongest competitor in each of eight directions, weighted by relative height and overlap.
+
+Two equally wide trees share the space halfway between their stems. A wider tree receives proportionally more room. Compression eases in over the first 12% of overlap. Branches and foliage approach the boundary gradually while the stem location and all vertex heights stay fixed. The limit relaxes above the neighboring crown, with 5% headroom for leaf tips. The selection ring samples this envelope at 65% of the tree height. The mean is the average of 16 diameters through the stem. It can be much wider than the gap along one row.
+
+[Van der Zee et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC8557382/) describe how neighboring crown surfaces fit together in three dimensions. The app approximates that behavior for design review. Its coefficients have no local field calibration. Contact can remain at first touch, among dense clusters and between individual shoots. The solver does not simulate wind, branch fractures, water competition, shade-driven mortality or self-thinning. Moving a neighbor changes the current estimate immediately. No pruning history accumulates when scrubbing time.
+
 ## Correcting one species
 
 Edit the species in [plants.json](../data/plants.json) and press **F5**. Keep the existing ID to update saved designs. The [plant guide](plants.md) explains the annual size arrays and seasonal fields. The [growth notes](growth-research.md) identify measured time points and assumptions. This example shows a subset of the controls for quillay. Merge the relevant fields into the existing record.
@@ -28,7 +38,7 @@ Edit the species in [plants.json](../data/plants.json) and press **F5**. Keep th
 }
 ```
 
-The optional `observations` array belongs at the species level. Enter positive heights in metres and optional root-collar diameters in millimetres, sorted by year from 0 to 10. The chart plots these observations as ochre rings over the green design curve. Hover over the chart for exact values. Changes to reference heights never overwrite the design curve. To make the model follow them, edit the corresponding annual values in `height_m` and update `spread_m` separately. Document the site and assumptions in `growth_source`.
+The optional `observations` array belongs at the species level. Enter positive heights in metres and optional root-collar diameters in millimetres, sorted by year from 0 to 20. The chart plots these observations as ochre rings over the green design curve. Hover over the chart for exact values. Changes to reference heights never overwrite the design curve. To make the model follow them, edit the corresponding annual values in `height_m` and update `spread_m` separately. Document the site and assumptions in `growth_source`.
 
 When present, collar measurements anchor stem thickness. The model preserves relative slenderness until the first observed diameter, interpolates linearly between observations and blends to the illustrative taper over five years after the last measurement. Bark texture, roots and small variations in the cross section extend beyond the nominal radius.
 

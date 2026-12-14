@@ -32,7 +32,7 @@ The app preserves boundaries, species weights and random seeds. Changing spacing
 
 ## Reading the timeline
 
-The app draws each plant's estimated height and spread independently. Overlapping crowns show where the estimates compete for space. Use the individual [Soil & water](establishment.md) settings to test drought and soil preparation while holding the planting layout fixed. The preview assumes survival and omits shading responses, competition and pruning. Year 10 is a design checkpoint, with no assumption of forest maturity.
+The app estimates each plant's open-grown size, then [reshapes tree crowns](architecture.md) to account for nearby trees. Use the individual [Soil & water](establishment.md) settings to test drought and soil preparation while holding the planting layout fixed. The preview assumes survival and omits shading responses, root competition and pruning. Year 20 is a design checkpoint. Forest maturity varies by site and species.
 
 Keep planting density separate from growth rate. A [systematic review by Morales and colleagues](https://doi.org/10.1111/1365-2664.70242) found that only 7 of 51 documents included a control. Evidence for accelerated growth and self-sufficiency was limited. Applying a blanket growth multiplier would misrepresent that evidence.
 
