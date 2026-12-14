@@ -123,6 +123,12 @@ Laptop skips the smallest ripples and simplifies the reflected skyline. When nea
 
 On the same Windows GPU, synchronized median park draw times over the 34 camera samples in `walk:lagoon` went from 0.18 to 0.20 ms in Laptop and 0.19 to 0.22 ms in Detail. This view has a small pond in the middle of the frame. Water covering more pixels will cost more. The measurements exclude window presentation and battery use.
 
+### Hover previews
+
+The editor keeps picking, autosave, undo and export on the committed scene. A hover requests a temporary scene for one frame. A single background job builds it using the same planting, crown and mesh code as a committed edit. A result is displayed only while both the source scene and proposed change still match. Holding still reuses it. Ordinary watering choices keep their lightweight blue overlay.
+
+For a new control in `src/gui`, use `self.preview.choice(&response, || Change::Season(s))` as in `seasons.rs`. It returns true on click. Put the candidate and its label in `preview.rs` and share the edit operation with the click handler. For a display flag, draw the value returned by `self.preview.toggle(&response, &mut flag)`. Only a click writes the flag. The GUI test helper `hover_preview` waits for the real worker so tests can compare preview geometry with the resulting edit.
+
 ## Repeat the native test
 
 Use the release executable and leave the window visible. This example writes a new CSV in the working directory. Change `trail` to `walk`, `6` or `dense` for the other fixtures. Set `MIYAWAKI_GRAPHICS` to `detail` for comparison.

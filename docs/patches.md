@@ -17,7 +17,7 @@ For an 80 ha site open [Parque Los Arrayanes](../data/scenarios/arrayanes.json).
 5. Scroll to zoom. Drag away from the handles to pan, or right-drag while drawing. Close the planner to return to the previous camera. The fit button returns to the north-up plan. The scale bar measures horizontal distance. Grid spacing adapts to zoom.
 6. Double-click the plan to see that location in 3D. On large sites **Walk** starts near the overhead focus when zoomed in or on a nearby path at whole-site scale. Click a plant while walking or hover it and press **I** to inspect the full specimen. Esc returns you to the previous view.
 
-In God view, right-click a generated plant or select it and choose **Swap plant** to change one individual. The design saves the choice by stem seed in the patch's `swaps` list. Quantities and CSV exports include the change. The mix weights stay the same. Resizing a patch or changing density can move or hide a stem. **Remix** generates new seeds and clears individual swaps. A copied patch also starts with fresh seeds.
+In God view, right-click a generated plant or select it and click **its name ▾** to change one individual. Hover over an option to preview the replacement in place. The design saves the choice by stem seed in the patch's `swaps` list. Quantities and CSV exports include the change. The mix weights stay the same. Resizing a patch or changing density can move or hide a stem. **Remix** generates new seeds and clears individual swaps. A copied patch also starts with fresh seeds.
 
 ![A closer look inside the first woodland](../assets/screenshots/grove.png)
 

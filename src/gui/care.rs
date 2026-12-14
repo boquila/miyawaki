@@ -481,6 +481,9 @@ impl Gui {
             }
             return;
         }
+        if edit.proposed.is_some() {
+            self.preview.request = edit.proposed;
+        }
         self.care.preview(hovered);
         let result = rect(x, footer, w, bar.bottom() - footer);
         if page != Tab::Budget {
@@ -493,7 +496,7 @@ impl Gui {
                 year: self.year,
                 bed,
             };
-            let (why, scrub) = report.draw(ui, result);
+            let (why, scrub) = report.draw(ui, result, &mut self.preview);
             if let Some(age) = scrub {
                 self.playing = false;
                 self.set_year(age);
@@ -565,62 +568,33 @@ impl Gui {
             }
             return;
         }
-        let mut next = self.park.clone();
-        match action {
-            Action::None | Action::Export | Action::Pricing(..) => return,
-            Action::Care(..) | Action::ViewSummer(_) => unreachable!(),
-            Action::Reset => {
-                next.finish_method(true);
-                next.care = Care {
-                    bed_m2: next.care.bed_m2,
-                    ..Default::default()
-                };
-                self.care.tab = Tab::Plan;
-            }
-            Action::Toggle => {
-                if next.prior_care.is_some() {
-                    next.finish_method(true);
-                    self.care.tab = Tab::Plan;
-                } else {
-                    if let Err(e) = next.enable_method(&self.catalog, &self.care.model) {
-                        self.notify(ctx, e);
-                        return;
-                    }
-                    self.care.tab = Tab::Changes;
+        if action == Action::Draw {
+            match self.grove_recipe().cloned() {
+                Ok(recipe) => {
+                    self.care.close();
+                    self.change_view(false);
+                    self.open_planner();
+                    self.choose_patch(None);
+                    self.planner.recipe = recipe;
+                    self.planner.drawing = true;
                 }
+                Err(e) => self.notify(ctx, e),
             }
-            Action::Accept => {
-                next.finish_method(false);
-                self.care.tab = Tab::Plan;
-            }
-            Action::Density(n) => {
-                for patch in &mut next.patches {
-                    if let Some([density, cluster]) = patch.prior_spacing
-                        && patch.recipe.density > 0.
-                    {
-                        patch.recipe.density = n.unwrap_or(density);
-                        patch.recipe.cluster_m = if n.is_some() { 0. } else { cluster };
-                    }
-                }
-            }
-            Action::Draw => {
-                match self.grove_recipe().cloned() {
-                    Ok(recipe) => {
-                        self.care.close();
-                        self.change_view(false);
-                        self.open_planner();
-                        self.choose_patch(None);
-                        self.planner.recipe = recipe;
-                        self.planner.drawing = true;
-                    }
-                    Err(e) => self.notify(ctx, e),
-                }
-                return;
-            }
-        }
-        if let Err(e) = next.validate(&self.catalog) {
-            self.notify(ctx, e);
+
             return;
+        }
+        let next =
+            match Self::propose_treatment(&self.park, &self.catalog, &self.care.model, action) {
+                Ok(next) => next,
+                Err(e) => {
+                    self.notify(ctx, e);
+                    return;
+                }
+            };
+        match action {
+            Action::Density(_) => {}
+            Action::Toggle if next.prior_care.is_some() => self.care.tab = Tab::Changes,
+            _ => self.care.tab = Tab::Plan,
         }
         if next != self.park {
             if next.care != self.park.care {
@@ -635,5 +609,40 @@ impl Gui {
             }
             self.apply_care();
         }
+    }
+    // A method can change spacing as well as growth. Use the same candidate
+    // for the full scene preview and for the actual edit.
+    pub(super) fn propose_treatment(
+        park: &Park,
+        catalog: &Catalog,
+        model: &Model,
+        action: Action,
+    ) -> Result<Park, String> {
+        let mut next = park.clone();
+        match action {
+            Action::Reset => {
+                next.finish_method(true);
+                next.care = Care {
+                    bed_m2: next.care.bed_m2,
+                    ..Default::default()
+                };
+            }
+            Action::Toggle if next.prior_care.is_some() => next.finish_method(true),
+            Action::Toggle => next.enable_method(catalog, model)?,
+            Action::Accept => next.finish_method(false),
+            Action::Density(n) => {
+                for patch in &mut next.patches {
+                    if let Some([density, cluster]) = patch.prior_spacing
+                        && patch.recipe.density > 0.
+                    {
+                        patch.recipe.density = n.unwrap_or(density);
+                        patch.recipe.cluster_m = if n.is_some() { 0. } else { cluster };
+                    }
+                }
+            }
+            _ => return Err("Choose a soil or planting treatment.".into()),
+        }
+        next.validate(catalog)?;
+        Ok(next)
     }
 }

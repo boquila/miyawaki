@@ -4,7 +4,7 @@ use crate::gui::{
     library::{name_rank, search_key},
 };
 
-fn action(ui: &Ui, r: Rect, name: &str, primary: bool) -> bool {
+fn action(ui: &Ui, r: Rect, name: &str, primary: bool) -> Response {
     let response = hit(ui, r, name);
     let response = match name {
         "Site size ›" => response.on_hover_text("Resize this site while keeping the existing planting."),
@@ -28,7 +28,7 @@ fn action(ui: &Ui, r: Rect, name: &str, primary: bool) -> bool {
         if primary { WHITE } else { GREEN },
         true,
     );
-    response.clicked()
+    response
 }
 fn control(ui: &mut Ui, r: Rect, id: &str) -> Ui {
     let mut row = ui.new_child(
@@ -54,6 +54,7 @@ fn choose_species(
     recipe: &Recipe,
     replace: Option<&Species>,
     filter: &mut Option<String>,
+    hovered: &mut Option<Recipe>,
 ) -> Option<String> {
     if button.clicked() {
         *filter = None;
@@ -129,6 +130,20 @@ fn choose_species(
                             .min_size(vec2(ui.available_width(), 31.)),
                         )
                         .on_disabled_hover_text("Already in this mix");
+                    if row.hovered() && !exists {
+                        let mut next = recipe.clone();
+                        if let Some(old) = replace {
+                            if let Some(entry) = next.mix.iter_mut().find(|(id, _)| id == &old.id) {
+                                entry.0.clone_from(&s.id);
+                            }
+                        } else {
+                            next.mix.insert(0, (s.id.clone(), 10));
+                            if next.density == 0. {
+                                next.density = 0.1;
+                            }
+                        }
+                        *hovered = Some(next);
+                    }
                     if row.clicked() || (enter && !query.is_empty() && !exists && first_available) {
                         choice = Some(s.id.clone());
                     }
@@ -195,7 +210,7 @@ impl Gui {
             return;
         }
         let site = self.park.site;
-        if action(ui, rect(x, y + 52., w, 32.), "Site size ›", false)
+        if action(ui, rect(x, y + 52., w, 32.), "Site size ›", false).clicked()
             && !self.unfinished_patch(&ctx)
         {
             self.open_settings();
@@ -231,13 +246,16 @@ impl Gui {
         if selected != self.planner.selected {
             self.choose_patch(selected);
         }
-        if selected.is_some()
-            && tool(
-                ui,
-                rect(x + w - 34., y + 94., 32., 32.),
-                Icon::Trash,
-                "Remove patch",
-                false,
+        if let Some(index) = selected
+            && self.preview.choice(
+                &tool_response(
+                    ui,
+                    rect(x + w - 34., y + 94., 32., 32.),
+                    Icon::Trash,
+                    "Remove patch",
+                    false,
+                ),
+                || Change::RemovePatch(index),
             )
         {
             self.remove_patch();
@@ -271,11 +289,16 @@ impl Gui {
                 GREEN,
                 true,
             );
-            if action(ui, rect(x + w - 68., y + 132., 68., 27.), "Remix", false) {
+            let remix = action(ui, rect(x + w - 68., y + 132., 68., 27.), "Remix", false);
+            if self.preview.hovering(&remix) || remix.clicked() {
                 let mut patch = self.park.patches[i].clone();
                 patch.seed = patch.seed.wrapping_add(568093);
                 patch.swaps.clear();
-                self.commit_patch(&ctx, patch, Some(i));
+                if remix.clicked() {
+                    self.commit_patch(&ctx, patch, Some(i));
+                } else {
+                    self.preview.request = Some(Change::Patch(Some(i), patch));
+                }
             }
         } else {
             left(
@@ -307,12 +330,14 @@ impl Gui {
             INK,
             true,
         );
-        let request_name = action(ui, rect(x + w - 76., y + 171., 76., 27.), "Save mix", false);
+        let request_name =
+            action(ui, rect(x + w - 76., y + 171., 76., 27.), "Save mix", false).clicked();
         if request_name {
             self.planner.naming = Some(String::new());
         }
         let mut recipe = self.planner.recipe.clone();
         let original = recipe.clone();
+        let mut hovered = None;
         let mut row = control(ui, rect(x, y + 203., w, 31.), "template");
         ComboBox::from_id_salt("recipe")
             .width(w)
@@ -335,8 +360,13 @@ impl Gui {
                     if let Err(message) = t.validate(&self.catalog) {
                         ui.add_enabled(false, Button::new(format!("{}  ·  unavailable", t.name)))
                             .on_disabled_hover_text(message);
-                    } else if ui.selectable_label(t == &recipe, &t.name).clicked() {
-                        recipe = t.clone();
+                    } else {
+                        let response = ui.selectable_label(t == &recipe, &t.name);
+                        if response.clicked() {
+                            recipe = t.clone();
+                        } else if response.hovered() && t != &recipe {
+                            hovered = Some(t.clone());
+                        }
                     }
                 }
             });
@@ -441,6 +471,7 @@ impl Gui {
             &recipe,
             None,
             &mut self.planner.species_filter,
+            &mut hovered,
         ) {
             recipe.mix.insert(0, (id, 10));
             if recipe.density == 0. {
@@ -558,6 +589,7 @@ impl Gui {
                     &original,
                     Some(s),
                     &mut self.planner.species_filter,
+                    &mut hovered,
                 ) {
                     *id = next;
                 }
@@ -588,8 +620,13 @@ impl Gui {
                         Icon::Close,
                         if resp.hovered() { GREEN } else { MUTED },
                     );
+                    let hover_remove = self.preview.hovering(&resp);
                     if resp.clicked() {
                         remove = Some(j);
+                    } else if hover_remove {
+                        let mut next = original.clone();
+                        next.mix.remove(j);
+                        hovered = Some(next);
                     }
                 }
             }
@@ -599,6 +636,25 @@ impl Gui {
         }
         if let Some(j) = remove {
             recipe.mix.remove(j);
+        }
+        if let Some(next) = hovered {
+            if let Some(i) = selected {
+                self.preview.request = Some(Change::Patch(
+                    Some(i),
+                    Patch {
+                        recipe: next,
+                        ..self.park.patches[i].clone()
+                    },
+                ));
+            } else if self.planner.drawing && planting::simple(&self.planner.points) {
+                self.preview.request = Some(Change::Patch(
+                    None,
+                    Patch {
+                        recipe: next,
+                        ..self.proposed_patch(self.planner.points.clone())
+                    },
+                ));
+            }
         }
         // Keep a drag local until release so one edit takes one undo step.
         if recipe != original || selected.is_some_and(|i| self.park.patches[i].recipe != recipe) {
@@ -623,20 +679,28 @@ impl Gui {
             center(&p, primary.center(), "Finish shape", 13.3, MUTED, true);
             ui.interact(primary,ui.scope_id().with("finish_disabled"),Sense::hover())
                 .on_hover_text("Place at least three corners around 0.25 m² or more without crossing the boundary.");
-        } else if action(
-            ui,
-            primary,
-            if draw { "Finish shape" } else { "Draw patch" },
-            true,
-        ) {
-            if draw {
-                self.add_patch(&ctx, self.planner.points.clone());
-            } else {
-                self.choose_patch(None);
-                self.planner.drawing = true;
+        } else {
+            let begin = action(
+                ui,
+                primary,
+                if draw { "Finish shape" } else { "Draw patch" },
+                true,
+            );
+            if begin.clicked() {
+                if draw {
+                    self.add_patch(&ctx, self.planner.points.clone());
+                } else {
+                    self.choose_patch(None);
+                    self.planner.drawing = true;
+                }
+            } else if draw && begin.hovered() {
+                self.preview.request = Some(Change::Patch(
+                    None,
+                    self.proposed_patch(self.planner.points.clone()),
+                ));
             }
         }
-        if action(
+        let fill = action(
             ui,
             rect(x + w * 0.55 + 3., fy, w * 0.45 - 3., 36.),
             if draw {
@@ -647,12 +711,16 @@ impl Gui {
                 "Cover site"
             },
             false,
-        ) {
+        );
+        let hover_fill = self.preview.hovering(&fill);
+        if fill.clicked() {
             if draw {
                 self.planner.reset()
             } else {
                 self.add_patch(&ctx, site.corners())
             }
+        } else if !draw && hover_fill {
+            self.preview.request = Some(Change::Patch(None, self.proposed_patch(site.corners())));
         }
         let mut row = control(ui, rect(x, fy + 44., w, 30.), "export_csv");
         let mut export = None;

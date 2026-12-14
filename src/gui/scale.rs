@@ -163,6 +163,13 @@ impl Gui {
                 }
             }
             left(p, a + vec2(14., -0.8), title, 13., c, true);
+            if self.preview.hovering(&response) {
+                if people {
+                    self.preview.request = Some(Change::People(self.people_choice()));
+                } else {
+                    self.preview.dimensions = true;
+                }
+            }
             if response.clicked() {
                 if people {
                     self.scale.people = self.people_choice();
@@ -204,11 +211,20 @@ impl Gui {
         self.selection_center().zip(self.selection_species())
     }
 
-    pub(super) fn height_guide(&self, p: &Painter, camera: Camera, r: Rect, cursor: Option<Pos2>) {
+    pub(super) fn height_guide(
+        &self,
+        p: &Painter,
+        camera: Camera,
+        r: Rect,
+        cursor: Option<Pos2>,
+        year: f32,
+        replacement: Option<usize>,
+    ) {
         let Some((at, species)) = self.height_target(camera, r, cursor) else {
             return;
         };
-        let (height, _) = species.size(self.scene.year);
+        let species = replacement.map_or(species, |i| &self.catalog.plants[i]);
+        let (height, _) = species.size(year);
         let point = |v| camera.screen(r, v);
         let foot = point(at);
         let tip = point(at + Vec3::Y * height);
@@ -232,7 +248,9 @@ impl Gui {
         bounds.max.y -= 46.;
         if !self.walking {
             bounds.max.x -= 62.;
-            if let Some(selected) = self.selection_center() {
+            if self.swap.is_none()
+                && let Some(selected) = self.selection_center()
+            {
                 if point(selected).x < r.center().x {
                     bounds.max.x -= 262.;
                 } else {
@@ -245,15 +263,21 @@ impl Gui {
         }
         let label = (tip - vec2(0., size.y * 0.5 + 12.)).clamp(bounds.min, bounds.max);
         let line = Stroke::new(1.7, GREEN);
-        let a = foot.clamp(r.min, r.max);
-        let b = tip.clamp(r.min, r.max);
-        for stroke in [Stroke::new(4., WHITE), line] {
-            p.line_segment([a, b], stroke);
-            for end in [a, b] {
-                p.line_segment([end - vec2(5., 0.), end + vec2(5., 0.)], stroke);
+        if replacement.is_some() && !self.scale.dimensions {
+            // Keep the new silhouette and trunk clear during a swap.
+            p.line_segment([label + vec2(0., size.y * 0.5), tip], line);
+            p.circle(tip, 3., GREEN, Stroke::new(1.3, WHITE));
+        } else {
+            let a = foot.clamp(r.min, r.max);
+            let b = tip.clamp(r.min, r.max);
+            for stroke in [Stroke::new(4., WHITE), line] {
+                p.line_segment([a, b], stroke);
+                for end in [a, b] {
+                    p.line_segment([end - vec2(5., 0.), end + vec2(5., 0.)], stroke);
+                }
             }
+            p.circle(b, 3.8, GREEN, Stroke::new(1.4, WHITE));
         }
-        p.circle(b, 3.8, GREEN, Stroke::new(1.4, WHITE));
         p.rect_filled(Rect::from_center_size(label, size), 8, GREEN);
         center(p, label - vec2(0., 0.5), text, 13., WHITE, true);
     }
@@ -310,15 +334,21 @@ impl Gui {
         if let Some(at) = self.selection_center()
             && self.scale.ruler.is_none()
         {
-            let (h, d) = self.selection_size();
+            let (h, d, crown) = self.displayed_size();
             let axis = if let Some(item) = self.selected.map(|i| &self.park.items[i])
                 && item.id == BENCH
             {
-                vec3(item.yaw.cos(), 0., -item.yaw.sin())
+                let yaw = if matches!(self.preview.request, Some(Change::Rotate(_)))
+                    && self.preview.displayed(&self.scene).is_some()
+                {
+                    item.yaw + std::f32::consts::FRAC_PI_4
+                } else {
+                    item.yaw
+                };
+                vec3(yaw.cos(), 0., -yaw.sin())
             } else {
                 vec3(self.god.yaw.cos(), 0., -self.god.yaw.sin())
             };
-            let crown = self.selected_crown();
             let dir = glam::vec2(axis.x, axis.z);
             let a = crown.reach(-dir, h, d);
             let b = crown.reach(dir, h, d);

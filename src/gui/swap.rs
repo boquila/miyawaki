@@ -11,6 +11,13 @@ pub(super) struct Picker {
 }
 
 impl Picker {
+    pub fn example() -> Self {
+        Self {
+            query: "arrayan".into(),
+            ..Default::default()
+        }
+    }
+
     // Order exact matches before prefixes and substrings, then prefer the current group.
     // Search only when the text changes, never on a camera or timeline tick.
     fn filter(&mut self, catalog: &Catalog, current: &Species) {
@@ -43,14 +50,12 @@ impl Gui {
         {
             return;
         }
-        let id = self.catalog.plants[species].id.clone();
+        let Some(target) = self.target() else {
+            return;
+        };
         self.edit();
-        if let Some(i) = self.selected {
-            self.park.items[i].id = id;
-        } else if let Some(stem) = &mut self.selected_stem {
-            let swaps = &mut self.park.patches[stem.patch].swaps;
-            swaps.retain(|(seed, _)| *seed != stem.seed);
-            swaps.push((stem.seed, id));
+        target.replace(&mut self.park, self.catalog.plants[species].id.clone());
+        if let Some(stem) = &mut self.selected_stem {
             stem.species = species;
         }
     }
@@ -70,7 +75,7 @@ impl Gui {
             [bounds.right_top(), bounds.right_bottom()],
             Stroke::new(1., LINE),
         );
-        left(&p, pos2(x, y + 29.), "Swap plant", 20., INK, true);
+        left(&p, pos2(x, y + 29.), "Change plant", 20., INK, true);
         let cancel = rect(x + w - 74., y + 14., 74., 32.);
         let resp = hit(ui, cancel, "cancel_swap").on_hover_text("Keep the original plant  (Esc)");
         p.rect_filled(cancel, 7, if resp.hovered() { LINE } else { PALE });
@@ -131,7 +136,7 @@ impl Gui {
         let down = field.has_focus() && ui.input(|i| i.key_pressed(Key::ArrowDown));
         let up = field.has_focus() && ui.input(|i| i.key_pressed(Key::ArrowUp));
         if reset || up || down {
-            picker.keyboard = true;
+            picker.keyboard = up || down || !picker.query.is_empty();
         } else if ui.input(|i| i.pointer.delta() != Vec2::ZERO || i.smooth_scroll_delta.y != 0.) {
             picker.keyboard = false;
         }
@@ -142,6 +147,7 @@ impl Gui {
             picker.cursor = picker.cursor.saturating_sub(1);
         }
         let mut choice = None;
+        let mut candidate = None;
         let enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         let list = rect(x - 3., y + 307., w + 8., bounds.height() - 315.);
         let mut child = ui.new_child(UiBuilder::new().id_salt("swap_list").max_rect(list));
@@ -173,24 +179,6 @@ impl Gui {
             scroll = scroll.vertical_scroll_offset(0.);
         }
         scroll.show(&mut child, |ui| {
-            // Resolve pointer selection before painting so only one row is highlighted.
-            let top = ui.cursor().top();
-            let row_height = 54. + ui.spacing().item_spacing.y;
-            if !picker.keyboard && !enter {
-                if let Some(pos) = ui.input(|i| i.pointer.hover_pos())
-                    && list.contains(pos)
-                {
-                    let row = ((pos.y - top) / row_height) as usize;
-                    if row < results.len() {
-                        picker.cursor = row;
-                    }
-                }
-                let y = top + row_height * picker.cursor as f32;
-                if y + 54. <= list.top() || y >= list.bottom() {
-                    picker.cursor = (((list.top() - top) / row_height).ceil() as usize)
-                        .min(results.len().saturating_sub(1));
-                }
-            }
             for (row, &(_, _, i)) in results.iter().enumerate() {
                 let r = ui.allocate_space(vec2(ui.available_width() - 3., 54.)).1;
                 if row == picker.cursor && (up || down) {
@@ -202,8 +190,13 @@ impl Gui {
                 let s = &self.catalog.plants[i];
                 let resp = hit(ui, r, ("replace_with", i));
                 let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r));
-                let active = row == picker.cursor;
+                let hovering = resp.hover_pos().is_some_and(|p| r.contains(p));
+                if !picker.keyboard && hovering {
+                    picker.cursor = row;
+                }
+                let active = row == picker.cursor && (picker.keyboard || hovering);
                 if active {
+                    candidate = Some(i);
                     p.rect_filled(r, 7, TINT);
                 }
                 p.image(
@@ -237,9 +230,12 @@ impl Gui {
         });
         let card = rect(x, y + 56., w, 190.);
         p.rect_filled(card, 10, PALE);
-        let comparison = results
-            .get(picker.cursor)
-            .map(|row| &self.catalog.plants[row.2]);
+        let comparison = candidate.map(|i| &self.catalog.plants[i]);
+        if comparison.is_none() {
+            let at = pos2(x + w * 0.75, card.top() + 70.);
+            center(&p, at, "Hover a plant", 12., MUTED, true);
+            center(&p, at + vec2(0., 19.), "to try it here", 12., MUTED, false);
+        }
         for (i, s) in [Some(current), comparison].into_iter().enumerate() {
             let at = pos2(x + w * (0.25 + i as f32 * 0.5), card.top());
             center(
@@ -276,7 +272,8 @@ impl Gui {
         center(&p, mid + vec2(0., 146.), "Height", 11.8, MUTED, false);
         center(&p, mid + vec2(0., 169.), "Spread", 11.8, MUTED, false);
         if enter {
-            choice = results.get(picker.cursor).map(|r| r.2);
+            // Never commit a stale row after the pointer has left the list.
+            choice = candidate;
             if choice.is_none() {
                 field.request_focus();
             }
@@ -286,6 +283,11 @@ impl Gui {
             self.swap_species(species);
             ui.ctx().request_repaint();
         } else {
+            if let Some(i) = candidate
+                && let Some(target) = self.target()
+            {
+                self.preview.request = Some(Change::Species(target, i));
+            }
             self.swap = Some(picker);
         }
     }

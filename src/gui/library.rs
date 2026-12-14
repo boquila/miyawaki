@@ -427,6 +427,8 @@ impl Gui {
                 );
                 if response.clicked() {
                     choice = Some(id.to_owned());
+                } else if comparing && slot.is_none() && response.hovered() {
+                    self.preview.comparison = Some(id.to_owned());
                 }
                 response.on_hover_ui(|ui| {
                     ui.strong(format!("{name}  ·  {scientific}"));

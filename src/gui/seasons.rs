@@ -50,7 +50,7 @@ impl Gui {
                 if active { col } else { MUTED },
                 true,
             );
-            if resp.clicked() && !active {
+            if !active && self.preview.choice(&resp, || Change::Season(s)) {
                 self.season = s;
                 self.dirty = true;
                 ui.ctx().request_repaint();

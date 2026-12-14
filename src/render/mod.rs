@@ -42,10 +42,10 @@ struct Device {
 }
 
 impl Renderer {
-    pub fn paint(&self, p: &egui::Painter, r: egui::Rect, scene: Arc<Scene>, view: View) {
+    pub fn callback(&self, r: egui::Rect, scene: Arc<Scene>, view: View) -> egui::PaintCallback {
         let state = self.0.clone();
         let vp = view.camera.matrix(r);
-        p.add(egui::PaintCallback {
+        egui::PaintCallback {
             rect: r,
             callback: Arc::new(eframe::egui_glow::CallbackFn::new(move |info, painter| {
                 let mut device = state.lock().unwrap();
@@ -69,7 +69,7 @@ impl Renderer {
                     }
                 }
             })),
-        });
+        }
     }
     pub(crate) fn profile_stats(&self) -> (f64, usize, Option<u32>) {
         self.0.lock().unwrap().as_ref().map_or((0., 0, None), |d| {

@@ -98,6 +98,11 @@ impl Gui {
         let p = ui.painter();
         p.rect_filled(r, 0, Color32::from_rgb(233, 239, 235));
         self.season_bar(ui, r);
+        let (year, season) = match self.preview.request {
+            Some(Change::Season(s)) => (self.year, s),
+            Some(Change::Year(y)) => (y, self.season),
+            _ => (self.year, self.season),
+        };
         let c = self.comparison.as_mut().unwrap();
         let shortcuts = !ui.ctx().egui_wants_keyboard_input()
             && self.project.is_none()
@@ -140,7 +145,12 @@ impl Gui {
         }
         let width = (r.width() - 52.) / 2.;
         for j in 0..2 {
-            let Some(s) = self.catalog.get(&c.ids[j]) else {
+            let id = if j == c.active {
+                self.preview.comparison.as_ref().unwrap_or(&c.ids[j])
+            } else {
+                &c.ids[j]
+            };
+            let Some(s) = self.catalog.get(id) else {
                 continue;
             };
             let card = rect(
@@ -165,9 +175,9 @@ impl Gui {
             if card_hit.dragged() {
                 c.yaw[j] += card_hit.drag_delta().x * 0.016;
             }
-            let key = (s.id.clone(), self.season, self.year, c.yaw[j]);
+            let key = (s.id.clone(), season, year, c.yaw[j]);
             if c.images[j].as_ref().is_none_or(|img| img.key != key) {
-                let image = mesh::portrait::<600>(Some(s), self.season, self.year, c.yaw[j]);
+                let image = mesh::portrait::<600>(Some(s), season, year, c.yaw[j]);
                 c.images[j] = Some(Portrait {
                     key,
                     texture: ui.ctx().load_texture(
@@ -321,7 +331,7 @@ impl Gui {
                 );
                 p.circle_stroke(pos, 9., Stroke::new(1.5, GREEN));
             }
-            traits(p, card, s, self.year, self.season, table, compact);
+            traits(p, card, s, year, season, table, compact);
         }
     }
 }

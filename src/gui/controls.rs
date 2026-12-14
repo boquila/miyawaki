@@ -141,8 +141,14 @@ impl Gui {
             };
             if unavailable {
                 icon(p, button.center(), i, Color32::from_rgb(170, 185, 179));
-            } else if tool(ui, button, i, tip, false) {
-                self.step(redo);
+            } else {
+                let resp = tool_response(ui, button, i, tip, false);
+                if self.ground.draft.is_none() && !self.planner.drawing {
+                    self.preview.choice(&resp, || Change::History(redo));
+                }
+                if resp.clicked() {
+                    self.step(redo);
+                }
             }
         }
         p.line_segment(
@@ -220,6 +226,14 @@ impl Gui {
             self.playing = false;
             self.set_year(((cursor.x - x) / step).round());
         }
+        let hovered = response
+            .hover_pos()
+            .filter(|_| !response.is_pointer_button_down_on() && !self.playing)
+            .map(|pos| ((pos.x - x) / step).round().clamp(0., end))
+            .filter(|year| *year != self.year);
+        if let Some(year) = hovered {
+            self.preview.request = Some(Change::Year(year));
+        }
         let cur = pos2(x + self.year * step, y);
         p.line_segment([pos2(x, y), pos2(x + end * step, y)], Stroke::new(5., LINE));
         p.line_segment([pos2(x, y), cur], Stroke::new(5., GREEN));
@@ -247,6 +261,9 @@ impl Gui {
                 if active { GREEN } else { MUTED },
                 active,
             );
+        }
+        if let Some(year) = hovered {
+            p.circle(pos2(x + year * step, y), 7., WHITE, Stroke::new(2., GREEN));
         }
         p.circle_filled(cur, 10., GREEN);
         p.circle_filled(cur, 5.5, WHITE);
@@ -407,7 +424,7 @@ impl Gui {
                 &[
                     (
                         "Swap one plant",
-                        "Right-click a plant or select it and click Swap plant. Hover to compare sizes and click a replacement.",
+                        "Right-click a plant or click its name. Hover to preview it in the park. Click to replace it.",
                     ),
                     (
                         "Compare two",

@@ -57,6 +57,29 @@ fn present(current: &mut Arc<Scene>, scene: Scene, scratch: &mut Scratch) {
 }
 
 impl Builder {
+    /// A one-off preview owns its inputs. Use the same layout, competition
+    /// and mesh paths without cloning the design again for a persistent builder.
+    pub(crate) fn snapshot(
+        park: Park,
+        catalog: Catalog,
+        plan: Plan,
+        scope: Scope,
+        season: Season,
+        year: f32,
+    ) -> Scene {
+        let stand = Arc::new(crate::crowns::Stand::new(&park, &plan, &catalog));
+        Inputs {
+            park,
+            catalog,
+            plan,
+            scope,
+            season,
+            stand,
+            layout: Default::default(),
+        }
+        .build(year, &mut Scratch::default())
+    }
+
     // Keep the requested centre (including a pending worker) while the eye
     // stays in its buffer. Crossing a grid line cannot thrash two scenes.
     pub(crate) fn walk_center(&self, eye: glam::Vec3) -> glam::Vec3 {

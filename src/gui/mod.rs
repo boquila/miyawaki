@@ -7,6 +7,7 @@ mod ground;
 mod library;
 mod plan_sheet;
 mod planner;
+mod preview;
 mod profile;
 mod project;
 mod recovery;
@@ -29,6 +30,7 @@ use crate::{
     render::Renderer,
 };
 use egui::*;
+use preview::Change;
 use std::{collections::HashMap, sync::Arc};
 use style::*;
 
@@ -64,6 +66,7 @@ pub struct Gui {
     selected: Option<usize>,
     selected_stem: Option<crate::planting::Plant>,
     swap: Option<swap::Picker>,
+    preview: preview::Preview,
     moving: Option<glam::Vec3>,
     scene: Arc<Scene>,
     scene_builder: crate::landscape::Builder,
@@ -204,6 +207,7 @@ impl Gui {
             selected: None,
             selected_stem: None,
             swap: None,
+            preview: Default::default(),
             moving: None,
             scene: Default::default(),
             scene_builder: Default::default(),
@@ -383,7 +387,12 @@ impl Gui {
         }
         if view == "swap" && app.capture.is_some() {
             app.selected = app.park.items.iter().rposition(|i| i.id == "quillay");
-            app.swap = Some(swap::Picker::default());
+            if let Some(i) = app.selected {
+                app.god.focus = app.park.items[i].center().with_y(1.7);
+                app.god.zoom = 3.1;
+                app.god.yaw = -2.6;
+            }
+            app.swap = Some(swap::Picker::example());
         }
         if view == "compare" || view == "flowers" {
             app.compare();
@@ -849,6 +858,7 @@ impl eframe::App for Gui {
 
 impl Gui {
     fn show(&mut self, ui: &mut Ui) {
+        self.preview.begin(ui.ctx());
         let ctx = ui.ctx().clone();
         if self.study.is_some() {
             self.playing = false;
@@ -904,8 +914,7 @@ impl Gui {
             let camera = if self.walking { self.person } else { self.god };
             self.build_scene(full);
             self.god = original;
-            self.renderer.paint(
-                ui.painter(),
+            ui.painter().add(self.renderer.callback(
                 full,
                 self.scene.clone(),
                 crate::render::View {
@@ -916,7 +925,7 @@ impl Gui {
                     ghost: None,
                     preview: mesh::Mesh::default(),
                 },
-            );
+            ));
             if self.export_plan {
                 self.plan_sheet(ui.painter(), full, camera);
             }

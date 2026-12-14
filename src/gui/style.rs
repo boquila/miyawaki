@@ -294,6 +294,9 @@ pub fn icon(p: &Painter, at: Pos2, i: Icon, c: Color32) {
     }
 }
 pub fn tool(ui: &Ui, r: Rect, i: Icon, tip: &str, active: bool) -> bool {
+    tool_response(ui, r, i, tip, active).clicked()
+}
+pub fn tool_response(ui: &Ui, r: Rect, i: Icon, tip: &str, active: bool) -> Response {
     let response = hit(ui, r, tip).on_hover_text(tip);
     if active || response.hovered() {
         ui.painter()
@@ -305,7 +308,7 @@ pub fn tool(ui: &Ui, r: Rect, i: Icon, tip: &str, active: bool) -> bool {
         i,
         if active { GREEN } else { INK },
     );
-    response.clicked()
+    response
 }
 pub fn logo(p: &Painter, at: Pos2) {
     let pt = |x, y| at + vec2(x, y);

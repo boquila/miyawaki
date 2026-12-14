@@ -52,6 +52,24 @@ impl Harness {
         self.pointer(x, y, false);
         self.frame(vec![]);
     }
+    pub(super) fn hover_preview(&mut self, x: f32, y: f32) -> Arc<Scene> {
+        self.frame(vec![Event::PointerMoved(pos2(x, y))]);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        loop {
+            let g = &self.gui;
+            if let Some(scene) = g.preview.displayed(&g.scene) {
+                return scene.clone();
+            }
+            assert!(g.preview.request.is_some(), "No preview at ({x}, {y})");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Preview timed out at ({x}, {y})"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            self.frame(vec![]);
+        }
+    }
+
     pub(super) fn key(&mut self, key: Key, pressed: bool) {
         self.frame(vec![Event::Key {
             key,
@@ -672,7 +690,10 @@ fn method_is_reversible_through_customisation_save_and_history() {
     );
     assert!(t.gui.plan.plants.len() < n);
     t.click(72., 350.);
+    let proposal = t.hover_preview(110., 167.);
+    assert_eq!(t.gui.park, old);
     t.click(110., 167.);
+    assert_eq!(t.gui.scene.generated, proposal.generated);
     assert_eq!(t.gui.park, full);
     assert_eq!(t.gui.care.tab, care::editor::Tab::Changes);
     t.click(164., 453.);
@@ -734,6 +755,99 @@ fn manual_garden_can_start_a_grove_from_the_method_panel() {
 }
 
 #[test]
+fn hover_replaces_the_render_only_and_discards_late_results() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("quillay", 0., 0., 1.24);
+    park.add("boldo", 0.9, 0., 0.);
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    t.gui.selected = Some(0);
+    t.frame(vec![]);
+    let edits = t.gui.history.undo.len();
+    let original = t.gui.scene.clone();
+    t.click(329., 197.); // the name itself
+    assert!(t.gui.swap.is_some() && t.gui.preview.request.is_none());
+    t.frame(vec![Event::PointerMoved(pos2(112., 453.))]);
+    let first = t.hover_preview(112., 398.);
+    assert!(
+        matches!(t.gui.preview.request,Some(Change::Species(_,i)) if t.gui.catalog.plants[i].id=="arrayan")
+    );
+    assert!(!first.mesh.vertices.eq(&original.mesh.vertices));
+    assert!(Arc::ptr_eq(&first, &t.hover_preview(112., 398.)));
+    assert!(Arc::ptr_eq(&original, &t.gui.scene));
+    assert_eq!(park, t.gui.park);
+    assert_eq!(t.gui.history.undo.len(), edits);
+    let mut saved = Memory::default();
+    eframe::App::save(&mut t.gui, &mut saved);
+    assert_eq!(Gui::new(&Context::default(), Some(&saved)).park, park);
+    t.frame(vec![Event::PointerMoved(pos2(135., 332.))]);
+    assert!(t.gui.preview.request.is_none());
+    t.key(Key::Enter, true);
+    t.key(Key::Enter, false);
+    assert!(t.gui.swap.is_some());
+    assert!(Arc::ptr_eq(&original, &t.gui.scene));
+    t.click(112., 398.);
+    assert_eq!(t.gui.park.items[0].id, "arrayan");
+    assert!(first.mesh.vertices == t.gui.scene.mesh.vertices);
+    assert_eq!(t.gui.history.undo.len(), edits + 1);
+    let undo = t.hover_preview(730., 32.);
+    assert!(undo.mesh.vertices == original.mesh.vertices);
+    assert_eq!(t.gui.park.items[0].id, "arrayan");
+}
+
+#[test]
+fn hover_age_season_orientation_and_deletion_revert_on_leave() {
+    let mut t = Harness::new();
+    let mut p = Park::empty();
+    p.add("quillay", 0., 0., 0.);
+    t.gui.replace(p.clone());
+    t.frame(vec![]);
+    let season = t.gui.season;
+    let year = t.gui.year;
+    let winter = t.hover_preview(890., 104.);
+    assert_eq!(winter.mesh.season, Season::Winter);
+    assert_eq!(t.gui.season, season);
+    let older = t.hover_preview(975., 711.);
+    assert_eq!(older.year, 20.);
+    assert_eq!(older.mesh.season, season);
+    assert_eq!(t.gui.year, year);
+    let people = t.hover_preview(465., 145.);
+    assert!(people.scope.people.is_some() && t.gui.scale.people().is_none());
+    t.click(650., 360.);
+    let rotated = t.hover_preview(335., 459.);
+    let deleted = t.hover_preview(489., 459.);
+    assert!(deleted.items.is_empty());
+    t.frame(vec![Event::PointerGone]);
+    assert!(t.gui.preview.request.is_none());
+    assert_eq!(t.gui.park, p);
+    t.click(335., 459.);
+    assert!(rotated.mesh.vertices == t.gui.scene.mesh.vertices);
+    assert!(
+        t.gui.preview.request.is_none(),
+        "keeping the pointer still must not start another rotation"
+    );
+}
+
+#[test]
+fn hover_patch_cover_and_remix_match_the_next_click() {
+    let mut t = Harness::new();
+    t.click(545., 32.);
+    let fill = t.hover_preview(198., 694.);
+    assert!(!fill.generated.is_empty());
+    assert!(t.gui.park.patches.is_empty());
+    t.click(198., 694.);
+    assert_eq!(t.gui.scene.generated, fill.generated);
+    assert!(t.gui.scene.mesh.vertices == fill.mesh.vertices);
+    assert!(t.gui.preview.request.is_none());
+    let remix = t.hover_preview(226., 213.);
+    assert_ne!(remix.generated, fill.generated);
+    t.click(226., 213.);
+    assert_eq!(t.gui.scene.generated, remix.generated);
+    assert!(t.gui.preview.request.is_none());
+}
+
+#[test]
 fn swap_single_plant_in_place_and_cancel_without_an_edit() {
     let mut t = Harness::new();
     let mut park = Park::empty();
@@ -744,7 +858,7 @@ fn swap_single_plant_in_place_and_cancel_without_an_edit() {
     let edits = t.gui.history.undo.len();
     t.click(650., 360.);
     assert_eq!(t.gui.selected, Some(0));
-    t.click(469., 418.);
+    t.click(479., 197.);
     assert!(t.gui.swap.is_some());
     t.click(112., 398.);
     let mut changed = park.clone();
@@ -752,7 +866,7 @@ fn swap_single_plant_in_place_and_cancel_without_an_edit() {
     assert_eq!(t.gui.park, changed);
     assert_eq!(t.gui.selected, Some(0));
     assert!(t.gui.swap.is_none() && t.gui.brush.is_none());
-    t.click(469., 418.);
+    t.click(479., 197.);
     t.frame(vec![Event::Text("peumo".into())]);
     t.key(Key::Escape, true);
     t.key(Key::Escape, false);
@@ -774,7 +888,7 @@ fn swap_by_typing_latin_name_or_unaccented_spanish() {
     t.gui.replace(p);
     t.frame(vec![]);
     t.click(650., 360.);
-    t.click(469., 418.);
+    t.click(479., 197.);
     t.frame(vec![Event::Text("missing species".into())]);
     t.key(Key::Enter, true);
     t.key(Key::Enter, false);
@@ -791,7 +905,7 @@ fn swap_by_typing_latin_name_or_unaccented_spanish() {
         ("ARRAYAN", "arrayan"),
         ("gUnNera", "nalca"),
     ] {
-        t.click(469., 418.);
+        t.click(479., 197.);
         assert!(t.gui.swap.is_some());
         t.frame(vec![Event::Text(name.into())]);
         t.key(Key::Enter, true);
@@ -832,8 +946,14 @@ fn swap_one_patch_stem_without_changing_the_recipe_or_neighbors() {
     } else {
         (296., 174.)
     };
-    t.click(x + 173., y + 244.);
+    t.click(x + 173., y + 23.);
+    let hover = t.hover_preview(112., 398.);
+    assert_eq!(t.gui.park, park);
+    assert!(Arc::ptr_eq(&before, &t.gui.plan.plants));
+    assert_eq!(t.gui.selected_stem, Some(stem));
     t.click(112., 398.);
+    assert_eq!(t.gui.scene.generated, hover.generated);
+    assert!(t.gui.scene.mesh.vertices == hover.mesh.vertices);
     t.frame(vec![]);
     let g = &mut t.gui;
     assert_eq!(g.park.items.len(), 0);

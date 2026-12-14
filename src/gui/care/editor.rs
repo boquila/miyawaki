@@ -11,7 +11,7 @@ pub(in crate::gui) enum Tab {
     Budget,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Action {
+pub(in crate::gui) enum Action {
     None,
     ViewSummer(usize),
     Care(Care, bool),
@@ -110,6 +110,7 @@ pub(super) struct Editor<'a> {
     pub(super) woody: usize,
     pub action: Action,
     pub hovered: Option<Care>,
+    pub proposed: Option<Change>,
 }
 impl<'a> Editor<'a> {
     pub fn new(model: &'a Model, park: &'a Park, area: f32, woody: usize) -> Self {
@@ -120,15 +121,24 @@ impl<'a> Editor<'a> {
             woody,
             action: Action::None,
             hovered: None,
+            proposed: None,
+        }
+    }
+    fn option(&mut self, resp: Response, action: Action) {
+        if resp.clicked() {
+            self.action = action;
+        } else if resp.hovered() {
+            match action {
+                Action::Care(c, _) => self.hovered = Some(c),
+                Action::ViewSummer(i) => self.proposed = Some(Change::Year((i + 1) as f32)),
+                _ => self.proposed = Some(Change::Treatment(action)),
+            }
         }
     }
     pub fn choice(&mut self, ui: &Ui, b: Rect, name: &str, tip: &str, choice: Care, active: bool) {
         let resp = chip(ui, b, name, active, false).on_hover_text(tip);
-        if !active && resp.hovered() {
-            self.hovered = Some(choice);
-        }
-        if !active && resp.clicked() {
-            self.action = Action::Care(choice, false);
+        if !active {
+            self.option(resp, Action::Care(choice, false));
         }
     }
     fn edit(&mut self, resp: &Response, c: Care) {
@@ -303,9 +313,7 @@ impl<'a> Editor<'a> {
                 if resp.hovered() { INK } else { MUTED },
                 true,
             );
-            if resp.clicked() {
-                self.action = Action::Reset;
-            }
+            self.option(resp, Action::Reset);
         }
         next
     }
@@ -650,8 +658,8 @@ impl<'a> Editor<'a> {
                     ));
                 if resp.clicked() {
                     *index = i;
-                    self.action = Action::ViewSummer(i);
                 }
+                self.option(resp, Action::ViewSummer(i));
                 if plan[i].dry {
                     let mark = r.center_bottom() - vec2(0., 4.);
                     ui.painter()
@@ -810,9 +818,7 @@ impl<'a> Editor<'a> {
                 WHITE,
                 true,
             );
-            if resp.clicked() {
-                self.action = Action::Toggle;
-            }
+            self.option(resp, Action::Toggle);
         }
         let old = self.park.prior_care.unwrap_or(self.park.care);
         let new = if active {
@@ -842,12 +848,11 @@ impl<'a> Editor<'a> {
             {
                 self.action = Action::Accept;
             }
-            if chip(ui, cell(b, 1, 2), "Restore", false, false)
-                .on_hover_text("Return to pre-method care and spacing.")
-                .clicked()
-            {
-                self.action = Action::Toggle;
-            }
+            self.option(
+                chip(ui, cell(b, 1, 2), "Restore", false, false)
+                    .on_hover_text("Return to pre-method care and spacing."),
+                Action::Toggle,
+            );
         }
         let a = self.model.layers(old);
         let b = self.model.layers(new);
@@ -970,8 +975,9 @@ impl<'a> Editor<'a> {
                         [p.recipe.density, p.recipe.cluster_m] == n.map_or(old, |d| [d, 0.])
                     })
                 });
-                if chip(ui, cell(r, i, 4), name, current, false).clicked() {
-                    self.action = Action::Density(n);
+                let resp = chip(ui, cell(r, i, 4), name, current, false);
+                if !current {
+                    self.option(resp, Action::Density(n));
                 }
             }
         }

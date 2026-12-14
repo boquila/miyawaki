@@ -254,19 +254,17 @@ impl Gui {
         ctx.request_repaint();
         true
     }
+    fn proposed_patch(&self, points: Vec<Point>) -> Patch {
+        Patch {
+            prior_spacing: None,
+            swaps: Default::default(),
+            points,
+            recipe: self.planner.recipe.clone(),
+            seed: 381729u32.wrapping_mul(self.park.patches.len() as u32 + 1),
+        }
+    }
     fn add_patch(&mut self, ctx: &Context, points: Vec<Point>) {
-        let seed = 381729u32.wrapping_mul(self.park.patches.len() as u32 + 1);
-        self.commit_patch(
-            ctx,
-            Patch {
-                prior_spacing: None,
-                swaps: Default::default(),
-                points,
-                recipe: self.planner.recipe.clone(),
-                seed,
-            },
-            None,
-        );
+        self.commit_patch(ctx, self.proposed_patch(points), None);
     }
     fn remove_patch(&mut self) {
         if let Some(i) = self.planner.selected {
@@ -508,6 +506,11 @@ impl Gui {
             .filter(|&i| Some(i) != self.planner.selected)
             .chain(self.planner.selected);
         for i in order {
+            if matches!(self.preview.request,Some(Change::RemovePatch(j)) if j==i)
+                && self.preview.displayed(&self.scene).is_some()
+            {
+                continue;
+            }
             let b = &self.park.patches[i];
             let active = Some(i) == self.planner.selected;
             let covered = i < covered_count;

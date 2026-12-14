@@ -270,6 +270,14 @@ impl Gui {
             .clone()
             .or_else(|| self.ground.selected.map(|i| self.park.surfaces[i].clone()))
         {
+            if let Some(Change::Surface(_, candidate)) = &self.preview.request {
+                surface = candidate.clone();
+            }
+            if let Some(Change::RemoveSurface(_)) = self.preview.request
+                && self.preview.displayed(&self.scene).is_some()
+            {
+                return;
+            }
             let preview =
                 draft || self.ground.drag.is_some() || self.ground.width_preview.is_some();
             if !draft {
@@ -341,6 +349,9 @@ impl Gui {
                 }
             }
         }
+        if self.preview.request.is_some() {
+            return;
+        }
         if !measuring {
             let badge = Rect::from_center_size(r.center_bottom() - vec2(0., 30.), vec2(396., 34.));
             p.rect_filled(badge, 17, Color32::from_black_alpha(150));
@@ -349,7 +360,7 @@ impl Gui {
     }
 }
 
-fn button(ui: &Ui, r: Rect, name: &str, primary: bool) -> bool {
+fn button(ui: &Ui, r: Rect, name: &str, primary: bool) -> Response {
     let resp = hit(ui, r, ("surface", name));
     let fill = match (primary, resp.hovered()) {
         (true, true) => INK,
@@ -366,7 +377,7 @@ fn button(ui: &Ui, r: Rect, name: &str, primary: bool) -> bool {
         if primary { WHITE } else { GREEN },
         true,
     );
-    resp.clicked()
+    resp
 }
 
 impl Gui {
@@ -507,11 +518,16 @@ impl Gui {
         let first = rect(x, y + 54., half, 36.);
         let second = first.translate(vec2(half + 6., 0.));
         let mut editing = if let Some(s) = self.ground.draft.clone() {
-            if button(ui, first, "Finish  ·  Enter", true) {
+            if self
+                .preview
+                .choice(&button(ui, first, "Finish  ·  Enter", true), || {
+                    Change::Surface(None, s.clone())
+                })
+            {
                 self.finish_ground(&ctx);
                 return;
             }
-            if button(ui, second, "Cancel", false) {
+            if button(ui, second, "Cancel", false).clicked() {
                 self.ground.select(None);
                 return;
             }
@@ -547,8 +563,8 @@ impl Gui {
             );
             s
         } else {
-            let path = button(ui, first, "+  Draw path", true);
-            let water = button(ui, second, "+  Draw pond", false);
+            let path = button(ui, first, "+  Draw path", true).clicked();
+            let water = button(ui, second, "+  Draw pond", false).clicked();
             if path || water {
                 self.ground
                     .begin(if water { Kind::Water } else { Kind::Gravel });
@@ -644,18 +660,34 @@ impl Gui {
         let water = editing.kind == Kind::Water;
         let title = if water { "Pond shape" } else { "Path material" };
         left(&p, pos2(x, top + 24.), title, 15., INK, true);
-        if self.ground.selected.is_some()
-            && tool(
-                ui,
-                rect(x + w - 32., top + 7., 32., 32.),
-                Icon::Trash,
-                "Delete selected shape",
-                false,
+        if let Some(index) = self.ground.selected
+            && self.preview.choice(
+                &tool_response(
+                    ui,
+                    rect(x + w - 32., top + 7., 32., 32.),
+                    Icon::Trash,
+                    "Delete selected shape",
+                    false,
+                ),
+                || Change::RemoveSurface(index),
             )
         {
             self.delete_ground(&ctx);
             return;
         }
+        let selected = self.ground.selected;
+        let mut option = |response: Response, edit: &mut Surface, update: &dyn Fn(&mut Surface)| {
+            let hovering = self.preview.hovering(&response);
+            if response.clicked() {
+                update(edit);
+            } else if hovering {
+                let mut next = edit.clone();
+                update(&mut next);
+                if next != *edit {
+                    self.preview.request = Some(Change::Surface(selected, next));
+                }
+            }
+        };
         let mut row = top + 48.;
         if !water {
             let b = (w - 10.) / 3.;
@@ -664,32 +696,25 @@ impl Gui {
                 .enumerate()
             {
                 let area = rect(x + i as f32 * (b + 5.), row, b, 32.);
-                if button(ui, area, material(k).0, k == editing.kind) {
-                    editing.kind = k;
-                }
+                option(
+                    button(ui, area, material(k).0, k == editing.kind),
+                    &mut editing,
+                    &|s| s.kind = k,
+                );
             }
             row += 44.;
             left(&p, pos2(x, row + 16.), "Width", 13.5, INK, true);
             let track = rect(x + 58., row, w - 58., 32.);
-            let mut value = self.ground.width_preview.unwrap_or(editing.width);
-            let minus = tool(
-                ui,
-                rect(track.left(), row, 32., 32.),
-                Icon::Minus,
-                "Narrow path by 10 cm",
-                false,
-            );
-            let plus = tool(
-                ui,
-                rect(track.right() - 32., row, 32., 32.),
-                Icon::Plus,
-                "Widen path by 10 cm",
-                false,
-            );
-            if minus || plus {
-                value = (value + if plus { 0.1 } else { -0.1 }).clamp(0.5, 12.);
-                editing.width = value;
+            for (at, icon, tip, delta) in [
+                (track.left(), Icon::Minus, "Narrow path by 10 cm", -0.1),
+                (track.right() - 32., Icon::Plus, "Widen path by 10 cm", 0.1),
+            ] {
+                let response = tool_response(ui, rect(at, row, 32., 32.), icon, tip, false);
+                option(response, &mut editing, &|s| {
+                    s.width = (s.width + delta).clamp(0.5, 12.)
+                });
             }
+            let mut value = self.ground.width_preview.unwrap_or(editing.width);
             let mut child = ui.new_child(
                 UiBuilder::new()
                     .id_salt("path_width")
@@ -717,29 +742,31 @@ impl Gui {
                 editing.width = width;
             }
             row += 44.;
-            if button(ui, rect(x, row, half, 32.), "Open", !editing.closed) {
-                editing.closed = false;
-            }
-            if button(
-                ui,
-                rect(x + half + 6., row, half, 32.),
-                "Closed loop",
-                editing.closed,
-            ) {
-                editing.closed = true;
+            for (left, name, closed) in [(x, "Open", false), (x + half + 6., "Closed loop", true)] {
+                option(
+                    button(
+                        ui,
+                        rect(left, row, half, 32.),
+                        name,
+                        editing.closed == closed,
+                    ),
+                    &mut editing,
+                    &|s| s.closed = closed,
+                );
             }
             row += 39.;
         }
-        if button(ui, rect(x, row, half, 32.), "Straight", !editing.smooth) {
-            editing.smooth = false;
-        }
-        if button(
-            ui,
-            rect(x + half + 6., row, half, 32.),
-            "Smooth",
-            editing.smooth,
-        ) {
-            editing.smooth = true;
+        for (left, name, smooth) in [(x, "Straight", false), (x + half + 6., "Smooth", true)] {
+            option(
+                button(
+                    ui,
+                    rect(left, row, half, 32.),
+                    name,
+                    editing.smooth == smooth,
+                ),
+                &mut editing,
+                &|s| s.smooth = smooth,
+            );
         }
         if self.ground.draft.is_some() {
             self.ground.draft = Some(editing);
@@ -813,7 +840,11 @@ mod tests {
         t.key(Key::Enter, false);
         assert_eq!(t.gui.park.surfaces.len(), 1);
         assert_eq!(t.gui.park.surfaces[0].kind, Kind::Gravel);
+        let timber = t.hover_preview(218., 518.);
+        assert_eq!(t.gui.park.surfaces[0].kind, Kind::Gravel);
+        assert!(timber.mesh.vertices != t.gui.scene.mesh.vertices);
         t.click(218., 518.);
+        assert!(timber.mesh.vertices == t.gui.scene.mesh.vertices);
         assert_eq!(t.gui.park.surfaces[0].kind, Kind::Timber);
         t.click(246., 564.);
         assert_eq!(t.gui.park.surfaces[0].width, 2.1);

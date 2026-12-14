@@ -279,7 +279,7 @@ pub(super) struct Report<'a> {
 }
 
 impl Report<'_> {
-    pub fn draw(&self, ui: &Ui, r: Rect) -> (bool, Option<f32>) {
+    pub fn draw(&self, ui: &Ui, r: Rect, projection: &mut preview::Preview) -> (bool, Option<f32>) {
         let mut scrub = None;
         let Self {
             panel,
@@ -498,6 +498,8 @@ impl Report<'_> {
                         .round();
                     if resp.is_pointer_button_down_on() || resp.clicked() {
                         scrub = Some(t);
+                    } else if t != year {
+                        projection.request = Some(Change::Year(t));
                     }
                     let v = current[t as usize];
                     let at = point(t, v);

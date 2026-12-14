@@ -1,6 +1,15 @@
 //! A close-up of an actual placement, or a label-free review of the catalog.
 use super::*;
 
+#[derive(PartialEq)]
+struct PortraitKey {
+    season: Season,
+    year: f32,
+    yaw: f32,
+    wood_only: bool,
+    fixed: bool,
+}
+
 pub(super) struct Study {
     id: String,
     origin: (String, u32),
@@ -8,7 +17,7 @@ pub(super) struct Study {
     pub blind: bool,
     pub(super) mode: mesh::StudyMode,
     reveal: bool,
-    portrait: Option<(Season, f32, TextureHandle)>,
+    portrait: Option<(PortraitKey, TextureHandle)>,
     flower: Option<TextureHandle>,
     fruit: Option<TextureHandle>,
 }
@@ -46,6 +55,9 @@ impl Study {
     }
 }
 fn button(ui: &Ui, r: Rect, name: &str, active: bool) -> bool {
+    control(ui, r, name, active).clicked()
+}
+fn control(ui: &Ui, r: Rect, name: &str, active: bool) -> Response {
     let resp = hit(ui, r, name);
     let resp = match name {
         "Wood only" => resp.on_hover_text("Hide foliage to see the branch structure."),
@@ -76,7 +88,7 @@ fn button(ui: &Ui, r: Rect, name: &str, active: bool) -> bool {
         if active { WHITE } else { GREEN },
         true,
     );
-    resp.clicked()
+    resp
 }
 impl Gui {
     pub(super) fn field_guide(&mut self, ui: &Ui) {
@@ -137,7 +149,26 @@ impl Gui {
         let radius = (width * 0.229).min((h - 520.).max(106.) * 0.5);
         let top = 238. + 2. * radius;
         let base = h - 106.;
+        let mut season = self.season;
+        let mut year = self.year;
         if !study.blind {
+            for (j, option) in Season::ALL.into_iter().enumerate() {
+                let response = control(
+                    ui,
+                    rect(x + j as f32 * width * 0.25, h - 61., width * 0.25 - 4., 38.),
+                    &format!("{option:?}"),
+                    self.season == option,
+                );
+                if self.preview.hovering(&response) {
+                    season = option;
+                }
+                if response.clicked() {
+                    self.season = option;
+                    season = option;
+                    self.dirty = true;
+                    ui.ctx().request_repaint();
+                }
+            }
             let time = ui
                 .interact(
                     rect(x - 8., base - 61., width + 16., 86.),
@@ -145,18 +176,15 @@ impl Gui {
                     Sense::click_and_drag(),
                 )
                 .on_hover_cursor(CursorIcon::PointingHand);
-            if (time.clicked() || time.dragged())
-                && let Some(pt) = time.interact_pointer_pos()
-            {
-                let year = ((pt.x - x) / width * LAST_YEAR as f32).clamp(0., LAST_YEAR as f32);
-                let year = if time.dragged() {
-                    (year * 10.).round() * 0.1
+            if let Some(pt) = time.interact_pointer_pos().or_else(|| time.hover_pos()) {
+                let t = ((pt.x - x) / width * LAST_YEAR as f32).clamp(0., LAST_YEAR as f32);
+                year = if time.dragged() {
+                    (t * 10.).round() * 0.1
                 } else {
-                    year.round()
+                    t.round()
                 };
-                if year != self.year {
+                if time.clicked() || time.dragged() {
                     self.set_year(year);
-                    study.portrait = None;
                 }
             }
         }
@@ -171,27 +199,24 @@ impl Gui {
             study.mode.wood_only = false;
         }
         p.rect_filled(stage, 0, Color32::from_rgb(240, 244, 235));
+        let mut mode = study.mode;
         if !study.blind {
-            if woody
-                && button(
+            if woody {
+                let wood = control(
                     ui,
                     rect(18., h - 47., 102., 33.),
                     "Wood only",
                     study.mode.wood_only,
-                )
-            {
-                study.mode.wood_only = !study.mode.wood_only;
-                study.portrait = None;
+                );
+                mode.wood_only = self.preview.toggle(&wood, &mut study.mode.wood_only);
             }
-            if button(
+            let scale = control(
                 ui,
                 rect(split - 128., h - 47., 110., 33.),
                 "Fixed scale",
                 study.mode.fixed,
-            ) {
-                study.mode.fixed = !study.mode.fixed;
-                study.portrait = None;
-            }
+            );
+            mode.fixed = self.preview.toggle(&scale, &mut study.mode.fixed);
         }
         let input = ui
             .interact(
@@ -208,34 +233,34 @@ impl Gui {
         p.add(Shape::ellipse_filled(
             at + vec2(0., size * 0.46),
             vec2(size * 0.28, size * 0.034)
-                * if study.mode.fixed {
-                    (s.size(self.year).1 / s.spread_m[LAST_YEAR]).min(1.)
+                * if mode.fixed {
+                    (s.size(year).1 / s.spread_m[LAST_YEAR]).min(1.)
                 } else {
                     1.
                 },
             Color32::from_black_alpha(20),
         ));
+        let portrait_key = PortraitKey {
+            season,
+            year,
+            yaw: study.yaw,
+            wood_only: mode.wood_only,
+            fixed: mode.fixed,
+        };
         if study
             .portrait
             .as_ref()
-            .is_none_or(|(season, yaw, _)| *season != self.season || *yaw != study.yaw)
+            .is_none_or(|(prior, _)| *prior != portrait_key)
         {
-            let img = mesh::study_image::<960>(
-                Some(s),
-                self.season,
-                self.year,
-                study.yaw,
-                study.seed(),
-                study.mode,
-            );
+            let img =
+                mesh::study_image::<960>(Some(s), season, year, study.yaw, study.seed(), mode);
             study.portrait = Some((
-                self.season,
-                study.yaw,
+                portrait_key,
                 ui.ctx().load_texture("study", img, TextureOptions::LINEAR),
             ));
         }
         p.image(
-            study.portrait.as_ref().unwrap().2.id(),
+            study.portrait.as_ref().unwrap().1.id(),
             Rect::from_center_size(at, Vec2::splat(size)),
             rect(0., 0., 1., 1.),
             WHITE,
@@ -243,7 +268,15 @@ impl Gui {
         center(
             p,
             stage.center_top() + vec2(0., 33.),
-            format!("Year {:.1}    ·    {:?}", self.year, self.season),
+            if year != self.year
+                || season != self.season
+                || mode.fixed != study.mode.fixed
+                || mode.wood_only != study.mode.wood_only
+            {
+                format!("Preview   ·   Year {year:.1}   ·   {season:?}")
+            } else {
+                format!("Year {year:.1}    ·    {season:?}")
+            },
             15.,
             GREEN,
             true,
@@ -274,7 +307,7 @@ impl Gui {
         };
         compare::fit_left(p, pos2(x, 111.), width, title, 28., INK, true);
         compare::fit_left(p, pos2(x, 146.), width, sub, 15., MUTED, false);
-        let fruit = s.fruit_in(self.season);
+        let fruit = s.fruit_in(season);
         let has_detail = fruit.is_some() || (s.petals.is_some() && s.flower_color().is_some());
 
         let cy = 189. + radius;
@@ -351,7 +384,7 @@ impl Gui {
         p.line_segment([pos2(x, top), pos2(x + width, top)], Stroke::new(1., LINE));
         if named {
             compare::fit_left(p, pos2(x, top + 24.), width, &s.signature, 14.4, INK, true);
-            let (height, d) = s.size(self.year);
+            let (height, d) = s.size(year);
             compare::fit_left(
                 p,
                 pos2(x, top + 54.),
@@ -363,7 +396,7 @@ impl Gui {
                     } else {
                         "Est."
                     },
-                    s.status(self.season, self.year)
+                    s.status(season, year)
                 ),
                 14.,
                 GREEN,
@@ -398,7 +431,7 @@ impl Gui {
                     if study.blind {
                         "Estimated height"
                     } else {
-                        s.projection_label(self.year).unwrap_or("Drag to set year")
+                        s.projection_label(year).unwrap_or("Drag to set year")
                     },
                     13.,
                     MUTED,
@@ -407,8 +440,8 @@ impl Gui {
                 label(
                     p,
                     pos2(x + width, base - 73.),
-                    if self.year >= 1. {
-                        let delta = 100. * (height - s.size(self.year - 1.).0);
+                    if year >= 1. {
+                        let delta = 100. * (height - s.size(year - 1.).0);
                         if delta.abs() < 0.05 {
                             "No height change".to_owned()
                         } else if delta.abs() < 1. {
@@ -434,7 +467,7 @@ impl Gui {
                     curve.push(pt);
                 }
                 p.add(Shape::line(curve, Stroke::new(2., GREEN)));
-                p.circle_filled(graph(self.year), 4., GREEN);
+                p.circle_filled(graph(year), 4., GREEN);
                 let field = Color32::from_rgb(181, 104, 34);
                 if !s.observations.is_empty() && !study.blind {
                     p.circle_filled(pos2(x + width * 0.49 - 34., base - 73.), 3.5, field);
@@ -560,19 +593,6 @@ impl Gui {
         {
             study.reveal = !study.reveal;
             ui.ctx().request_repaint();
-        } else if !study.blind {
-            for (j, season) in Season::ALL.into_iter().enumerate() {
-                if button(
-                    ui,
-                    rect(x + j as f32 * width * 0.25, h - 61., width * 0.25 - 4., 38.),
-                    &format!("{season:?}"),
-                    self.season == season,
-                ) {
-                    self.season = season;
-                    self.dirty = true;
-                    ui.ctx().request_repaint();
-                }
-            }
         }
         self.study = Some(study);
     }

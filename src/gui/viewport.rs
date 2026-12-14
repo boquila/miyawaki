@@ -301,25 +301,12 @@ impl Gui {
             && hit(ui, hold, "hold_before")
                 .on_hover_text("Compare the previous care settings on this planting")
                 .is_pointer_button_down_on();
-        let displayed = self
-            .care
-            .displayed(&self.scene, &self.park, &self.plan, self.season);
-        self.renderer.paint(
-            &p,
-            r,
-            displayed,
-            crate::render::View {
-                camera,
-                water_time: self.water_time(ui, camera, r),
-                grid: self.grid,
-                selected: self.selected,
-                ghost: self.care.overlay(&self.scene, &self.park, &self.catalog),
-                preview,
-            },
-        );
-        if self.scale.dimensions && !self.walking {
-            self.dimensions_overlay(&p, r, cursor, measuring);
-        }
+        // Reserve the park's layer so controls above it can request a preview
+        // in this same frame. The actual GL callback is filled below.
+        let park_layer = p.add(Shape::Noop);
+        self.season_bar(ui, r);
+        self.scale_buttons(ui, r);
+        let dimensions = self.scale.dimensions ^ self.preview.dimensions;
         if !self.walking {
             if let Some(id) = self.brush.as_ref().filter(|_| !measuring) {
                 if let Some(pos) = cursor {
@@ -352,20 +339,45 @@ impl Gui {
                         ui.ctx().set_cursor_icon(CursorIcon::NotAllowed);
                     }
                 }
-            } else if let Some(center) = self.selection_center() {
-                let (height, spread) = self.selection_size();
-                let crown = self.selected_crown();
-                let profile = crown.crowded().then_some((crown, height));
-                self.ring(&p, r, center, spread, profile);
-                if self.scale.ruler.is_none()
-                    && !measuring
-                    && !self.care.open
-                    && self.swap.is_none()
-                {
-                    self.inspector(ui, r, self.god.screen(r, center));
-                }
+            } else if let Some(center) = self.selection_center()
+                && self.scale.ruler.is_none()
+                && !measuring
+                && !self.care.open
+                && self.swap.is_none()
+            {
+                self.inspector(ui, r, self.god.screen(r, center));
             }
         }
+        let projected = self.preview_scene(ui.ctx(), camera, r);
+        let shown = projected.as_ref().unwrap_or(&self.scene);
+        let change = projected.as_ref().and(self.preview.request.as_ref());
+        let hidden = matches!(change, Some(Change::Delete(_) | Change::History(_)));
+        let replacement = match change {
+            Some(Change::Species(_, i)) => Some(*i),
+            _ => None,
+        };
+        let displayed = self
+            .care
+            .displayed(shown, &self.park, &self.plan, self.season);
+        if dimensions && !self.walking && !hidden {
+            self.dimensions_overlay(&p, r, cursor, measuring);
+        }
+        if !self.walking
+            && self.brush.is_none()
+            && !hidden
+            && let Some(center) = self.selection_center()
+        {
+            let (height, spread, crown) = self.displayed_size();
+            self.ring(
+                &p,
+                r,
+                center,
+                spread,
+                crown.crowded().then_some((crown, height)),
+            );
+        }
+        let dimensions = dimensions && !hidden;
+        let preview_year = shown.year;
         if self.planner.active && !self.care.open {
             self.draw_patches(ui, r, cursor);
         }
@@ -373,7 +385,7 @@ impl Gui {
         if was_ground && self.ground.active && !self.care.open {
             self.ground_map(ui, r, &response);
         }
-        if self.scale.dimensions
+        if (dimensions || replacement.is_some())
             && !measuring
             && self.scale.ruler.is_none()
             && self.brush.is_none()
@@ -382,15 +394,36 @@ impl Gui {
             && !self.care.open
         {
             let hover = cursor.filter(|_| {
-                !response.dragged()
+                replacement.is_none()
+                    && !response.dragged()
                     && !ui.input(|i| i.pointer.any_down())
                     && !self.playing
                     && !moving
             });
-            self.height_guide(&p, camera, r, hover);
+            self.height_guide(&p, camera, r, hover, preview_year, replacement);
         }
         self.overlay(ui, r, camera, comparison);
-        if self.care.open {
+        p.set(
+            park_layer,
+            self.renderer.callback(
+                r,
+                displayed,
+                crate::render::View {
+                    camera,
+                    water_time: self.water_time(ui, camera, r),
+                    grid: self.grid ^ self.preview.grid,
+                    selected: if hidden || replacement.is_some() {
+                        None
+                    } else {
+                        self.selected
+                    },
+                    ghost: self.care.overlay(&self.scene, &self.park, &self.catalog),
+                    preview,
+                },
+            ),
+        );
+
+        if self.care.open && self.preview.request.is_none() {
             let preview = self.care.previewing();
             if preview || comparison {
                 let b = if preview {
@@ -576,6 +609,28 @@ impl Gui {
             .map_or((0.92, 1.86), |s| s.size(self.scene.year))
     }
 
+    pub(super) fn displayed_size(&self) -> (f32, f32, crate::crowns::Crown) {
+        let Some(scene) = self.preview.displayed(&self.scene) else {
+            let (h, d) = self.selection_size();
+            return (h, d, self.selected_crown());
+        };
+        let species = match self.preview.request {
+            Some(Change::Species(_, i)) => Some(&self.catalog.plants[i]),
+            _ => self.selection_species(),
+        };
+        let (h, d) = species.map_or((0.92, 1.86), |s| s.size(scene.year));
+        let crown = if let Some(i) = self.selected {
+            scene.crowns.manual(i)
+        } else if let Some(mut stem) = self.selected_stem {
+            if let Some(Change::Species(_, i)) = self.preview.request {
+                stem.species = i;
+            }
+            scene.crowns.generated(stem)
+        } else {
+            Default::default()
+        };
+        (h, d, crown)
+    }
     pub(super) fn selected_crown(&self) -> crate::crowns::Crown {
         if let Some(i) = self.selected {
             self.scene.crowns.manual(i)
@@ -619,8 +674,7 @@ impl Gui {
 
     fn overlay(&mut self, ui: &Ui, r: Rect, camera: Camera, comparison: bool) {
         let p = ui.painter();
-        self.season_bar(ui, r);
-        self.scale_buttons(ui, r);
+
         let export = rect(r.right() - 62., r.top() + 87., 42., 39.);
         panel(p, export);
         if tool(
@@ -735,7 +789,7 @@ impl Gui {
             .into_iter()
             .enumerate()
             {
-                if tool(
+                let response = tool_response(
                     ui,
                     rect(
                         tools.left() + 3.,
@@ -746,7 +800,11 @@ impl Gui {
                     ico,
                     tip,
                     j == 3 && self.grid,
-                ) {
+                );
+                if j == 3 && self.preview.hovering(&response) {
+                    self.preview.grid = true;
+                }
+                if response.clicked() {
                     match j {
                         0 => self.god.zoom = (self.god.zoom * 1.25).min(9.),
                         1 => self.god.zoom = (self.god.zoom / 1.25).max(0.55 / site.scale()),
@@ -780,7 +838,10 @@ impl Gui {
             }
             ui.ctx().request_repaint();
         }
-        if self.care.open && (comparison || self.care.previewing()) {
+        if self.care.open
+            && (comparison || self.care.previewing())
+            && self.preview.request.is_none()
+        {
             return;
         }
         let pos = r.center_bottom() - vec2(0., 30.);
@@ -825,15 +886,18 @@ impl Gui {
             }
             return;
         }
-        if self.ground.active && !self.care.open {
+        if self.ground.active && !self.care.open && self.preview.request.is_none() {
             return;
         }
-        let hint = if self.walking && self.scale.dimensions {
+        let label = self.preview.status(&self.scene, &self.catalog);
+        let hint = if let Some(label) = label.as_deref() {
+            label
+        } else if self.walking && self.scale.dimensions {
             "Hover for height   ·   Click to study   ·   Esc to exit"
         } else if self.walking {
             "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
         } else if self.swap.is_some() {
-            "Choose a replacement on the left   ·   Esc cancels"
+            "Hover to preview   ·   Click to replace   ·   Esc cancels"
         } else if self.scale.ruler.is_some() {
             "Alt-click two points to measure   ·   Esc clears the ruler"
         } else if self.care.open {
@@ -900,17 +964,34 @@ impl Gui {
             Sense::click_and_drag(),
         );
         let mut scrub = None;
-        left(
+        let mut hover_year = None;
+        if let Some(s) = species {
+            let name = rect(x + 9., y + 7., 192., 32.);
+            let resp = hit(ui, name, "species_name").on_hover_text(
+                "Change this plant. Hover over the choices to preview them in the park.",
+            );
+            p.rect_filled(name, 7, if resp.hovered() { LINE } else { TINT });
+            compare::fit_left(
+                p,
+                name.left_center() + vec2(7., 0.),
+                name.width() - 37.,
+                &s.name,
+                18.,
+                GREEN,
+                true,
+            );
+            icon(p, name.right_center() - vec2(16., 0.), Icon::Down, GREEN);
+            if resp.clicked() {
+                self.open_swap(ui.ctx());
+                return;
+            }
+        } else {
+            left(p, pos2(x + 16., y + 24.), "Park bench", 18., INK, true);
+        }
+        compare::fit_left(
             p,
-            pos2(x + 16., y + 24.),
-            species.map_or("Park bench", |s| &s.name),
-            18.,
-            INK,
-            true,
-        );
-        left(
-            p,
-            pos2(x + 16., y + 46.),
+            pos2(x + 16., y + 48.),
+            215.,
             species.map_or("Wood & cast iron", |s| &s.scientific),
             13.,
             MUTED,
@@ -977,6 +1058,8 @@ impl Gui {
                 let (height, spread) = s.size(yr);
                 if graph_hit.is_pointer_button_down_on() || graph_hit.clicked() {
                     scrub = Some(yr);
+                } else if yr != self.year {
+                    hover_year = Some(yr);
                 }
                 p.circle_filled(pt(yr, height), 3., INK);
                 let source = s
@@ -1031,13 +1114,11 @@ impl Gui {
         }
         let mut compare = false;
         if let Some(s) = species {
-            let study = rect(x + 157., y + 162., 74., 24.);
+            let study = rect(x + 119., y + 229., 112., 30.);
             let response = hit(ui, study, "study_selected")
                 .on_hover_text("Inspect leaves, flowers and growth  (I)");
-            if response.hovered() {
-                p.rect_filled(study, 6, TINT);
-            }
-            center(p, study.center(), "Study  ↗", 12.5, GREEN, true);
+            p.rect_filled(study, 7, if response.hovered() { LINE } else { TINT });
+            center(p, study.center(), "Study  ↗", 13., GREEN, true);
             if response.clicked() {
                 let seed = self
                     .selected
@@ -1063,23 +1144,9 @@ impl Gui {
             p.rect_filled(button, 7, if resp.hovered() { LINE } else { TINT });
             center(p, button.center(), "Compare", 13., GREEN, true);
             compare = resp.clicked();
-            let swap = rect(x + 119., y + 229., 112., 30.);
-            let resp = hit(ui, swap, "swap_selected").on_hover_text(
-                "Change just this plant. You can also right-click a plant on the map.",
-            );
-            p.rect_filled(swap, 7, if resp.hovered() { INK } else { GREEN });
-            center(
-                p,
-                swap.center() - vec2(9., 0.),
-                "Swap plant",
-                13.,
-                WHITE,
-                true,
-            );
-            icon(p, swap.right_center() - vec2(16., 0.), Icon::Down, WHITE);
-            if resp.clicked() {
-                self.open_swap(ui.ctx());
-            }
+        }
+        if let Some(yr) = hover_year {
+            self.preview.request = Some(Change::Year(yr));
         }
         if let Some(year) = scrub {
             self.playing = false;
@@ -1138,6 +1205,15 @@ impl Gui {
             p.rect_filled(b, 6, if resp.hovered() { LINE } else { PALE });
             icon(p, b.left_center() + vec2(15., 0.), ico, color);
             left(p, b.left_center() + vec2(28., -0.8), name, 12., color, true);
+            if let Some(index) = self.selected
+                && self.preview.hovering(&resp)
+            {
+                self.preview.request = match i {
+                    0 => Some(Change::Rotate(index)),
+                    2 => Some(Change::Delete(index)),
+                    _ => None,
+                };
+            }
             if resp.clicked() {
                 match i {
                     0 => self.rotate(),
