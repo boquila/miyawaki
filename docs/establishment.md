@@ -1,10 +1,12 @@
 # What does extra establishment work buy?
 
-Try **Year 5 → Soil & water → No care**. Hover **Water** to change irrigation alone on the same dry, compacted site. Click **Water**, then hover **Full prep** to isolate the additional soil work. To test soil work without water, choose **No care** and hover **Deep + compost**. Select an individual tree for its own numbers. Click empty ground for the mean across all trees, weighted by the actual planting counts. In a shrub-only design the panel uses shrubs.
+At **Year 5**, open **Soil & water**. Choose **Dry years 1–3** with no irrigation. Try **2 yrs**, then **3 yrs**. Each click compares one edit against the previous settings. Change only soil or irrigation at a time to isolate its effect. For the example below, first set **Soil → Compacted**.
 
-![Year five with the dry, compacted scenario applied and the watered alternative in blue](../assets/screenshots/care.png)
+![Year five growth and water use before and after watering the first two summers](../assets/screenshots/care.png)
 
-The green controls describe the design. Blue shows a temporary alternative. The ghost rescales the visible 3D plant meshes around their stems, preserving camera, seed and season. Applying a choice regenerates the branches. Small details can move. Only plants whose dimensions change get a ghost. At year zero every option has the same nursery stock.
+**Before** and **Now** use the current planting, camera, year and season. Hold the button below the park to see the previous treatment when plant sizes differ. The app builds that view on demand. A blue hover preview is a temporary rescaling of the current branches. Click to regenerate the plants. The comparison lasts for the session and leaves the saved design at the applied setting. A change to density is separate from the comparison. Review patch spacing under **Miyawaki**.
+
+Select a tree or shrub for its individual response. Click empty ground for a mean weighted by actual tree counts. Shrub-only designs use a shrub mean. The chart shows height, or crown width when only width changes. Click a year to inspect it. The [Why? panel](../assets/screenshots/evidence.png) explains assumptions and how many individuals use general drought estimates.
 
 **Use these as sensitivity tests.** The default is the original [catalog curve](growth-research.md) with no added stress. The curves combine different sites, stock ages and water regimes. Some already contain stress. The app cannot infer a plot's rainfall, rooting volume, survival, competition or maintenance quality. A modelled difference of centimetres is not a claim of centimetre accuracy.
 
@@ -28,9 +30,18 @@ For a 4 × 5 m bed at three woody plants per square metre, compare these quantit
 
 A useful first decision is whether soil is actually restricting roots. On intact ground with adequate rain the model gives no gain from extra irrigation. On a disturbed site compare shallow tillage with deep work at the same water supply. If the design works under both canopy envelopes, test a small bed before paying for the deeper intervention. On a dry site, compare survival as well as size. A larger survivor can coexist with an expensive replacement problem.
 
+## Costs and limits
+
+Open **Costs & limits** for a ten-year estimate in Chilean pesos. Rates start blank. Enter the treated area, then the unit costs for the work in this plan. The [example screenshot](../assets/screenshots/costs.png) uses fictional rates and limits to illustrate a plan within budget but above its annual water allowance.
+
+- Enter rates per m³ for water, earthwork and each material. The visit rate applies once per weekly irrigation round across the site. Weeding uses the cost per m² per year. Include labour and delivery in the relevant rates. The estimate excludes plant purchases, replacements and other unlisted work.
+- A zero rate leaves an item unpriced. The app flags missing rates and displays a partial subtotal. It multiplies each quantity by its rate and rounds each line to whole pesos before summing. The total is for care on the current design.
+- Set an optional total budget and annual water limit in m³. Zero removes a limit. The main panel flags an excess. The annual check uses the highest single year. Limits never change the watering schedule. Adjust **By year** and recheck.
+- Export CSV for item quantities, unit rates, line totals, unpriced items and annual water use with overages. Rates and limits are saved with the design independently of treatment presets.
+
 ## Water evidence
 
-The dry-site presets assume three dry summers. The **Water** preset irrigates the first two. Click **Water** in the tab row and choose **3**. The blue number compares height at the end of that summer with and without the selected dose. The lower card compares the actual timeline year. A year 3 intervention starts to show after year 2. Earlier years stay fixed. With **Enough rain**, watering only changes the budget.
+The quick tests at the bottom of the inactive **Miyawaki** page assume three dry summers. **No care** and **Water** use compacted ground. **Full prep** uses deep loosening plus compost. The last two irrigate the first two summers. On the main page click **By year → 3**. The blue number compares height at the end of that summer with and without the selected dose. The lower card compares the actual timeline year. A year 3 intervention starts to show after year 2. Earlier years stay fixed. With **Enough rain**, watering only changes the budget.
 
 The [CONAF Cerro El Roble report, page 25](https://investigacion.conaf.cl/archivos/repositorio_documento/2018/12/034_2010-DOCUMENTOS_INFORME-FINAL.pdf#page=25) describes conditional irrigation under stress in years 2 and 3. It supplies no universal third-year height effect. For years 3–10 the app uses **22 weekly rounds** as a reference, rounding the November–March period in a [central Chile field experiment](https://www.mdpi.com/1999-4907/17/9/1027). Extending that duration to later years is a scenario choice. At 2 L per week for 60 plants, year 3 adds **2.64 m³**. Turn individual years on or off to model a discontinuous programme.
 
@@ -65,7 +76,7 @@ For each species take the square root of treated area divided by intact area to 
 
 **Silty soil** is a separate, optional sensitivity test for silt and silt loam. [Ampoorter et al., Fig. 2](https://backoffice.biblio.ugent.be/download/1892474/1892502) reported a mean compacted-to-uncompacted total sapling height ratio of 0.87 for silt, with a 95% bootstrap interval of 0.76–0.97. Other texture groups did not show a clear decline. We assume a restrictive subsoil persists after shallow tillage and is relieved by deep work. The six-year endpoint is borrowed from the canopy trial. Neither the timing nor relief assumption was measured in this meta-analysis.
 
-**Aeration depends on moisture.** At the same texture, lower density usually means more total pore space. Approximate total porosity as `1 − dry bulk density / particle density`, then subtract volumetric water content to estimate air-filled porosity. [USDA NRCS](https://www.nrcs.usda.gov/sites/default/files/2022-10/Soil%20Bulk%20Density%20Moisture%20Aeration.pdf) uses about 2.65 g/cm³ for mineral particles. Organic amendments change particle density. Test both texture and moisture at rooting depth. A loose saturated bed can still lack air. The trial density in the tooltip is descriptive. It does not supply a universal growth curve or an optimum.
+**Aeration depends on moisture.** At the same texture, lower density usually means more total pore space. Approximate total porosity as `1 − dry bulk density / particle density`, then subtract volumetric water content to estimate air-filled porosity. [USDA NRCS](https://www.nrcs.usda.gov/sites/default/files/2022-10/Soil%20Bulk%20Density%20Moisture%20Aeration.pdf) uses about 2.65 g/cm³ for mineral particles. Organic amendments change particle density. Test both texture and moisture at rooting depth. A loose saturated bed can still lack air. The trial density in the data file is descriptive. It does not supply a universal growth curve or an optimum.
 
 ## Reproduce or replace the estimates
 

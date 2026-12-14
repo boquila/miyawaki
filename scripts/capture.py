@@ -13,7 +13,7 @@ APP = "miyawaki.exe" if os.name == "nt" else "miyawaki"
 GALLERY = {
     # File stem, view, season and whether to hide the editor.
     "park": ("6", "Spring", False),
-    **{s: (s, "Spring", False) for s in ("gallery", "lagoon", "pocket", "water", "soil", "method")},
+    **{s: (s, "Spring", False) for s in ("gallery", "lagoon", "pocket", "water", "soil", "method", "costs", "evidence")},
     "plaza": ("plaza", "Autumn", False),
     "care": ("care", "Spring", False),
     "dimensions": ("dimensions", "Spring", False),

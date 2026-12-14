@@ -55,16 +55,16 @@ Find **Dimensions** and **People** below the plant count. Some scenarios start w
 
 ## Compare establishment options
 
-Select **Year 5** and click **Soil & water** under the year. Click **No care** and hover the **Water** preset. Blue shows the effect of watering the first two of three dry summers. Click to apply. Hover **Full prep** to add deep soil work and compost. The top three presets replace the whole treatment plan, preserving texture and treated area. Use the tabs underneath for individual changes.
+Open **Soil & water** under the timeline. Try **Dry years 1–3**, then **2 yrs** of watering. Click **3 yrs** to see what the third summer alone adds. The panel compares the last change at the displayed age. **Hold to see before** shows the earlier treatment in the same park. Release to return. You can also click the growth chart to change years.
 
-- **Plan** sets the starting soil, texture, dry summers and consecutive irrigation years.
-- [Water](../assets/screenshots/water.png) lets you select any year from 1 to 10. Try **3 → Dry summer → Irrigate**. Compare the extra height for that year, then switch to **Enough rain**. The height difference drops to zero. The water still counts. Drag the litres and weeks or click to type.
-- [Soil](../assets/screenshots/soil.png) converts depths into volumes. Try **Leaf mix** or **Half prep** and set the area actually treated. Scroll for weed care and assumptions.
-- **Changes** previews the [Miyawaki setup](miyawaki.md) against your design. Switch it on, adjust the settings and use **Restore** or **Keep edits**. Scroll to compare individual patches or draw a grove.
+Click a tree or shrub to see its estimates, or click empty ground to return to the planting average. **Why?** explains the evidence and any missing data. At year 0 every treatment starts with the same nursery stock. Water quantities cover all ten years.
 
-**Reset** restores initial patch spacing if the method is active and returns to the catalog curves. **Esc** closes the panel. The design saves the applied settings.
+- [Soil](../assets/screenshots/soil.png) opens preparation choices, leaf mould, mulch and treated area.
+- [By year](../assets/screenshots/water.png) lets you change rainfall, dose and weekly rounds for any summer.
+- [Miyawaki](miyawaki.md) previews the full treatment and spacing changes. Choose **Apply Miyawaki method** to try it. **Restore** undoes the package. **Keep edits** keeps your adjustments.
+- [Costs & limits](establishment.md#costs-and-limits) opens unit rates, the project budget, an annual water limit and CSV export.
 
-The [evidence and costing guide](establishment.md) explains the area estimate, water budget, growth assumptions and editable calibration. The panel totals the complete program even at an intermediate year. Quantities use the entire planting list.
+**Reset** returns to catalog growth and restores original spacing when the method is active. **Esc** returns from details and then closes the panel. The design saves the applied settings and prices. The [evidence guide](establishment.md) explains the model and how to calibrate it.
 
 ## Graphics
 
@@ -117,7 +117,7 @@ See [development and CI](development.md) to run local checks, refresh all screen
 | Module | Responsibility |
 | --- | --- |
 | `src/main.rs`, `src/lib.rs`, `src/gui/` | Thin native entry point, eframe app shell, egui controls and interactions |
-| `src/establishment.rs`, `src/gui/care.rs`, `src/gui/care/editor.rs` | Site response model, input quantities, ghost comparison and treatment editor |
+| `src/establishment.rs`, `src/budget.rs`, `src/gui/care.rs`, `src/gui/care/` | Site response, quantities, costs and treatment comparisons |
 | `src/gui/scenarios.rs`, `src/terrain/garden.rs` | Example layouts and terrain shared by rendering and patch exclusions |
 | `src/gui/scale.rs`, `src/models/people.rs` | Projected measurements and static scale figures |
 | `src/catalog.rs` | Validates JSON and interpolates height and spread |
@@ -130,4 +130,4 @@ See [development and CI](development.md) to run local checks, refresh all screen
 
 Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
 
-For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `care`, `soil`, `water`, `method`, `dimensions`, `people`, `walk`, `inspect`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
