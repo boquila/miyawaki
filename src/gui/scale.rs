@@ -8,7 +8,9 @@ use glam::{Vec3, vec3};
 #[derive(Clone, Copy, Default)]
 pub(super) struct Scale {
     pub dimensions: bool,
-    pub people: Option<(Vec3, f32)>,
+    // World pose. Only an explicit People click or design load sets it.
+    // Cameras and exporters can read the pair but cannot move it.
+    people: Option<(Vec3, f32)>,
     pub ruler: Option<(Vec3, Option<Vec3>)>,
 }
 
@@ -43,11 +45,40 @@ fn measure(p: &Painter, a: Pos2, b: Pos2, offset: f32, text: String) {
     }
 }
 
+impl Scale {
+    pub(super) fn people(&self) -> Option<(Vec3, f32)> {
+        self.people
+    }
+}
+
 impl Gui {
-    pub(super) fn set_people(&mut self) {
-        if self.scale.people.take().is_some() {
-            return;
+    pub(super) fn restore_view(&mut self, view: DesignView) {
+        if view.yaw.is_finite() && view.tilt.is_finite() {
+            self.god.yaw = view.yaw;
+            self.god.tilt = view.tilt.clamp(0.16, 1.569);
         }
+        self.scale.people = if view.people {
+            // Earlier JSON and RON files only specified visibility. Choose
+            // their initial position once, then retain it like any other pose.
+            view.people_pose
+                .and_then(|pose| {
+                    let at = Vec3::from_array(pose.position);
+                    (at.is_finite()
+                        && pose.yaw.is_finite()
+                        && (0.0..=0.1).contains(&at.y)
+                        && self.park.site.contains([at.x, at.z]))
+                    .then_some((at, pose.yaw))
+                })
+                .or_else(|| Some(self.place_people()))
+        } else {
+            None
+        };
+    }
+
+    fn people_choice(&self) -> Option<(Vec3, f32)> {
+        self.scale.people.is_none().then(|| self.place_people())
+    }
+    fn place_people(&self) -> (Vec3, f32) {
         let site = self.park.site;
         let cam = if self.walking { self.person } else { self.god };
         let forward = vec3(-cam.yaw.sin(), 0., -cam.yaw.cos());
@@ -80,7 +111,7 @@ impl Gui {
             at = vec3(x, y, z);
             yaw = std::f32::consts::PI + direction;
         }
-        self.scale.people = Some((at, yaw));
+        (at, yaw)
     }
 
     pub(super) fn scale_buttons(&mut self, ui: &Ui, r: Rect) {
@@ -100,7 +131,7 @@ impl Gui {
             let title = if people { "People" } else { "Dimensions" };
             let tip = if people {
                 format!(
-                    "Place a {ADULT:.2} m adult and a {CHILD:.2} m child near the view centre. Toggle again to reposition."
+                    "Place a {ADULT:.2} m adult and a {CHILD:.2} m child near the view centre. Switching views keeps them in place. Turn off and on to reposition."
                 )
             } else {
                 if self.walking {
@@ -134,7 +165,7 @@ impl Gui {
             left(p, a + vec2(14., -0.8), title, 13., c, true);
             if response.clicked() {
                 if people {
-                    self.set_people();
+                    self.scale.people = self.people_choice();
                 } else {
                     self.scale.dimensions = !active;
                     self.scale.ruler = None;

@@ -403,10 +403,10 @@ fn scale_tools_snap_and_never_edit_the_design() {
     t.gui.replace(p.clone());
     t.frame(vec![]);
     let edits = t.gui.history.undo.len();
-    assert!(!t.gui.scale.dimensions && t.gui.scale.people.is_none());
+    assert!(!t.gui.scale.dimensions && t.gui.scale.people().is_none());
     t.click(349., 147.);
     t.click(462., 147.);
-    assert!(t.gui.scale.dimensions && t.gui.scale.people.is_some());
+    assert!(t.gui.scale.dimensions && t.gui.scale.people().is_some());
     let r = rect(276., 66., 748., 606.);
     t.gui.build_scene(r);
     assert_eq!(t.gui.scene.items.len(), 2);
@@ -423,11 +423,60 @@ fn scale_tools_snap_and_never_edit_the_design() {
     t.key(Key::Escape, false);
     assert!(t.gui.scale.ruler.is_none());
     t.click(478., 32.);
-    assert!(t.gui.walking && t.gui.scale.people.is_some());
+    assert!(t.gui.walking && t.gui.scale.people().is_some());
     t.click(177., 99.);
-    assert!(t.gui.scale.people.is_none());
+    assert!(t.gui.scale.people().is_none());
     assert_eq!(t.gui.history.undo.len(), edits);
     assert_eq!(t.gui.park, p);
+}
+
+#[test]
+fn people_have_one_world_pose_across_modes_exports_and_reopening() {
+    let mut t = Harness::new();
+    t.gui.scenario(scenarios::Example::Family).unwrap();
+    t.frame(vec![]);
+    let pose = t.gui.scale.people().unwrap();
+    let figure_mesh =
+        |scene: &Scene| scene.mesh.vertices[scene.ground_end..scene.items[0].start].to_vec();
+    let figures = figure_mesh(&t.gui.scene);
+    assert!(!figures.is_empty());
+    t.gui.person.focus = glam::vec3(11., 1.63, -8.);
+    t.gui.person.yaw = 2.7;
+    for x in [478., 392., 545., 478., 630., 392.] {
+        t.click(x, 32.);
+        t.gui.build_scene(rect(276., 66., 748., 606.));
+        assert_eq!(t.gui.scale.people(), Some(pose));
+        assert_eq!(t.gui.scene.scope.people, Some(pose));
+        assert!(figure_mesh(&t.gui.scene) == figures);
+    }
+    t.gui.export_plan = true;
+    t.gui.build_scene(rect(276., 66., 748., 606.));
+    assert!(t.gui.scene.scope.people.is_none());
+    assert_eq!(t.gui.scale.people(), Some(pose));
+    t.gui.export_plan = false;
+    t.click(462., 147.);
+    assert!(t.gui.scale.people().is_none());
+    t.gui.god.focus = glam::vec3(6., 1., -5.);
+    t.click(462., 147.);
+    let moved = t.gui.scale.people().unwrap();
+    assert_ne!(moved, pose);
+    t.click(478., 32.);
+    assert_eq!(t.gui.scale.people(), Some(moved));
+    let design = Design {
+        park: t.gui.park.clone(),
+        view: Some(t.gui.design_view()),
+        year: None,
+        season: t.gui.season,
+    };
+    t.gui
+        .open_design(serde_json::from_str(&serde_json::to_string(&design).unwrap()).unwrap());
+    assert_eq!(t.gui.scale.people(), Some(moved));
+    let mut store = Memory::default();
+    eframe::App::save(&mut t.gui, &mut store);
+    assert_eq!(
+        Gui::new(&Context::default(), Some(&store)).scale.people(),
+        Some(moved)
+    );
 }
 
 #[test]
@@ -499,18 +548,18 @@ fn gallery_opens_every_design_in_the_same_editor() {
         assert_eq!(&serde_json::from_str::<Park>(&data).unwrap(), park);
         match example {
             scenarios::Example::Family => {
-                assert!(g.scale.people.is_some());
+                assert!(g.scale.people().is_some());
                 assert_eq!(g.person.focus, Camera::walker().focus);
                 assert_eq!(park.items, Park::demo().items);
                 assert_eq!(g.year, 6.);
             }
             scenarios::Example::Native => {
-                assert!(!g.walking && g.scale.people.is_none() && !g.planner.active);
+                assert!(!g.walking && g.scale.people().is_none() && !g.planner.active);
                 assert_eq!(park, &Park::demo());
             }
             scenarios::Example::Reserve => assert_eq!(park.patches.len(), 5),
             _ => {
-                assert!(g.scale.people.is_some());
+                assert!(g.scale.people().is_some());
                 if example == scenarios::Example::Arrayanes {
                     assert!(park.site.area() >= 4. * Site::LARGE.area());
                     let total = g.plan.plants.len();

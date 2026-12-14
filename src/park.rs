@@ -107,6 +107,14 @@ pub struct DesignView {
     pub yaw: f32,
     pub tilt: f32,
     pub people: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub people_pose: Option<PeoplePose>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct PeoplePose {
+    pub position: [f32; 3],
+    pub yaw: f32,
 }
 
 impl Park {

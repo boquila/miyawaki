@@ -356,7 +356,10 @@ impl Gui {
         if view == "dimensions" {
             app.selected = app.park.items.iter().rposition(|i| i.id == "arrayan");
             app.scale.dimensions = true;
-            app.set_people();
+            app.restore_view(DesignView {
+                people: true,
+                ..app.design_view()
+            });
         }
         if view == "neighbors" && app.capture.is_some() {
             let mut grove: Design =
@@ -503,12 +506,7 @@ impl Gui {
                 };
             }
         }
-        let place_people = walk && !self.walking && self.scale.people.is_some();
         self.walking = walk;
-        if place_people {
-            self.scale.people = None;
-            self.set_people();
-        }
     }
     fn edit(&mut self) {
         self.history.record(&self.park);
@@ -640,16 +638,14 @@ impl Gui {
         DesignView {
             yaw: camera.yaw,
             tilt: camera.tilt,
-            people: self.scale.people.is_some(),
-        }
-    }
-    fn restore_view(&mut self, view: DesignView) {
-        if view.yaw.is_finite() && view.tilt.is_finite() {
-            self.god.yaw = view.yaw;
-            self.god.tilt = view.tilt.clamp(0.16, 1.569);
-        }
-        if view.people {
-            self.set_people();
+            people: self.scale.people().is_some(),
+            people_pose: self
+                .scale
+                .people()
+                .map(|(at, yaw)| crate::park::PeoplePose {
+                    position: at.to_array(),
+                    yaw,
+                }),
         }
     }
     fn open_design(&mut self, design: Design) {
@@ -902,15 +898,12 @@ impl Gui {
         let clean_capture = self.clean_capture();
         if self.export.is_some() || self.export_result.is_some() || clean_capture {
             let original = self.god;
-            let people = self.scale.people;
             if self.export_plan {
                 self.god = plan_sheet::camera(full, self.park.site);
-                self.scale.people = None;
             }
             let camera = if self.walking { self.person } else { self.god };
             self.build_scene(full);
             self.god = original;
-            self.scale.people = people;
             self.renderer.paint(
                 ui.painter(),
                 full,

@@ -13,7 +13,9 @@ impl Gui {
         if camera.walk {
             scope.center = self.scene_builder.walk_center(camera.focus);
         }
-        scope.people = self.scale.people;
+        if !self.export_plan {
+            scope.people = self.scale.people();
+        }
         scope.laptop = self.graphics.laptop()
             && self.export.is_none()
             && self.export_result.is_none()
