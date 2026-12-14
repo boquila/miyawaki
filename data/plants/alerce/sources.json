@@ -4,7 +4,8 @@
     "portrait": "https://threatenedconifers.rbge.org.uk/conifers/fitzroya-cupressoides",
     "leaf": "https://www.ciefap.org.ar/digitalizado/Publ_tec_18_Estudio.pdf#page=31",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "trial": "https://arboretumuach.cl/Descargas/art10.pdf"
+    "trial": "https://arboretumuach.cl/Descargas/art10.pdf",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122305"
   },
   "evidence": [
     {
@@ -23,7 +24,7 @@
       "fields": ["observations[0].year", "observations[0].height_m", "height_m[10]", "spread_m[10]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "Approximate mean of reported stand or plot means. See docs/growth-research.md."
+      "notes": "UACh Valdivia arboretum. Ten years after planting three-year nursery stock. Stand A was moved in year four. Unweighted mean heights of 260 and 289 cm, crowns of 167 and 181 cm. Heights rounded to cm."
     },
     {
       "fields": ["height_m"],
@@ -40,6 +41,24 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Scales in whorls of three."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Longitudinal splits in thick reddish-brown bark."
     }
   ]
 }

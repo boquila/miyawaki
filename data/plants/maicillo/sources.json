@@ -1,13 +1,11 @@
 {
   "references": {
-    "botany": "https://fundacionphilippi.cl/catalogo/sisyrinchium-striatum/"
+    "botany": "https://fundacionphilippi.cl/catalogo/sisyrinchium-striatum/",
+    "taxon": "https://www.herbariodigital.cl/catalog/details/6598/",
+    "nursery": "https://www.viverolahuella.cl/modulos/ficha_tec.php?TB_iframe=true&cod=1067&height=500&keepThis=true&width=700",
+    "garden": "https://archivos.lascondes.cl/descargas/catalogo_plantas_bajo_consumo_hidrico.pdf#page=54"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +15,36 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["name", "scientific"],
+      "basis": "reported",
+      "source": "taxon",
+      "notes": "Herbario Digital accepts this species and records Maicillo as a common name."
+    },
+    {
+      "fields": ["inflorescence", "petals", "stamens"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Fundación R.A. Philippi, Observaciones. A spike with whorled groups of flowers. Six pale yellow tepals and three stamens per flower."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "botany",
+      "notes": "The renderer samples a few visible flowers across the spike. The botanical description gives 12–20 flowers per whorl."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "nursery",
+      "notes": "Horticultural profile. Late spring and early summer."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "garden",
+      "notes": "Las Condes planting guide, PDF p. 54. The 0.82 m flowering height falls in the 0.60–1 m range. Juvenile sizes are estimated."
     }
   ]
 }

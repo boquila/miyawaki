@@ -6,7 +6,8 @@
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://revistas.uach.cl/pdf/bosque/v18n1/art07.pdf#page=4",
     "maturity": "https://www.portalbotanico.cl/dicotiledoneas/superrosidae/fabidae/oxalidales",
-    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x"
+    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122299"
   },
   "evidence": [
     {
@@ -48,6 +49,42 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["petals"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Four petals. The stamen number in the model represents numerous stamens."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "January–March. March is the early autumn overlap."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Thin, smooth brown bark."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Oblong blade with a heart-shaped base."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "The flora describes numerous stamens. The exact count is a display choice."
     }
   ]
 }

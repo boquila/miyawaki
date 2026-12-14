@@ -4,7 +4,8 @@
     "leaf": "https://sib.gob.ar/especies/nothofagus-antarctica",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
-    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez"
+    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122358"
   },
   "evidence": [
     {
@@ -39,6 +40,30 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "autumn"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["leaf_margin"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Wavy, lobed and irregularly toothed."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Grey, rough bark with irregular splits."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate blade. Rounded shape simplifies the oblique base and lobed margin."
     }
   ]
 }

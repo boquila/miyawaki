@@ -1,13 +1,11 @@
 {
   "references": {
-    "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-261100_recurso_01.pdf#page=103"
+    "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-261100_recurso_01.pdf#page=103",
+    "taxon": "https://www.herbariodigital.cl/catalog/details/2981/",
+    "range": "https://www.floramontiberica.org/Bouteloua/Flora_ornamental_espaola_2012_LULU_ebook.pdf#page=91",
+    "season": "https://www.germinandonativas.com/plantas-nativas-rioplatenses/cortaderia-selloana"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +15,30 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "taxon",
+      "notes": "Herbario Digital, Características. Native in Chile. The species-level treatment includes more than one subspecies."
+    },
+    {
+      "fields": ["inflorescence", "signature"],
+      "basis": "inferred",
+      "source": "range",
+      "notes": "Ornamental flora description, PDF p. 91. Arching leaves and large white-silver panicles. Plume represents the pale form."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "estimated",
+      "source": "season",
+      "notes": "Río de la Plata cultivation reference. The model uses the January–April window and omits the secondary October report. Verify for local Chilean sites."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "range",
+      "notes": "Ornamental reference, PDF p. 91. Erect shoots range from 1.2 to 3 m. The 1.65 m profile represents a smaller flowering specimen. Timing is estimated."
     }
   ]
 }

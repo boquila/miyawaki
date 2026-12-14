@@ -2,7 +2,8 @@
   "references": {
     "botany": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122406",
     "leaf": "https://chilebosque.cl/fac/fac_schinus_latifolia.html",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122406"
   },
   "evidence": [
     {
@@ -31,6 +32,48 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.round"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Nearly spherical fruit, pale to reddish."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Upper limit of 8–10 stamens in male flowers."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "August–November."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ripe fruit display based on December–January. Seasons approximate the most visible period."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Racemose or pseudoracemose."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Elliptic-oblong blade."
     }
   ]
 }

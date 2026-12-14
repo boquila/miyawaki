@@ -1,22 +1,44 @@
 {
   "references": {
-    "botany": "https://fundacionphilippi.cl/catalogo/pasithea-caerulea/"
+    "botany": "https://fundacionphilippi.cl/catalogo/pasithea-caerulea/",
+    "coast": "https://www.difuciencia.cl/wp-content/uploads/2018/08/guia-de-flora.pdf#page=59",
+    "nursery": "https://www.pumahuida.cl/especies/azulillo-2/"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
-    {
-      "fields": ["spread_m"],
-      "basis": "estimated",
-      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
-    },
     {
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "anther", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["phyllotaxis", "leaf_shape", "petals", "stamens", "signature"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Fundación R.A. Philippi, Observaciones. Basal, folded lanceolate blades and blue flowers with six tepals and six fertile stamens bearing yellow anthers."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "coast",
+      "notes": "Secano Costero guide, PDF p. 59. September through December. Only December overlaps summer. Nursery profiles also report earlier flowering."
+    },
+    {
+      "fields": ["autumn_retention", "winter_retention"],
+      "basis": "illustrative",
+      "source": "coast",
+      "notes": "The above-ground shoot dies back between growing seasons. Reduced autumn cover and the exact seasonal fractions are assumptions."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "coast",
+      "notes": "Secano Costero guide, PDF p. 59. Plants reach 0.70 m. The annual path to 0.67 m is illustrative."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "source": "nursery",
+      "notes": "Pumahuida lists a reference diameter of up to 0.60 m. The 0.47 m clump and expansion rate are estimates."
     }
   ]
 }

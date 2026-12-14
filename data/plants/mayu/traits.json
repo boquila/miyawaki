@@ -14,9 +14,9 @@
   "leaf_shape": "Compound",
   "leaf_scale": 1.32,
   "crown_density": 0.9,
-  "foliage": [115, 154, 93],
+  "foliage": [108, 143, 104],
   "accent": [251, 203, 32],
-  "bloom": ["Spring"],
+  "bloom": ["Winter", "Spring", "Summer"],
   "flower_center": [238, 157, 32],
   "flower_scale": 1.18,
   "inflorescence": "Raceme",
@@ -27,5 +27,8 @@
   "rasgos_max_height_m": 3,
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Compound",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "leaf_underside": [167, 136, 100],
+  "division_pairs": 9,
+  "terminal_division": true
 }

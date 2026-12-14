@@ -2,7 +2,10 @@
   "references": {
     "botany": "https://www.corma.cl/wp-content/uploads/2023/03/Guia-Plantas-de-Alta-Montana-2022-WEB.pdf#page=108",
     "portrait": "https://repositorioambiental.mma.gob.cl/wp-content/uploads/2019/09/Libro-Colorear-1.pdf#page=26",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=86",
+    "season": "https://biblioteca.inia.cl/server/api/core/bitstreams/9fa904bc-4585-4f9b-8b1e-f70bc5d722fe/content#page=9",
+    "cultivation": "https://biblioteca.inia.cl/server/api/core/bitstreams/9fa904bc-4585-4f9b-8b1e-f70bc5d722fe/content#page=7"
   },
   "evidence": [
     {
@@ -22,9 +25,45 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "twig_bark", "fruit.color"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "CORMA high mountains guide, PDF p. 108. Blade 8–20 × 4–10 mm. Midpoints in cm."
+    },
+    {
+      "fields": ["thorn_count", "leaf_margin"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "PDF p. 108. Three arms at the node, slightly rolled entire leaf margins and wine-red young branches. Short shoots carry bundles of leaves."
+    },
+    {
+      "fields": ["flowers_per_cluster", "leaf_shape"],
+      "basis": "illustrative",
+      "source": "botany",
+      "notes": "Solitary flowers are common. Small racemes also occur. Oval approximates obovate blades."
+    },
+    {
+      "fields": ["habit", "fruit.shape"],
+      "basis": "reported",
+      "source": "guide",
+      "notes": "PDF p. 86. Evergreen form with blue-black berries. Some plants drop leaves in winter."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "estimated",
+      "source": "season",
+      "notes": "INIA bulletin 455, calafate. Spring flowers and summer fruit are representative. The dates shift southward, with fruit into March in Magallanes."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "source": "cultivation",
+      "notes": "INIA bulletin 455, p. 165. Flowers and fruit on previous-season wood. The app thresholds are illustrative for nursery stock. Orchard advice to delay harvest does not establish age at first fruit."
     }
   ]
 }

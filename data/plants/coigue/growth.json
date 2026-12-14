@@ -17,12 +17,12 @@
     "branch_girth": 1.38,
     "branch_life_years": 8.5
   },
-  "height_m": [0.64, 1.11, 1.82, 2.65, 3.55, 4.44, 5.3, 6.03, 6.67, 7.22, 7.7],
+  "height_m": [0.64, 1.11, 1.82, 2.65, 3.55, 4.44, 5.3, 6.03, 6.67, 7.22, 7.705],
   "spread_m": [0.29, 0.57, 1.04, 1.64, 2.29, 3.04, 3.72, 4.35, 4.89, 5.35, 5.78],
   "observations": [
     {
       "year": 10,
-      "height_m": 7.7
+      "height_m": 7.705
     }
   ],
   "growth_source": "Year 10 height informed by open-grown plots near Lake Maihue, Bosque 24(3), 2003. Other years and spread estimated.",

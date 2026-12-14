@@ -3,7 +3,10 @@
     "botany": "https://www.chilebosque.cl/fac/fac_porlieria_chilensis.html",
     "leaf": "https://redprecordillera.cl/?catid=26&id=6%3Aguayacan&view=article",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "trial": "https://doi.org/10.13140/RG.2.1.3462.4729"
+    "trial": "https://doi.org/10.13140/RG.2.1.3462.4729",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122383",
+    "flower": "https://www.difuciencia.cl/wp-content/uploads/2018/08/guia-de-flora.pdf#page=50",
+    "chagual": "https://jardinbotanicochagual.cl/wp-content/uploads/2023/10/ficha-porliera-chilensis.pdf#page=2"
   },
   "evidence": [
     {
@@ -33,6 +36,42 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["division_pairs"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Nine pairs of narrow leaflets, within the reported 9–10 pairs."
+    },
+    {
+      "fields": ["phyllotaxis", "flowers_per_cluster"],
+      "basis": "reported",
+      "source": "flower",
+      "notes": "Paired compound leaves and solitary axillary flowers."
+    },
+    {
+      "fields": ["petals", "stamens"],
+      "basis": "inferred",
+      "source": "flower",
+      "notes": "Upper limits of 4–5 petals and 8–10 stamens."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "estimated",
+      "source": "chagual",
+      "notes": "April according to Jardín Botánico Chagual. Other regional descriptions differ."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Even-pinnate leaf."
     }
   ]
 }

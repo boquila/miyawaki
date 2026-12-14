@@ -30,7 +30,7 @@
   "flower": [255, 253, 244],
   "flower_center": [249, 223, 146],
   "flower_scale": 0.81,
-  "inflorescence": "Standard",
+  "inflorescence": "Cyme",
   "petals": 4,
   "stamens": 70,
   "flowers_per_cluster": 2,

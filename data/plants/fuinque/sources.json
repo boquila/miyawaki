@@ -3,7 +3,8 @@
     "botany": "https://www.chilebosque.cl/fac/fac_lomatia_ferruginea.html",
     "leaf": "https://www.chilebosque.cl/fac/fac_lomatia_ferruginea.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x"
+    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122336"
   },
   "evidence": [
     {
@@ -38,6 +39,54 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "leaf_underside", "accent", "flower", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Opposite on upper shoots, alternate lower down."
+    },
+    {
+      "fields": ["bipinnate", "terminal_division", "petals", "stamens"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Odd-bipinnate blades. Four tepals, each bearing one sessile stamen."
+    },
+    {
+      "fields": ["division_pairs", "leaflet_pairs"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Illustrated from 8–12 pairs of pinnae and 7–8 pairs of secondary leaflets on the lower pinnae."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "September–February."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoint of 12–18 flowers. The distant display samples a smaller group."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Elongated axillary or terminal raceme."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Twice divided leaf with a terminal division."
     }
   ]
 }

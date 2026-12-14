@@ -18,7 +18,7 @@
   "crown_density": 1.27,
   "foliage": [51, 105, 82],
   "accent": [106, 149, 95],
-  "bloom": ["Winter"],
+  "bloom": ["Spring"],
   "flower": [214, 228, 130],
   "flower_center": [243, 190, 57],
   "flower_scale": 0.53,
@@ -29,9 +29,10 @@
   "fruit": {
     "shape": "Drupe",
     "color": [185, 198, 97],
-    "seasons": ["Autumn"],
+    "seasons": ["Summer", "Autumn"],
     "scale": 1.12,
-    "round": true
+    "round": true,
+    "aspect": 1.15
   },
   "rasgos_max_height_m": 25,
   "rasgos_leaf_habit": "Evergreen",

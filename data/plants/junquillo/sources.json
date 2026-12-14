@@ -1,13 +1,14 @@
 {
   "references": {
     "botany": "https://gefhumedales.mma.gob.cl/wp-content/uploads/2022/06/GUIA_FLORA_COSTERA_23-06-2022.pdf#page=106",
-    "trial": "https://www.odepa.gob.cl/wp-content/uploads/2010/02/Manejo_sostenible_de_praderas.pdf#page=93"
+    "chiloe": "https://bibliotecadigital.mineduc.cl/bitstream/handle/20.500.12365/17410/manual%20cesteria.pdf?isAllowed=y&sequence=1#page=9",
+    "grassland": "https://www.odepa.gob.cl/wp-content/uploads/2010/02/Manejo_sostenible_de_praderas.pdf#page=93"
   },
   "evidence": [
     {
       "fields": ["height_m"],
       "basis": "estimated",
-      "source": "trial",
+      "source": "grassland",
       "notes": "Mature culms at midpoint of 1–1.5 m range in ODEPA grassland guide. Juvenile sizes and spread estimated."
     },
     {
@@ -19,6 +20,18 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "chiloe",
+      "notes": "Chiloé basketry manual, PDF p. 9, Chaiguao. November through February. The September and October preview may be early."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "inferred",
+      "source": "chiloe",
+      "notes": "The profile reports a compact inflorescence and tall, thick culms. The grass rendering category is a display convention. This plant is a rush."
     }
   ]
 }

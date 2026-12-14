@@ -1,13 +1,10 @@
 {
   "references": {
-    "botany": "https://www.mhnv.gob.cl/sites/www.mhnv.gob.cl/files/images/articles-96119_archivo_03.pdf#page=16"
+    "botany": "https://www.mhnv.gob.cl/sites/www.mhnv.gob.cl/files/images/articles-96119_archivo_03.pdf#page=16",
+    "magallanes": "https://repositorioambiental.mma.gob.cl/wp-content/uploads/2019/10/Libro-Colorear.pdf#page=50",
+    "kew": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A402803-1/general-information"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +14,30 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "signature"],
+      "basis": "reported",
+      "source": "magallanes",
+      "notes": "Magallanes flora guide, PDF p. 50. Perennial grass in dense yellowish tufts with folded blades and open panicles."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "kew",
+      "notes": "Kew description. The 6–12 cm lanceolate panicle bears spikelets with 4–6 fertile florets each."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "magallanes",
+      "notes": "December flowering in Magallanes. The summer flag does not imply continuous flowering through February."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "magallanes",
+      "notes": "Magallanes guide, PDF p. 50. The 0.46 m height lies within a reported 0.30–0.60 m culm range. Juvenile sizes are estimates."
     }
   ]
 }

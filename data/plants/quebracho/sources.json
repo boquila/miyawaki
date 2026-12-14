@@ -1,7 +1,9 @@
 {
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/senna-candolleana/",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "flora": "https://florayfauna.udec.cl/senna-candolleana/",
+    "season": "https://www.mhnv.gob.cl/noticias/ciencias-para-pasar-el-invierno-presenta-re-conoce-el-bosque-esclerofilo"
   },
   "evidence": [
     {
@@ -21,9 +23,56 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "fruit.scale", "fruit.color"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "UdeC Chillán, leaves. Midpoint of the reported 8–10 cm for the compound leaf. Other descriptions give smaller leaves."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "season",
+      "notes": "Museo de Historia Natural de Valparaíso, Quebracho. Evergreen."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "season",
+      "notes": "Quebracho section. Winter through early summer flowering and autumn fruit maturation. Summer includes the December overlap."
+    },
+    {
+      "fields": ["leaf_shape", "petals", "fruit.shape", "fruit.round"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Observaciones. Compound leaves, five petals and a cylindrical legume."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "botany",
+      "notes": "Ten staminal organs include four shorter sterile ones. The renderer does not distinguish the staminodes."
+    },
+    {
+      "fields": ["fruit.aspect"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "UdeC describes 8 cm long pods. The display model caps elongation at 5. Width here is schematic."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
+    },
+    {
+      "fields": ["division_pairs", "terminal_division"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Six pairs represent the 6–7 pairs described by Universidad de Concepción. No terminal leaflet."
     }
   ]
 }

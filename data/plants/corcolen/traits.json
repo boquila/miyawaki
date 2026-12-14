@@ -26,7 +26,7 @@
   "bloom": ["Spring", "Summer"],
   "flower_center": [255, 192, 22],
   "flower_scale": 0.76,
-  "inflorescence": "Standard",
+  "inflorescence": "Cyme",
   "petals": 0,
   "stamens": 36,
   "flowers_per_cluster": 5,

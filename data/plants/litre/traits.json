@@ -18,7 +18,7 @@
   "crown_density": 1.14,
   "foliage": [107, 136, 96],
   "accent": [157, 174, 102],
-  "bloom": ["Spring"],
+  "bloom": ["Spring", "Summer"],
   "flower": [226, 213, 105],
   "flower_center": [243, 190, 57],
   "flower_scale": 0.46,
@@ -29,7 +29,7 @@
   "fruit": {
     "shape": "Drupe",
     "color": [238, 231, 203],
-    "seasons": ["Summer"],
+    "seasons": ["Summer", "Autumn"],
     "scale": 0.66,
     "round": true
   },
@@ -37,5 +37,6 @@
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Simple",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Fleshy"
+  "rasgos_fruit": "Fleshy",
+  "leaf_margin": "Undulate"
 }

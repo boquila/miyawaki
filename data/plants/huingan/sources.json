@@ -2,7 +2,8 @@
   "references": {
     "botany": "https://biologia.utalca.cl/icb/?page_id=2220",
     "leaf": "https://www.treesandshrubsonline.org/articles/schinus/schinus-polygama/",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122409"
   },
   "evidence": [
     {
@@ -31,6 +32,54 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Alternate along long shoots. Short shoots can appear whorled."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.round"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Globose drupe, dark to violet when ripe."
+    },
+    {
+      "fields": ["petals", "stamens"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Upper limits of 4–5 petals and 8–9 stamens in male flowers."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "October–December."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ripe fruit display based on January–March. Seasons approximate the most visible period."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Racemose or pseudoracemose."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Narrow blade widening towards the tip. The display approximates the reversed lance shape."
     }
   ]
 }

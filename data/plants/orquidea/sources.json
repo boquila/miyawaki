@@ -4,11 +4,6 @@
   },
   "evidence": [
     {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
-    {
       "fields": ["spread_m"],
       "basis": "estimated",
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
@@ -17,6 +12,36 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "leaf_shape", "signature"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "CORMA, Orquídeas de Chile, p. 48. A perennial with narrow lanceolate leaves borne along the stem and a loose yellow to orange inflorescence."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "illustrative",
+      "source": "botany",
+      "notes": "Alternate places leaves on the flowering stem. Equitant, sheathing leaf bases are approximated. Basal foliage is reduced in the model."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Five is the lower end of the reported five or six showy flowers per inflorescence."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "CORMA, p. 48. October through December. Only December overlaps summer."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "botany",
+      "notes": "CORMA, p. 48. The 0.39 m model is near the upper end of the reported 0.20–0.40 m range. Annual sizes are estimated."
     }
   ]
 }

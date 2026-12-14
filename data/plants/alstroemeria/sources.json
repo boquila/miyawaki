@@ -1,13 +1,10 @@
 {
   "references": {
-    "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-255719_recurso_pdf.pdf#page=1"
+    "botany": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=70",
+    "taxon": "https://www.herbariodigital.cl/catalog/details/1709/",
+    "genus": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=13"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +14,48 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "anther", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "taxon",
+      "notes": "The Chilean vascular plant catalog accepts subsp. splendens. The model specifically represents this taxon."
+    },
+    {
+      "fields": ["habit", "signature"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "CORMA, Alstroemerias Chilenas, PDF p. 70, subsp. splendens. Rhizomatous perennial with pink flowers and elongated yellow guides on the upper inner tepals."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Linear to lanceolate leaves. The model uses the broader form."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Fenología for subsp. splendens. December and January fall in the Chilean summer."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "botany",
+      "notes": "CORMA, PDF p. 70. The 0.65 m flowering profile is within the reported height of up to 0.75 m. Annual growth is illustrative."
+    },
+    {
+      "fields": ["phyllotaxis", "stamens"],
+      "basis": "reported",
+      "source": "genus",
+      "notes": "CORMA genus description, PDF p. 13. Alternate foliage and two whorls of three stamens. Most Chilean species have twisted leaves."
+    },
+    {
+      "fields": ["petals"],
+      "basis": "inferred",
+      "source": "genus",
+      "notes": "The model counts all six tepals, three outer and three inner."
     }
   ]
 }

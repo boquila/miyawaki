@@ -9,8 +9,9 @@
   "fruit": {
     "shape": "Berry",
     "color": [39, 38, 68],
-    "seasons": ["Summer", "Autumn"],
-    "scale": 0.84
+    "seasons": ["Summer"],
+    "scale": 0.84,
+    "calyx": true
   },
   "habit": "Deciduous",
   "architecture": "Open",
@@ -22,10 +23,10 @@
   "leaf_scale": 1.02,
   "crown_density": 0.92,
   "foliage": [124, 170, 84],
-  "accent": [241, 212, 91],
+  "accent": [193, 92, 55],
   "autumn": [234, 139, 47],
   "bloom": ["Spring"],
-  "flower_center": [219, 152, 56],
+  "flower_center": [242, 209, 87],
   "flower_scale": 0.78,
   "inflorescence": "Raceme",
   "petals": 5,
@@ -35,5 +36,7 @@
   "rasgos_leaf_habit": "Deciduous",
   "rasgos_leaf": "Simple",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Fleshy"
+  "rasgos_fruit": "Fleshy",
+  "leaf_margin": "Biserrate",
+  "leaf_underside": [174, 186, 149]
 }

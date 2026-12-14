@@ -2,14 +2,28 @@
   "references": {
     "botany": "https://www.curriculumnacional.cl/614/articles-255506_recurso_pdf.pdf#page=1",
     "portrait": "https://fundacionphilippi.cl/wp-content/uploads/2018/10/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo1.pdf#page=56",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "leaves": "https://repositorioambiental.mma.gob.cl/wp-content/uploads/2019/10/Libro-Colorear.pdf#page=48",
+    "southern": "https://www.soloexpediciones.com/_files/ugd/4f1fc5_5b63890df12d4c228e9e6286b424b97a.pdf#page=11"
   },
   "evidence": [
     {
-      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "fields": ["rasgos_max_height_m", "rasgos_pollination", "rasgos_fruit"],
       "basis": "reported",
       "source": "rasgos",
       "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["rasgos_leaf"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Rasgos-CL Leaf_organization_1 aggregate. Low agreement (66.7% across 3 records). Check the underlying records and local observations before applying this category."
+    },
+    {
+      "fields": ["rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Rasgos-CL Leaf_habit aggregate. Low agreement (66.7% across 9 records). Check the underlying records and local observations before applying this category."
     },
     {
       "fields": ["height_m"],
@@ -22,9 +36,38 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "autumn", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "autumn", "flower_center", "flower_scale", "fruit.color", "fruit.scale", "leaf_underside"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "leaves",
+      "notes": "MMA, PDF p. 48. Midpoint of 3–5 cm. The lower lobes can subdivide."
+    },
+    {
+      "fields": ["leaf_shape", "leaf_margin", "inflorescence", "fruit.shape", "fruit.calyx"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Three-lobed blades with doubly serrate edges, hanging racemes and dark berries with a persistent dry calyx. Reddish sepals extend beyond the shorter yellow petals."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "inferred",
+      "source": "southern",
+      "notes": "CONAF guide, PDF p. 11. Deciduous form with alternate leaves, consistent with Rasgos-CL. The school guide describes an evergreen habit. Preserve this discrepancy for regional review."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Spring flowering and summer berry maturity. Persistence after maturity is uncertain."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
     }
   ]
 }

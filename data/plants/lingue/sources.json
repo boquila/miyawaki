@@ -3,7 +3,8 @@
     "botany": "https://biologia.utalca.cl/icb/?page_id=2205",
     "leaf": "https://www.chilebosque.cl/fac/fac_persea_lingue.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "trial": "https://revista.infor.cl/index.php/infor/article/download/521/528/581#page=11"
+    "trial": "https://revista.infor.cl/index.php/infor/article/download/521/528/581#page=11",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122369"
   },
   "evidence": [
     {
@@ -19,16 +20,16 @@
       "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
     },
     {
-      "fields": ["observations[0].year", "observations[0].height_m"],
+      "fields": ["observations[0].year", "observations[0].height_m", "observations[0].collar_mm", "height_m[5]"],
       "basis": "measured",
       "source": "trial",
-      "notes": "Cañete, 130 cm³ nursery containers under mesh, 1 m spacing. Measurement retains an extra digit."
+      "notes": "Cañete, tables 4–5. 43 survivors in the 130 cm³ nursery container, 1 × 1 m spacing, mesh treatment. Height units follow the text (cm) despite the table heading (m)."
     },
     {
       "fields": ["height_m"],
       "basis": "estimated",
       "source": "trial",
-      "notes": "Cañete trial, INFOR 2019, table 4. Mean 1.18 m after five years under mesh at 1 m spacing. Linear projection. Width estimated."
+      "notes": "Assumed 0.49 m planting height. Interpolate to the 1.183 m mean in year five, then extend the slope. Other heights rounded to cm."
     },
     {
       "fields": ["spread_m"],
@@ -39,6 +40,48 @@
       "fields": ["bark", "bark_accent", "leaf_underside", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["petals", "stamens", "fruit.shape"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Six tepals, nine stamens and an oval drupe."
+    },
+    {
+      "fields": ["fruit.aspect"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midrange length 13.5 mm divided by midrange diameter 7.5 mm."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "September–January."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Fruit ripens from March. Seasons approximate the most visible period."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Axillary panicles."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Elliptic to nearly round blade."
     }
   ]
 }

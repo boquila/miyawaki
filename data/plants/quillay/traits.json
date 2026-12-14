@@ -28,7 +28,7 @@
   "flower": [255, 247, 220],
   "flower_center": [237, 212, 120],
   "flower_scale": 0.72,
-  "inflorescence": "Star",
+  "inflorescence": "Corymb",
   "floral_detail": "Stellate",
   "petals": 5,
   "stamens": 10,

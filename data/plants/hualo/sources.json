@@ -5,9 +5,10 @@
     "leaf": "https://www.treesandshrubsonline.org/articles/nothofagus/nothofagus-glauca/",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://reforestemos.org/wp-content/uploads/2025/10/2018-11monitoreo-pantanillo.pdf#page=27",
-    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf",
+    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf#page=7",
     "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
-    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez"
+    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122361"
   },
   "evidence": [
     {
@@ -32,7 +33,7 @@
       "fields": ["height_m[0]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "First season mean less first increment, rounded to cm."
+      "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
       "fields": ["observations[1].year", "observations[1].height_m", "observations[1].collar_mm", "height_m[4]"],
@@ -61,6 +62,24 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "autumn"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Alternate through subopposite leaves."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate blade with a slightly heart-shaped base."
     }
   ]
 }

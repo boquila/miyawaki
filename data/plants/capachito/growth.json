@@ -1,4 +1,5 @@
 {
   "height_m": [0.07, 0.11, 0.14, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15],
-  "spread_m": [0.09, 0.13, 0.16, 0.18, 0.2, 0.22, 0.23, 0.24, 0.25, 0.25, 0.25]
+  "spread_m": [0.09, 0.13, 0.16, 0.18, 0.2, 0.22, 0.23, 0.24, 0.25, 0.25, 0.25],
+  "growth_source": "Magallanes guide, PDF p. 52. A 10 cm scape supports the flower. The 15 cm total envelope and its age sequence are illustrative."
 }

@@ -4,7 +4,9 @@
     "leaf": "https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/10830/18528.pdf?sequence=1#page=32",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://reforestemos.org/wp-content/uploads/2025/10/2018-11monitoreo-pantanillo.pdf#page=27",
-    "water": "https://www.mdpi.com/1999-4907/17/9/1027"
+    "water": "https://www.mdpi.com/1999-4907/17/9/1027",
+    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf#page=7",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122333"
   },
   "evidence": [
     {
@@ -29,13 +31,13 @@
       "fields": ["height_m[0]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "First season mean less first increment, rounded to cm."
+      "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
       "fields": ["water_response.dry[0]"],
       "basis": "estimated",
       "source": "water",
-      "notes": "Annual growth fractions derived from study results. A null uses the shared fallback. See docs/establishment.md."
+      "notes": "Forests 17(9), Table 2. Pooled first-year irrigation effect on height was nonsignificant. Survival and diameter differed. A neutral proxy, not a local no-water recommendation."
     },
     {
       "fields": ["height_m"],
@@ -52,6 +54,48 @@
       "fields": ["bark", "bark_accent", "leaf_vein", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["observations[1].year", "observations[1].height_m"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2018 planting at 2,500/ha, 2021 monitoring. Mean height 50 cm, collar 8.1 mm, survival 63%. Separate cohort shown for height comparison only."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["petals", "stamens", "fruit.shape", "leaf_margin"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Male flower with five petals and ten stamens. Wavy leaf edge, pale compressed drupe."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "September–December."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ripe fruit display based on February–March, with fruit persisting on the tree. Seasons approximate the most visible period."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Axillary panicles."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Oval to obovate blade."
     }
   ]
 }

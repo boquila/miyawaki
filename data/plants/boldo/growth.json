@@ -1,7 +1,7 @@
 {
   "growth": {
-    "nursery_branches": 4,
-    "branches_per_year": 1.5,
+    "nursery_branches": 2,
+    "branches_per_year": 2,
     "branch_life_years": 11,
     "leaf_length_cm": 3.75,
     "leaf_width_cm": 2.25,
@@ -17,10 +17,11 @@
   "observations": [
     {
       "year": 3,
-      "height_m": 0.44
+      "height_m": 0.44,
+      "collar_mm": 16.6
     }
   ],
-  "growth_source": "El Yali trial, INFOR. Inferred 0.17 m stock to 0.44 m tall and 0.29 m across at year 3. Linear extrapolation thereafter.",
+  "growth_source": "INFOR, El Yali shade trial, section 3.1. Mean height 44 cm, crown 29 cm and root collar 16.6 mm at year 3. Later years extrapolated.",
   "water_response": {
     "dry": [1, null],
     "source": "Forests 2026 17(9) 1027, Table 2, pooled null"

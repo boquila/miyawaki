@@ -1,7 +1,9 @@
 {
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/escallonia-rubra-var-rubra/",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=158",
+    "revision": "https://www.chlorischile.cl/27-1-web/Penneckamp-Escallonia_rubra.pdf#page=8"
   },
   "evidence": [
     {
@@ -24,6 +26,30 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "revision",
+      "notes": "Penneckamp, Table 1. Midpoints of 2–5 × 1.5–2.5 cm for var. rubra. Other varieties differ."
+    },
+    {
+      "fields": ["leaf_shape", "leaf_margin"],
+      "basis": "inferred",
+      "source": "revision",
+      "notes": "Table 1. Ovate form and double-serrated form selected within var. rubra."
+    },
+    {
+      "fields": ["habit", "petals"],
+      "basis": "reported",
+      "source": "guide",
+      "notes": "PDF p. 158. Evergreen shrub with flowers of five red, pink or rarely white petals."
+    },
+    {
+      "fields": ["inflorescence", "bloom"],
+      "basis": "inferred",
+      "source": "guide",
+      "notes": "Tube represents the distally opening corolla, with short terminal clusters. Main flowering season in spring and summer, occasional flowers outside it."
     }
   ]
 }

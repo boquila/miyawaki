@@ -41,6 +41,8 @@ GALLERY = {
     "nalca": ("plant:nalca", "Summer", False),
     "litre": ("plant:litre", "Summer", False),
     "algarrobo": ("plant:algarrobo", "Summer", False),
+    "orchid": ("plant:orquidea", "Spring", False),
+    "boldo": ("plant:boldo", "Winter", False),
     "patagua": ("plant:patagua", "Spring", False),
     "site": ("site", "Spring", False),
     "dense": ("dense", "Spring", False),

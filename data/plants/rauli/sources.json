@@ -6,7 +6,8 @@
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://www.scielo.cl/pdf/bosque/v24n3/Art02.pdf#page=7",
     "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
-    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez"
+    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122357"
   },
   "evidence": [
     {
@@ -31,7 +32,7 @@
       "fields": ["observations[0].year", "observations[0].height_m", "height_m[10]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "Approximate mean of reported stand or plot means. See docs/growth-research.md."
+      "notes": "Bosque 24(3), table 5. Unweighted mean in m of four open-field plot means (7.62, 8.21, 8.9, 9.1). Extra digits retain arithmetic only. Diameter at breast height cannot calibrate the root collar."
     },
     {
       "fields": ["height_m"],
@@ -48,6 +49,36 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "autumn"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["leaf_margin"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Undulating, finely serrate margin."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "October–December."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Regular longitudinal cracks on a smooth dark grey background."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate-oblong to ovate-lanceolate blade."
     }
   ]
 }

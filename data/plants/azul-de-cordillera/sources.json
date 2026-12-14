@@ -1,13 +1,10 @@
 {
   "references": {
-    "botany": "https://fundacionphilippi.cl/catalogo/tecophilaea-cyanocrocus/"
+    "botany": "https://fundacionphilippi.cl/catalogo/tecophilaea-cyanocrocus/",
+    "kew": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A285875-2/general-information",
+    "field": "https://www.chlorischile.cl/tecophilaea%202016-web/tecophilaea%20web%202016.htm"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +14,30 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["petals", "stamens", "signature"],
+      "basis": "reported",
+      "source": "kew",
+      "notes": "Kew description, Leaves and Flowers. Six perianth segments, three fertile and three sterile stamens. Two or three flat or channelled leaves per corm."
+    },
+    {
+      "fields": ["floral_detail", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "The model shows one funnel-shaped bloom per stalk. Fundación R.A. Philippi reports one or two."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "field",
+      "notes": "Chloris Chilensis, 2016, Santiago foothills. Spring flowering in the field, with fruit by a November revisit."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "kew",
+      "notes": "Kew reports a bare scape up to 8 cm and a flower about 4 cm long. The 12 cm envelope combines both dimensions. Juvenile sizes are estimates."
     }
   ]
 }

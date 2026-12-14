@@ -25,6 +25,35 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "CORMA, PDF p. 134. Representative 6 × 3 cm elliptic blades. No sample mean reported."
+    },
+    {
+      "fields": ["habit", "phyllotaxis", "leaf_shape"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Evergreen, opposite glossy leathery leaves with spine-tipped teeth."
+    },
+    {
+      "fields": ["flowers_per_cluster", "stamens", "inflorescence", "fruit.shape"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Axillary solitary tubes, red externally and yellow inside. Five stamens and a round yellow berry."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Summer flowering, followed by fruit in March, early autumn."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
     }
   ]
 }

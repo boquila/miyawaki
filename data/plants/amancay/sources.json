@@ -1,14 +1,10 @@
 {
   "references": {
     "botany": "https://gefhumedales.mma.gob.cl/wp-content/uploads/2022/06/GUIA_FLORA_COSTERA_23-06-2022.pdf#page=94",
-    "portrait": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=39"
+    "portrait": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=39",
+    "genus": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=13"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -18,6 +14,48 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "anther", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "signature"],
+      "basis": "reported",
+      "source": "portrait",
+      "notes": "CORMA, Alstroemerias Chilenas, Amancay, p. 74. Rhizomatous perennial. The illustration uses one of the orange forms."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "portrait",
+      "notes": "The nearest available category approximates the oblanceolate blade with a twisted petiole."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "portrait",
+      "notes": "CORMA, p. 74, Fenología. December through March. Only March overlaps the autumn preview."
+    },
+    {
+      "fields": ["flowers_per_cluster", "lower_tepal_marks"],
+      "basis": "illustrative",
+      "source": "portrait",
+      "notes": "A simplified spray represents an inflorescence with 2–6 rays. The lower inner tepal carries a few short streaks. Mark count is schematic."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "portrait",
+      "notes": "CORMA, p. 74. The 0.85 m flowering height falls in the ordinary 0.30–0.90 m range. Timing and juvenile heights are estimates."
+    },
+    {
+      "fields": ["phyllotaxis", "stamens"],
+      "basis": "reported",
+      "source": "genus",
+      "notes": "CORMA genus description, PDF p. 13. Alternate foliage and two whorls of three stamens. Most Chilean species have twisted leaves."
+    },
+    {
+      "fields": ["petals"],
+      "basis": "inferred",
+      "source": "genus",
+      "notes": "The model counts all six tepals, three outer and three inner."
     }
   ]
 }

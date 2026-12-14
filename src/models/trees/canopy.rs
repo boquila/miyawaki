@@ -300,12 +300,15 @@ impl Tree<'_> {
             );
             return;
         }
-        let count = s.flowers_per_cluster.unwrap_or(2).clamp(1, 8);
+        let count = s
+            .flowers_per_cluster
+            .unwrap_or(2)
+            .clamp(1, if m.close { 16 } else { 8 });
         let n = s.petals.unwrap_or(5).clamp(3, 10);
         let center = s.flower_center.unwrap_or([252, 182, 57]);
         let axis = match s.inflorescence {
             Inflorescence::Pendant => -V::Y,
-            Inflorescence::Spike | Inflorescence::Raceme => V::Y,
+            Inflorescence::Spike | Inflorescence::Raceme | Inflorescence::Corymb => V::Y,
             _ => axis,
         };
         let v = axis.cross(u);
@@ -348,7 +351,19 @@ impl Tree<'_> {
                 }
                 continue;
             }
+            // Lower pedicels in a corymb reach the same plane as the terminal flower.
             let base = match s.inflorescence {
+                Inflorescence::Corymb => {
+                    let flower = tip + (axis * 2.4 + ray(theta) * (i as f32).sqrt() * 1.6) * size;
+                    let node = tip + axis * size * if i == 0 { 0. } else { 1.8 * (1. - t) };
+                    if m.close {
+                        limb(m, node, flower, size * 0.085, size * 0.056, 3, s.foliage);
+                    } else {
+                        let side = ray(theta + TAU * 0.25) * size * 0.085;
+                        m.tri(node - side, node + side, flower, s.foliage);
+                    }
+                    flower
+                }
                 Inflorescence::Tube => {
                     let p = tip + (axis * 1.67 + ray(theta) * 1.39) * size;
                     let side = ray(theta + TAU * 0.25) * size * 0.33;
@@ -376,7 +391,12 @@ impl Tree<'_> {
                 }
                 _ => tip + (axis * 0.28 + ray(theta) * (i as f32).sqrt() * 1.08) * size,
             };
-            if m.close && !matches!(s.inflorescence, Inflorescence::Tube | Inflorescence::Spike) {
+            if m.close
+                && !matches!(
+                    s.inflorescence,
+                    Inflorescence::Tube | Inflorescence::Spike | Inflorescence::Corymb
+                )
+            {
                 let node = if matches!(
                     s.inflorescence,
                     Inflorescence::Raceme | Inflorescence::Panicle
@@ -422,7 +442,11 @@ impl Tree<'_> {
             if m.close
                 && matches!(
                     s.inflorescence,
-                    Inflorescence::Standard | Inflorescence::Star
+                    Inflorescence::Standard
+                        | Inflorescence::Star
+                        | Inflorescence::Corymb
+                        | Inflorescence::Cyme
+                        | Inflorescence::Umbel
                 )
             {
                 for j in 0..n {

@@ -21,6 +21,7 @@ pub(in super::super) fn shrub(
     let cohorts = Cohorts::new(year, rng);
     let y = UP * h;
     let twiggy = matches!(s.leaf_shape, LeafShape::Linear | LeafShape::Scale);
+    let blade_ratio = s.growth.leaf_width_cm.map(|_| s.blade_ratio(0.));
     let (canes, base, fork, outward, mass) = match s.architecture {
         // Number of canes, basal spread, fork height, fork spread, clump size.
         MultiStem => (11, 0.22, 0.28, 0.46, 0.105),
@@ -228,13 +229,19 @@ pub(in super::super) fn shrub(
                 let tip = (tip * vec3(1., 0., 1.)).clamp_length_max(crown_radius * 1.04)
                     + UP * tip.y.min(h * 1.004);
                 let width = UP.cross(d) * r * length * if twiggy { 0.52 } else { 0.395 };
-                if m.close && !compound {
-                    let width = width
-                        * match s.leaf_shape {
-                            LeafShape::Lanceolate => 0.63,
-                            LeafShape::Linear | LeafShape::Needle => 0.26,
-                            _ => 1.,
-                        };
+                if m.close {
+                    // The dimensions describe the blade alone, excluding the petiole.
+                    let blade_fraction = if s.petiole.is_some() { 0.8 } else { 1. };
+                    let width = if let Some(ratio) = blade_ratio {
+                        UP.cross(d) * tip.distance(b) * blade_fraction * ratio
+                    } else {
+                        width
+                            * match s.leaf_shape {
+                                LeafShape::Lanceolate => 0.63,
+                                LeafShape::Linear | LeafShape::Needle => 0.26,
+                                _ => 1.,
+                            }
+                    };
                     let root = if let Some(color) = s.petiole {
                         let joint = b.lerp(tip, 0.2);
                         let girth = width.length() * 0.047;
@@ -243,7 +250,11 @@ pub(in super::super) fn shrub(
                     } else {
                         b
                     };
-                    crate::models::leaves::blade(m, s, root, tip, width, c);
+                    if compound {
+                        crate::models::leaves::draw_compound(m, s, root, tip - root, width, c);
+                    } else {
+                        crate::models::leaves::blade(m, s, root, tip, width, c);
+                    }
                     continue;
                 }
                 leaf(m, s.leaf_shape, b, tip, width, c);

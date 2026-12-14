@@ -16,11 +16,12 @@
   "accent": [91, 126, 255],
   "anther": [253, 195, 32],
   "winter_retention": 0.18,
-  "bloom": ["Spring"],
+  "bloom": ["Spring", "Summer"],
   "flower_center": [255, 245, 204],
   "flower_scale": 0.88,
   "inflorescence": "Star",
   "petals": 6,
   "stamens": 6,
-  "flowers_per_cluster": 5
+  "flowers_per_cluster": 5,
+  "autumn_retention": 0.2
 }

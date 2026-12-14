@@ -9,14 +9,14 @@
   "habit": "Evergreen",
   "architecture": "Open",
   "bark_pattern": "Smooth",
-  "bark": [130, 105, 71],
+  "bark": [130, 121, 108],
   "phyllotaxis": "Opposite",
   "leaf_shape": "Lanceolate",
   "leaf_teeth": 11,
   "leaf_scale": 1.36,
   "crown_density": 0.91,
   "foliage": [100, 131, 78],
-  "leaf_underside": [173, 158, 111],
+  "leaf_underside": [176, 180, 158],
   "accent": [248, 138, 16],
   "bloom": ["Spring", "Summer"],
   "flower_center": [255, 178, 24],
@@ -30,5 +30,6 @@
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Simple",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "leaf_vein": [175, 187, 115]
 }

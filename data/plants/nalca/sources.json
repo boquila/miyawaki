@@ -1,13 +1,11 @@
 {
   "references": {
-    "botany": "https://colegiodearqueologos.cl/wp-content/uploads/2017/11/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo.pdf#page=92"
+    "botany": "https://colegiodearqueologos.cl/wp-content/uploads/2017/11/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo.pdf#page=92",
+    "flora": "https://www.nzflora.info/factsheet/taxon/Gunnera-tinctoria.html",
+    "season": "https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/32735/32735.pdf?isAllowed=y&sequence=1#page=69",
+    "winter": "https://metadatos.mma.gob.cl/sinia/Documento_Fichas.pdf#page=46"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +15,30 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["leaf_shape", "inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora of New Zealand, description. Five to seven major lobes and stout prickly petioles. Dense, tiny flowers in a panicle."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "season",
+      "notes": "INFOR, section 6.10. Flowering October through December. Only December overlaps summer."
+    },
+    {
+      "fields": ["winter_retention"],
+      "basis": "illustrative",
+      "source": "winter",
+      "notes": "Frost can destroy exposed foliage. The low winter factor represents the resting plant in a frosty site. Mild sites can retain leaves."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "botany",
+      "notes": "Chilean field guide, PDF p. 92. A mature plant can reach 2 m. The modeled path to 1.93 m assumes ample moisture."
     }
   ]
 }

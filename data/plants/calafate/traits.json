@@ -33,5 +33,7 @@
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Simple",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Fleshy"
+  "rasgos_fruit": "Fleshy",
+  "twig_bark": [136, 63, 64],
+  "leaf_margin": "Revolute"
 }

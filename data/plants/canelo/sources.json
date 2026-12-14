@@ -5,7 +5,9 @@
     "leaf": "https://www.chilebosque.cl/fac/fac_drimys_winteri.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://www.scielo.cl/pdf/rchnat/v82n2/art02.pdf#page=7",
-    "maturity": "https://fundacionalerce3000.com/wp-content/uploads/2026/07/Informe-Practica-Profesional-Jesus-Maturana.pdf#page=18"
+    "maturity": "https://fundacionalerce3000.com/wp-content/uploads/2026/07/Informe-Practica-Profesional-Jesus-Maturana.pdf#page=18",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122290",
+    "calendar": "https://biblioteca.inia.cl/server/api/core/bitstreams/9fa904bc-4585-4f9b-8b1e-f70bc5d722fe/content#page=15"
   },
   "evidence": [
     {
@@ -41,6 +43,48 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "leaf_underside", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["inflorescence", "fruit.shape"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Umbels or single flowers. Individual fruits are dark ovoid berries."
+    },
+    {
+      "fields": ["petals"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative within a 6–15 petal range."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Thick, soft, smooth bark."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "INIA bulletin 455. Spring bloom and ripe berries in March and April."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate-oblong to elliptic blade. Tapered base simplified."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "The flora describes numerous stamens. The exact count is a display choice."
     }
   ]
 }

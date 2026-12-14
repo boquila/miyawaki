@@ -4,7 +4,8 @@
     "portrait": "https://www.treesandshrubsonline.org/articles/araucaria/araucaria-araucana/",
     "leaf": "https://www.chilebosque.cl/tree/araucaria_araucana.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "trial": "https://rchn.biologiachile.cl/pdfs/2000/3/Lusk_%26_Le-Quesne_2000.pdf"
+    "trial": "https://rchn.biologiachile.cl/pdfs/2000/3/Lusk_%26_Le-Quesne_2000.pdf",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122237"
   },
   "evidence": [
     {
@@ -39,7 +40,31 @@
       "fields": ["growth.whorl_interval_years"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "Average for sun-grown juveniles in Nahuelbuta, table 1. Transfer to nursery stock is assumed."
+      "notes": "Lusk & Le-Quesne (2000), table 1. Sun-grown juveniles in Nahuelbuta averaged 2.1 years between whorls. Shade-grown trees averaged 2.6. Transfer to nursery stock is assumed."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "The app represents spiral leaves as alternate and treats branch whorls separately."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Deep cracks between thick plates. The mesh simplifies their polygonal outlines."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Rigid, overlapping pointed leaves. The spiny outline emphasizes the tip."
     }
   ]
 }

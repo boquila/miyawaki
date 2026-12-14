@@ -1,7 +1,8 @@
 {
   "references": {
     "botany": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Eucryphia_glutinosa.pdf#page=1",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "simbio": "https://simbio.mma.gob.cl/Especies/VistaImpresion/10014"
   },
   "evidence": [
     {
@@ -24,6 +25,42 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "autumn", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "simbio",
+      "notes": "Descripción. Midpoint for the whole compound leaf, 5–9 × 2–4 cm. Each leaf has 3–5 leaflets."
+    },
+    {
+      "fields": ["bark_pattern", "habit", "phyllotaxis", "leaf_shape"],
+      "basis": "reported",
+      "source": "simbio",
+      "notes": "Smooth reddish brown bark and opposite deciduous leaves with toothed leaflets. Can grow as a small tree."
+    },
+    {
+      "fields": ["petals", "flowers_per_cluster"],
+      "basis": "reported",
+      "source": "simbio",
+      "notes": "Solitary flowers have four white petals and numerous long stamens."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "simbio",
+      "notes": "The account specifies numerous stamens. The exact count is a display choice."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "MMA assessment, p. 1. December–February, summer in Chile."
+    },
+    {
+      "fields": ["division_pairs", "terminal_division"],
+      "basis": "inferred",
+      "source": "simbio",
+      "notes": "Two lateral pairs and a terminal leaflet represent the five-leaflet form. Three also occur."
     }
   ]
 }

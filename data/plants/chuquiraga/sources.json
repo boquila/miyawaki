@@ -1,7 +1,9 @@
 {
   "references": {
     "botany": "https://bibliotecadigital.ciren.cl/bitstream/handle/20.500.13082/33300/GUIA-Flora-y-Fauna.pdf#page=157",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "flora": "https://revistaecociencias.cl/wp-content/uploads/2020/10/222-BOOK-Aromas-flora-Chile_compressed-1.pdf#page=174",
+    "heads": "https://fundacionphilippi.cl/catalogo/chuquiraga-oppositifolia/"
   },
   "evidence": [
     {
@@ -24,6 +26,30 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Aromas de la flora nativa de Chile, p. 346. Midpoint of blades 1–2 × 0.3–0.6 cm. Spine lengths excluded."
+    },
+    {
+      "fields": ["habit", "phyllotaxis", "thorn_count", "apiculate"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Evergreen. Opposite decussate leaves with a prickly tip and a pair of axillary spines."
+    },
+    {
+      "fields": ["flowers_per_cluster", "petals"],
+      "basis": "inferred",
+      "source": "heads",
+      "notes": "One solitary head per modeled tip. Five teeth on each tubular floret. The number of florets within a head is not modeled."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "illustrative",
+      "source": "heads",
+      "notes": "Upright bud proxy for a capitulum with pointed overlapping yellow bracts. No true spike."
     }
   ]
 }

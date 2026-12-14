@@ -29,7 +29,7 @@
   "fruit": {
     "shape": "Drupe",
     "color": [71, 40, 82],
-    "seasons": ["Summer", "Autumn"],
+    "seasons": ["Autumn"],
     "scale": 0.76
   },
   "rasgos_max_height_m": 20,

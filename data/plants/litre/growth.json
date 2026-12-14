@@ -10,9 +10,13 @@
       "year": 1,
       "height_m": 0.32,
       "collar_mm": 4.5
+    },
+    {
+      "year": 3,
+      "height_m": 0.5
     }
   ],
-  "growth_source": "Pantanillos, 2,500 plants/ha. First-season height and collar diameter. Later growth and all widths estimated.",
+  "growth_source": "Pantanillos. First season height and collar from 2017 stock. Year 3 shows a separate 2018 planting for comparison. Later growth and widths estimated.",
   "water_response": {
     "dry": [1, null],
     "source": "Forests 2026 17(9) 1027, Table 2, pooled null"

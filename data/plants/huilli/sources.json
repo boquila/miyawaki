@@ -1,13 +1,10 @@
 {
   "references": {
-    "botany": "https://fundacionphilippi.cl/catalogo/leucocoryne-ixioides/"
+    "botany": "https://fundacionphilippi.cl/catalogo/leucocoryne-ixioides/",
+    "size": "https://www.codelco.com/prontus_codelco/site/docs/20150123/20150123115259/ec_67_enero_2015.pdf#page=13",
+    "genus": "https://chlorischile.cl/Monocotiledoneas/leucocoryne.htm"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -19,10 +16,28 @@
       "notes": "Display colors and scale settings."
     },
     {
-      "fields": ["inflorescence", "stamens"],
+      "fields": ["petals", "stamens", "leaf_shape"],
       "basis": "reported",
       "source": "botany",
-      "notes": "Umbel with three fertile stamens. Three sterile staminodes are excluded from the count."
+      "notes": "Fundación R.A. Philippi, Observaciones. Narrow blades, six tepals and three fertile stamens. Three sterile staminodes are excluded from the count."
+    },
+    {
+      "fields": ["habit", "inflorescence"],
+      "basis": "reported",
+      "source": "size",
+      "notes": "Huilli profile, PDF p. 13. Perennial bulb with flowers held in umbels."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "estimated",
+      "source": "genus",
+      "notes": "Chloris Chile gives September–October as the usual period for the genus. Verify locally for this population."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "size",
+      "notes": "Huilli profile, PDF p. 13. The upper end of a 15–35 cm range includes flowering stems. The juvenile path to this height is illustrative."
     }
   ]
 }

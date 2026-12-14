@@ -4,7 +4,8 @@
     "leaf": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2022/09/Crinodendron_patagua_18RCE_PAC.pdf#page=1",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2023/01/Crinodendron_patagua_18RCE_FINAL.pdf#page=2",
-    "maturity": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2023/01/Crinodendron_patagua_18RCE_FINAL.pdf#page=2"
+    "maturity": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2023/01/Crinodendron_patagua_18RCE_FINAL.pdf#page=2",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122274"
   },
   "evidence": [
     {
@@ -40,6 +41,48 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "The model shows opposite leaves. Alternate leaves also occur."
+    },
+    {
+      "fields": ["petals", "flowers_per_cluster"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Five three-toothed petals on a solitary axillary flower."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Lower limit of 15–18 stamens."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "October–December."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Grey bark with irregular cracks."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Oblong or oval-oblong blade, usually blunt."
     }
   ]
 }

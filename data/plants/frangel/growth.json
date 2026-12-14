@@ -3,6 +3,7 @@
     "leaf_length_cm": 6.5,
     "leaf_width_cm": 0.75
   },
-  "height_m": [0.31, 0.4, 0.55, 0.7, 0.89, 1.08, 1.27, 1.49, 1.72, 1.94, 2.16],
-  "spread_m": [0.18, 0.27, 0.41, 0.54, 0.7, 0.85, 1.01, 1.2, 1.4, 1.59, 1.78]
+  "height_m": [0.31, 0.3472, 0.3844, 0.4216, 0.4588, 0.496, 0.5332, 0.5704, 0.6076, 0.6448, 0.682],
+  "spread_m": [0.18, 0.234, 0.287, 0.325, 0.361, 0.39, 0.424, 0.459, 0.495, 0.528, 0.562],
+  "growth_source": "Lagunillas, Simiente 83, pp. 62–63. Illustrative annual gain 3.72 cm from natural regeneration aged 8–22 years. Transfer to planted stock is uncertain. Width estimated."
 }

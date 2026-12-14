@@ -18,7 +18,7 @@
   "crown_density": 0.89,
   "foliage": [126, 147, 79],
   "accent": [178, 184, 106],
-  "bloom": ["Spring"],
+  "bloom": ["Spring", "Summer"],
   "flower": [255, 243, 187],
   "flower_center": [243, 190, 57],
   "flower_scale": 0.48,

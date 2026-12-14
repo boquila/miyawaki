@@ -31,7 +31,7 @@ pub(in super::super) fn flower(
         return;
     }
     let lateral = s.phyllotaxis != Phyllotaxis::Basal;
-    let count = if kind == Lily && lateral {
+    let count = if matches!(kind, Lily | Orchid) && lateral {
         0
     } else {
         (s.crown_density * 23.).clamp(7., 48.) as usize
@@ -211,6 +211,12 @@ pub(in super::super) fn flower(
                 Raceme => 4,
                 Lily if i >= stems => 7,
                 Lily => (13. * s.crown_density).round().clamp(6., 20.) as usize,
+                Orchid => {
+                    // A single leafy axis. Unfold additional stem leaves instead of
+                    // adding a basal rosette as the plant matures.
+                    let capacity = (17. * s.crown_density).round().clamp(5., 12.) as usize;
+                    capacity.min(2 + (year.max(0.) * 0.8) as usize)
+                }
                 _ => 13,
             };
             for k in 0..leaves {
@@ -222,7 +228,14 @@ pub(in super::super) fn flower(
                 } else {
                     radial(phase + a + i as f32)
                 };
-                let tip = b + dir * r * (0.52 - 0.21 * u) + y * 0.106;
+                let reach = if kind == Orchid {
+                    // The lower stem leaves set the spread, with shorter blades
+                    // above them as the stem approaches the flowering spike.
+                    1. - 0.63 * k as f32 / (leaves - 1) as f32
+                } else {
+                    0.52 - 0.21 * u
+                };
+                let tip = b + dir * r * reach + y * 0.106;
                 let w = UP.cross(dir) * s.leaf_scale * r * 0.114;
                 let color = shade(s.foliage, 0.85 + 0.32 * u);
                 if kind == Lily {
@@ -548,6 +561,26 @@ fn corolla(m: &mut Mesh, s: &Seasonal<'_>, root: Vec3, d: Vec3, r: f32, c: Color
                 );
             }
         }
+    }
+    if kind == Orchid {
+        let tip = root + (normal * 0.48 + up * 0.25) * r;
+        limb(
+            m,
+            root,
+            tip,
+            r * 0.113,
+            r * 0.092,
+            if m.close { 6 } else { 3 },
+            core,
+        );
+        bud(
+            m,
+            tip - normal * r * 0.1,
+            tip + normal * r * 0.15,
+            r * 0.117,
+            c,
+        );
+        return;
     }
     let count = s.stamens.unwrap_or(n).min(if m.close { 48 } else { 12 });
     let pollen = s

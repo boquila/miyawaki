@@ -1,13 +1,9 @@
 {
   "references": {
-    "botany": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Puya_chilensis_P07.pdf#page=1"
+    "botany": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Puya_chilensis_P07.pdf#page=1",
+    "garden": "https://medgardenchile.wixsite.com/mg-chile/single-post/chagual"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +13,36 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["phyllotaxis", "stamens", "signature"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "MMA species profile, p. 1. Spiny rosettes, yellow-green flowers with six stamens and a sterile tip on each raceme."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "September–November, especially in the north. Poor winter rains can suppress flowering. The design assumes sufficient moisture."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "source": "garden",
+      "notes": "Four years is an early horticultural scenario for nursery stock. Stock age, site conditions and the interval to flowering can vary substantially."
+    },
+    {
+      "fields": ["inflorescence", "petals", "flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "botany",
+      "notes": "Rosette draws a branched panicle. The three showy inner tepals form a tube. The cluster setting controls rendered branches. Actual racemes may carry 15–25 flowers each."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "botany",
+      "notes": "MMA, p. 1. The 3.01 m flowering envelope is near the lower end of a 2–3 m scape plus a 1 m panicle. The year of attainment is assumed."
     }
   ]
 }

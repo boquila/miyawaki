@@ -1,4 +1,5 @@
 {
   "height_m": [0.13, 0.25, 0.32, 0.35, 0.36, 0.36, 0.36, 0.36, 0.36, 0.36, 0.36],
-  "spread_m": [0.12, 0.17, 0.22, 0.26, 0.29, 0.31, 0.33, 0.34, 0.35, 0.36, 0.37]
+  "spread_m": [0.12, 0.17, 0.22, 0.26, 0.29, 0.31, 0.33, 0.34, 0.35, 0.36, 0.37],
+  "growth_source": "Flores del desierto de Chile, PDF p. 27, Rhodophiala bagnoldii. The 0.36 m model is within a 0.15–0.60 m range. Timing assumes favorable rainfall."
 }

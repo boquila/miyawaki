@@ -184,7 +184,7 @@ impl Layout {
         // Mature trees retain more annual wood. Gradually switch the outer
         // part of the foreground to the middle detail level on large sites.
         // Keep close studies, picking indices and the underlying stand intact.
-        let detailed = (165. / (1. + (year - 10.).max(0.) * 0.08)) as usize;
+        let detailed = (165. / (1. + (year - 10.).max(0.) * 0.12)) as usize;
         let draw = |mesh: &mut Mesh, i: usize, &plant: &Plant| {
             let start = mesh.vertices.len();
             let detail = match self.details[i] {

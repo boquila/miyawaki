@@ -4,14 +4,16 @@
     "portrait": "https://www.chilebosque.cl/fac/fac_jubaea_chilensis.html",
     "leaf": "https://revistas.unal.edu.co/index.php/cal/article/view/68728",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "trial": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9233369/#Tab1"
+    "trial": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9233369/#Tab1",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122319",
+    "retention": "https://www.treesandshrubsonline.org/articles/jubaea/jubaea-chilensis/"
   },
   "evidence": [
     {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
       "basis": "inferred",
       "source": "leaf",
-      "notes": "Representative dimensions in cm from 15–20 × ≈1 cm. Midpoint where a range is given."
+      "notes": "Juvenile leaf midpoint from 15–20 × ≈1 cm. Adult pinnate fronds use a separate geometry."
     },
     {
       "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_fruit"],
@@ -34,6 +36,36 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Pinnate adult fronds. Juvenile leaves use a separate stage."
+    },
+    {
+      "fields": ["growth.fronds_per_year"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "Approximate rate fitted to juvenile leaf counts with six leaves assumed at planting."
+    },
+    {
+      "fields": ["growth.pinnate_year"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Approximate transition at biological age five, assuming three-year nursery stock."
+    },
+    {
+      "fields": ["growth.leaf_life_years"],
+      "basis": "estimated",
+      "source": "retention",
+      "notes": "Extrapolated from older palms and adjusted to approximate juvenile leaf counts."
     }
   ]
 }

@@ -24,5 +24,6 @@
   "rasgos_leaf_habit": "Deciduous",
   "rasgos_leaf": "Simple",
   "rasgos_pollination": "Anemophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "leaf_margin": "Undulate"
 }

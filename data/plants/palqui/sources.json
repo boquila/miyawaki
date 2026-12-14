@@ -2,7 +2,8 @@
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/cestrum-parqui/",
     "portrait": "https://investigacion.conaf.cl/archivos/repositorio_documento/2018/11/002_2011-LIBRO.pdf#page=31",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "leaf": "https://www.minsal.cl/wp-content/uploads/2018/02/Libro-MHT-2010.pdf#page=140"
   },
   "evidence": [
     {
@@ -22,9 +23,32 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "autumn", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "autumn", "flower_center", "flower_scale", "fruit.color", "fruit.scale", "leaf_underside"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "MINSAL, PDF p. 140. Midpoints of 4–14 × 1.6–3 cm. Paler green beneath."
+    },
+    {
+      "fields": ["leaf_shape", "inflorescence", "fruit.shape"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Observaciones. Lanceolate leaves, yellowish tubular flowers with expanded limb and dark ovoid berry."
+    },
+    {
+      "fields": ["petals", "stamens", "fruit.aspect"],
+      "basis": "illustrative",
+      "source": "botany",
+      "notes": "Five usually visible lobes on a fused corolla. Five represents the 4–6 unequal stamens. Slight fruit elongation is schematic."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
     }
   ]
 }

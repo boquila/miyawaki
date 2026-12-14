@@ -1,7 +1,10 @@
 {
   "references": {
     "botany": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=276",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=276",
+    "flora": "https://www.chilebosque.cl/fac/fac_sophora_macrocarpa.html",
+    "season": "https://www.investigacion.patrimoniocultural.gob.cl/sites/www.investigacion.patrimoniocultural.gob.cl/files/2021-11/Reverdecer_y_colorear_santiago.pdf#page=156"
   },
   "evidence": [
     {
@@ -21,9 +24,33 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "leaf_underside"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile. Midpoint of 10–15 cm for the entire pinnate leaf. Leaflet length excluded."
+    },
+    {
+      "fields": ["habit", "phyllotaxis", "leaf_shape", "inflorescence"],
+      "basis": "reported",
+      "source": "guide",
+      "notes": "PDF p. 276. Alternate imparipinnate foliage, grey-green above and reddish below. Yellow flowers in crowded axillary racemes."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "season",
+      "notes": "Reverdecer y colorear Santiago, PDF p. 156. Winter to early summer. The summer setting includes the short December overlap."
+    },
+    {
+      "fields": ["division_pairs", "terminal_division"],
+      "basis": "inferred",
+      "source": "guide",
+      "notes": "CORMA p. 276. Nine of 9–10 pairs with a terminal leaflet."
     }
   ]
 }

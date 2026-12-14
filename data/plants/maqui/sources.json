@@ -4,10 +4,11 @@
     "leaf": "https://www.chilebosque.cl/fac/fac_aristotelia_chilensis.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://reforestemos.org/wp-content/uploads/2025/10/2018-11monitoreo-pantanillo.pdf#page=27",
-    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf",
+    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf#page=7",
     "later": "https://www.scielo.cl/pdf/rchnat/v82n2/art02.pdf#page=7",
     "maturity": "https://opia.fia.cl/601/articles-113380_archivo_01.pdf#page=11",
-    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x"
+    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122239"
   },
   "evidence": [
     {
@@ -32,7 +33,7 @@
       "fields": ["height_m[0]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "First season mean less first increment, rounded to cm."
+      "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
       "fields": ["observations[1].year", "observations[1].height_m", "height_m[4]"],
@@ -67,6 +68,48 @@
       "fields": ["petiole", "bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["phyllotaxis", "habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Evergreen with opposite, decussate leaves."
+    },
+    {
+      "fields": ["inflorescence", "fruit.shape"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Small axillary corymb. Female plants bear round berries."
+    },
+    {
+      "fields": ["flowers_per_cluster", "petals", "stamens"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Three of 2–4 flowers. Five of 5–6 petals and 12 of 10–15 male stamens. Female flowers differ."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "October to early November."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ripe fruit display based on December–January. Seasons approximate the most visible period."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Smooth surface. Long fibrous peeling strips omitted."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate-lanceolate blade."
     }
   ]
 }

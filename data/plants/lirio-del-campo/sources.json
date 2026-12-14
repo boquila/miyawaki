@@ -1,14 +1,11 @@
 {
   "references": {
     "botany": "https://simbio.mma.gob.cl/Especies/VistaImpresion/6927",
-    "portrait": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=90"
+    "portrait": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=90",
+    "coast": "https://fundacionphilippi.cl/wp-content/uploads/2023/05/Flora-de-los-Acantilados-Federico-Santa-Mar%C3%ADa.pdf#page=56",
+    "genus": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=13"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -18,6 +15,48 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "tepal_spot", "anther", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "signature"],
+      "basis": "reported",
+      "source": "portrait",
+      "notes": "CORMA, Alstroemerias Chilenas, PDF p. 90. Perennial with a purplish pink patch on the broad outer tepals and violet anthers."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Chilean species account, Fenología. October and November."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "portrait",
+      "notes": "Two blooms represent the usual 1–3 single-flowered rays. Rare paired flowers are omitted."
+    },
+    {
+      "fields": ["summer_retention", "autumn_retention", "winter_retention"],
+      "basis": "illustrative",
+      "source": "coast",
+      "notes": "Coastal example with late summer drying and late autumn regrowth. The fractions are visual assumptions."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "portrait",
+      "notes": "CORMA, PDF p. 90. Flowering shoots reach up to 0.60 m. The 0.42 m model and its establishment schedule are illustrative."
+    },
+    {
+      "fields": ["phyllotaxis", "stamens"],
+      "basis": "reported",
+      "source": "genus",
+      "notes": "CORMA genus description, PDF p. 13. Alternate foliage and two whorls of three stamens. Most Chilean species have twisted leaves."
+    },
+    {
+      "fields": ["petals"],
+      "basis": "inferred",
+      "source": "genus",
+      "notes": "The model counts all six tepals, three outer and three inner."
     }
   ]
 }

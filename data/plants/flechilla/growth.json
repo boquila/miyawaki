@@ -1,4 +1,5 @@
 {
   "height_m": [0.18, 0.42, 0.55, 0.67, 0.69, 0.71, 0.73, 0.73, 0.73, 0.73, 0.73],
-  "spread_m": [0.15, 0.28, 0.39, 0.49, 0.53, 0.57, 0.61, 0.62, 0.64, 0.65, 0.66]
+  "spread_m": [0.15, 0.28, 0.39, 0.49, 0.53, 0.57, 0.61, 0.62, 0.64, 0.65, 0.66],
+  "growth_source": "Universidad Central green roof manual, PDF p. 46. Mature height around 0.60–0.80 m. Annual growth is illustrative."
 }

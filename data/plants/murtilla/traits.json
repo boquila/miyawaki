@@ -10,7 +10,8 @@
     "shape": "Berry",
     "color": [189, 47, 57],
     "seasons": ["Autumn"],
-    "calyx": true
+    "calyx": true,
+    "aspect": 0.89
   },
   "habit": "Evergreen",
   "architecture": "Standard",
@@ -33,5 +34,6 @@
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Simple",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Fleshy"
+  "rasgos_fruit": "Fleshy",
+  "leaf_underside": [130, 159, 111]
 }

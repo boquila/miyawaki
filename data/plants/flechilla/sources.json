@@ -1,22 +1,44 @@
 {
   "references": {
-    "botany": "https://www.herbariodigital.cl/catalog/details/5120/"
+    "botany": "https://www.herbariodigital.cl/catalog/details/5120/",
+    "roof": "https://finarq.ucentral.cl/wp-content/uploads/2025/12/manual_techos_verdes_.pdf#page=46",
+    "flora": "https://www.scielo.cl/pdf/gbot/v64n2/art01.pdf#page=34"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
-    {
-      "fields": ["spread_m"],
-      "basis": "estimated",
-      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
-    },
     {
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Herbario Digital accepts Nassella laevissima as native in Chile."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Gayana Botánica, PDF p. 34. Awned highlights the 15–22 mm rough, off-centre awn. Actual length is simplified."
+    },
+    {
+      "fields": ["bloom", "habit"],
+      "basis": "reported",
+      "source": "roof",
+      "notes": "Universidad Central green roof manual, PDF p. 46. Perennial grass flowering in spring, yellowing in summer."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "roof",
+      "notes": "Universidad Central green roof manual, PDF p. 46. Mature height around 0.60–0.80 m. Annual growth is illustrative."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "source": "roof",
+      "notes": "Reported mature diameter 0.60–0.80 m. The clump expansion rate is estimated."
     }
   ]
 }

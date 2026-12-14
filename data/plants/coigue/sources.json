@@ -7,7 +7,12 @@
     "trial": "https://www.scielo.cl/pdf/bosque/v24n3/Art02.pdf#page=7",
     "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
     "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez",
-    "longevity": "https://www2.udec.cl/~egianoli/Ann_Bot-2011-Lusk-419-28%5B1%5D.pdf#page=3"
+    "longevity": "https://www2.udec.cl/~egianoli/Ann_Bot-2011-Lusk-419-28%5B1%5D.pdf#page=3",
+    "nodes": "https://www.redalyc.org/pdf/669/66939201.pdf#page=6",
+    "bud": "https://doi.org/10.1139/b00-069",
+    "ranks": "https://botanicaargentina.org.ar/wp-content/uploads/2018/08/29-38005.pdf#page=5",
+    "branching": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4243677/",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122360"
   },
   "evidence": [
     {
@@ -32,7 +37,7 @@
       "fields": ["observations[0].year", "observations[0].height_m", "height_m[10]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "Approximate mean of reported stand or plot means. See docs/growth-research.md."
+      "notes": "Bosque 24(3), table 5. Unweighted mean in m of four open-field plot means (7.26, 8.34, 7.83, 7.39). Extra digits retain arithmetic only. Diameter at breast height cannot calibrate the root collar."
     },
     {
       "fields": ["growth.leaf_life_years"],
@@ -55,6 +60,48 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.node_curve.length_cm", "growth.node_curve.mean_nodes"],
+      "basis": "measured",
+      "source": "nodes",
+      "notes": "Puntieri et al. (2001), table 1. Río Negro. Annual shoots grouped by 7–10, 11–20 and 21–41 nodes. Applying these group means in reverse to model node count is an approximation."
+    },
+    {
+      "fields": ["growth.node_curve.basal_scales"],
+      "basis": "estimated",
+      "source": "bud",
+      "notes": "Representative count for spacing green leaves after basal scale leaves. See docs/architecture.md for sampling limits."
+    },
+    {
+      "fields": ["growth.node_curve.third_rank_above_cm"],
+      "basis": "estimated",
+      "source": "ranks",
+      "notes": "Barthélémy et al. (1999). Three rows can occur on vigorous shoots. The 30 cm threshold is illustrative."
+    },
+    {
+      "fields": ["growth.bud_delay_years", "growth.branch_zone_start"],
+      "basis": "estimated",
+      "source": "branching",
+      "notes": "Differentiated shoots and delayed development inform the architecture. A one-year delay and the exact branching zone are design assumptions."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Small vertical cracks on otherwise smooth bark. Cracks exaggerated for visibility."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate-lanceolate to rhombic blade. Oval outline simplifies the angles."
     }
   ]
 }

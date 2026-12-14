@@ -9,7 +9,7 @@
   "habit": "Deciduous",
   "architecture": "MultiStem",
   "bark_pattern": "Smooth",
-  "bark": [168, 128, 107],
+  "bark": [139, 79, 56],
   "phyllotaxis": "Opposite",
   "leaf_shape": "Compound",
   "leaf_teeth": 6,
@@ -29,5 +29,7 @@
   "rasgos_leaf_habit": "Deciduous",
   "rasgos_leaf": "Compound",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "division_pairs": 2,
+  "terminal_division": true
 }

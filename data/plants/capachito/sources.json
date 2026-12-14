@@ -4,11 +4,6 @@
   },
   "evidence": [
     {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
-    {
       "fields": ["spread_m"],
       "basis": "estimated",
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
@@ -17,6 +12,30 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis", "flowers_per_cluster", "signature"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Magallanes flora guide, PDF p. 52. Perennial with basal rosettes, a solitary flower on each scape and a transverse white band on the enlarged lower lip."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "November and December in Magallanes. Each season flag represents one month of the reported window."
+    },
+    {
+      "fields": ["petals", "inflorescence"],
+      "basis": "illustrative",
+      "source": "botany",
+      "notes": "Pouch renders the two unequal corolla lips. The value 2 counts those visible lips."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "botany",
+      "notes": "Magallanes guide, PDF p. 52. A 10 cm scape supports the flower. The 15 cm total envelope and its age sequence are illustrative."
     }
   ]
 }

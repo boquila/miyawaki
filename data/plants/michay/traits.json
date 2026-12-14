@@ -23,7 +23,7 @@
   "crown_density": 1.12,
   "foliage": [39, 102, 70],
   "accent": [255, 128, 29],
-  "bloom": ["Spring"],
+  "bloom": ["Spring", "Summer"],
   "flower_center": [255, 213, 71],
   "flower_scale": 0.86,
   "inflorescence": "Raceme",

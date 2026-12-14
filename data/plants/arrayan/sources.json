@@ -7,7 +7,8 @@
     "trial": "https://reforestemos.org/wp-content/uploads/2025/10/2018-11monitoreo-pantanillo.pdf#page=27",
     "maturity": "https://fundacionalerce3000.com/wp-content/uploads/2026/07/Informe-Practica-Profesional-Jesus-Maturana.pdf#page=11",
     "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x",
-    "shoot": "https://ri.conicet.gov.ar/server/api/core/bitstreams/3cce5386-50ce-4fb9-b116-fe5b1445c14e/content#page=5"
+    "shoot": "https://ri.conicet.gov.ar/server/api/core/bitstreams/3cce5386-50ce-4fb9-b116-fe5b1445c14e/content#page=5",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122339"
   },
   "evidence": [
     {
@@ -32,7 +33,7 @@
       "fields": ["height_m[0]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "First season mean less first increment, rounded to cm."
+      "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
       "fields": ["first_bloom_year", "first_fruit_year"],
@@ -67,6 +68,54 @@
       "fields": ["twig_bark", "bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["petals", "fruit.shape", "fruit.calyx", "inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Four petals. Axillary dichasial cyme, sometimes a solitary flower. Berry with persistent sepals."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Two flowers chosen within the common 2–3 range."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Peak January–May. Timing varies across the range."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ripe fruit display based on late February–May, primarily autumn. Seasons approximate the most visible period."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Periodic shedding of smooth reddish bark exposes pale patches."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate blade."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "The flora describes numerous stamens. The exact count is a display choice."
     }
   ]
 }

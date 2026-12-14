@@ -98,8 +98,9 @@ impl Tree<'_> {
             };
             let tint = mix(self.s.foliage, self.s.accent, t * 0.83);
             if self.s.leaf_shape == LeafShape::Compound {
-                self.compound(
+                leaves::draw_compound(
                     m,
+                    &self.s,
                     base,
                     span,
                     tangent * length * self.s.blade_ratio(0.39),
@@ -261,8 +262,9 @@ impl Tree<'_> {
                 let light = shade(tint, rng.range(0.86, 1.18));
                 let tip = base + span * scale;
                 if compound {
-                    self.compound(
+                    leaves::draw_compound(
                         m,
+                        &self.s,
                         base,
                         span * scale,
                         edge * scale * s.blade_ratio(0.45),
@@ -289,52 +291,19 @@ impl Tree<'_> {
                     } else {
                         base
                     };
-                    leaves::blade(m, s, start, tip, edge * scale * s.blade_ratio(width), light);
-                }
-            }
-        }
-    }
-
-    fn compound(&self, m: &mut Mesh, base: V, axis: V, side: V, tint: Color) {
-        m.tri(base - side * 0.065, base + side * 0.065, base + axis, tint);
-        for j in 0..5 {
-            let t = 0.11 + j as f32 * 0.17;
-            let node = base + axis * t;
-            for sign in [-1., 1.] {
-                let pinna = side * sign * (1. - 0.51 * t) + axis * 0.21;
-                let light = shade(tint, 0.95 + sign * 0.1 + t * 0.15);
-                if self.s.bipinnate {
-                    m.tri(
-                        node - axis * 0.018,
-                        node + axis * 0.018,
-                        node + pinna,
+                    let blade_length = if s.petiole.is_some() {
+                        scale * 0.75
+                    } else {
+                        scale
+                    };
+                    leaves::blade(
+                        m,
+                        s,
+                        start,
+                        tip,
+                        edge * blade_length * s.blade_ratio(width),
                         light,
                     );
-                    for i in 0..4 {
-                        let p = node + pinna * (0.13 + i as f32 * 0.22);
-                        for face in [-1., 1.] {
-                            m.tri(
-                                p,
-                                p + pinna * 0.22,
-                                p + pinna * 0.22 + axis * face * 0.087,
-                                light,
-                            );
-                        }
-                    }
-                } else {
-                    let mid = node + pinna * 0.54;
-                    for face in [-1., 1.] {
-                        let tooth = mid + axis * face * 0.106;
-                        m.tri(node, tooth, node + pinna, light);
-                        if self.s.leaf_teeth > 0 {
-                            m.tri(
-                                tooth,
-                                node + pinna,
-                                mid + pinna * 0.29 + axis * face * 0.08,
-                                light,
-                            );
-                        }
-                    }
                 }
             }
         }

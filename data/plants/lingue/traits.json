@@ -30,7 +30,8 @@
     "shape": "Drupe",
     "color": [66, 51, 68],
     "seasons": ["Autumn"],
-    "scale": 0.82
+    "scale": 0.82,
+    "aspect": 1.8
   },
   "rasgos_max_height_m": 30,
   "rasgos_leaf_habit": "Evergreen",

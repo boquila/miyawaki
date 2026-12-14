@@ -6,7 +6,9 @@
     "maturity": "https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/30337/30337.pdf?isAllowed=y&sequence=2#page=12",
     "maturity2": "https://www.scielo.cl/scielo.php?pid=S0717-92002005000300010&script=sci_arttext",
     "trial": "https://revista.infor.cl/index.php/infor/article/view/466",
-    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x"
+    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122309",
+    "calendar": "https://expedientes.mma.gob.cl/storage/2025/05/30/expedientes/pdf/doc_6_20250530141839.pdf#page=147"
   },
   "evidence": [
     {
@@ -48,6 +50,42 @@
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit", "phyllotaxis"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, leaf description. Seasonal habit and arrangement."
+    },
+    {
+      "fields": ["petals", "stamens", "fruit.shape", "terminal_division", "inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Upright raceme with four reflexed tepals and four stamens. Nut. The illustrated leaf is odd-pinnate."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Eight stand in for about 50 flowers on a full raceme. Only 5–7 fruits typically develop."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Ripe dark nuts in March and April. Earlier ripening stages omitted."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Odd-pinnate example. Some leaves are twice divided."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Flowers open from January or February through May."
     }
   ]
 }

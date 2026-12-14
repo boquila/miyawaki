@@ -39,5 +39,7 @@
   "rasgos_max_height_m": 10,
   "rasgos_leaf": "Compound",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "division_pairs": 9,
+  "leaflet_pairs": 16
 }

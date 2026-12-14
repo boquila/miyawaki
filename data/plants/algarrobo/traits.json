@@ -20,7 +20,7 @@
   "crown_density": 0.77,
   "foliage": [120, 146, 73],
   "accent": [178, 187, 89],
-  "bloom": ["Spring"],
+  "bloom": ["Spring", "Summer"],
   "flower": [233, 229, 133],
   "flower_center": [243, 190, 57],
   "flower_scale": 0.74,
@@ -38,5 +38,7 @@
   "rasgos_leaf_habit": "Deciduous",
   "rasgos_leaf": "Compound",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "division_pairs": 1,
+  "leaflet_pairs": 8
 }

@@ -1,22 +1,43 @@
 {
   "references": {
-    "botany": "https://www.corma.cl/wp-content/uploads/2023/03/Guia-Plantas-de-Alta-Montana-2022-WEB.pdf#page=116"
+    "botany": "https://www.corma.cl/wp-content/uploads/2023/03/Guia-Plantas-de-Alta-Montana-2022-WEB.pdf#page=116",
+    "nursery": "https://www.pumahuida.cl/especies/flor-de-la-cuncuna-phacelia-secunda/"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
-    {
-      "fields": ["spread_m"],
-      "basis": "estimated",
-      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
-    },
     {
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["name", "habit", "phyllotaxis", "petals", "stamens", "signature"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "CORMA, PDF p. 116. Perennial basal rosette with hairy stems, coiled cymes and five pale corolla lobes with five exserted stamens. Smaller upper stem leaves also occur."
+    },
+    {
+      "fields": ["inflorescence", "leaf_shape"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Cyme models the scorpioid coil. Lobed approximates the lower blades."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "reported",
+      "source": "nursery",
+      "notes": "Pumahuida lists spring and summer flowering. Elevation changes the local window."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "botany",
+      "notes": "CORMA, PDF p. 116. Stems reach 0.50 m. The 0.45 m design height and establishment rate are estimates."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "source": "nursery",
+      "notes": "Pumahuida gives 0.40 m as a reference maximum diameter. The expansion schedule is illustrative."
     }
   ]
 }

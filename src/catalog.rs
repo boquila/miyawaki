@@ -106,6 +106,7 @@ pub enum Inflorescence {
     Standard,
     Pendant,
     Raceme,
+    Corymb,
     Spike,
     Tube,
     Lily,
@@ -226,6 +227,11 @@ pub struct Species {
     pub leaf_teeth: u8,
     #[serde(default)]
     pub bipinnate: bool,
+    /// Opposing pairs on the primary rachis, and on each secondary rachis.
+    pub division_pairs: Option<u8>,
+    pub leaflet_pairs: Option<u8>,
+    #[serde(default)]
+    pub terminal_division: bool,
     /// Number of points per spine cluster on the shoot.
     #[serde(default)]
     pub thorn_count: u8,
@@ -392,6 +398,19 @@ impl Species {
 
     fn validate(&self) -> Result<(), String> {
         self.growth.validate(&self.id)?;
+        if (self.bipinnate || self.division_pairs.is_some() || self.terminal_division)
+            && self.leaf_shape != LeafShape::Compound
+            || self.leaflet_pairs.is_some() && !self.bipinnate
+            || [self.division_pairs, self.leaflet_pairs]
+                .into_iter()
+                .flatten()
+                .any(|n| !(1..=32).contains(&n))
+        {
+            return Err(format!(
+                "{} needs a Compound leaf with 1–32 division_pairs and leaflet_pairs only on bipinnate leaves",
+                self.id
+            ));
+        }
         if let Some(response) = &self.water_response {
             response.validate(&self.id)?;
         }

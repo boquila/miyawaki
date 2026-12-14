@@ -651,47 +651,26 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
                 (start, v)
             };
             let mid = v.rot90() * s.blade_ratio(width);
-            if s.bipinnate {
-                for j in 0..7 {
-                    let t = 0.16 + j as f32 * 0.13;
-                    let root = start + v * t;
-                    for k in [-1., 1.] {
-                        let rachis = (v * 0.18 + mid * k * 1.25) * (1. - 0.45 * t);
-                        p.line_segment([root, root + rachis], Stroke::new(r * 0.009, leaf));
-                        for l in 0..6 {
-                            let a = root + rachis * (0.1 + 0.15 * l as f32);
-                            for b in [-1., 1.] {
-                                let blade = v * b * 0.06 + rachis * 0.11;
-                                p.add(Shape::convex_polygon(
-                                    vec![
-                                        a,
-                                        a + blade * 0.55 + mid * 0.066,
-                                        a + blade,
-                                        a + blade * 0.55 - mid * 0.066,
-                                    ],
-                                    leaf,
-                                    Stroke::NONE,
-                                ));
-                            }
-                        }
-                    }
-                }
-            } else if s.leaf_shape == LeafShape::Compound {
-                for j in 1..=4 {
-                    let root = start + v * (j as f32 * 0.17);
-                    for k in [-1., 1.] {
+            if s.leaf_shape == LeafShape::Compound {
+                let across = v.rot90() * s.blade_ratio(0.4);
+                let point = |a: glam::Vec2| start + v * a.x + across * a.y;
+                crate::models::leaves::compound(s, true, |a, b, stem| {
+                    let root = point(a);
+                    let tip = point(b);
+                    if stem {
+                        p.line_segment([root, tip], Stroke::new(r * 0.011, leaf));
+                    } else {
+                        let mid = root.lerp(tip, 0.48);
+                        let half = if s.bipinnate { 0.10 } else { 0.18 };
+                        let w = (tip - root).rot90() * half;
                         p.add(Shape::convex_polygon(
-                            vec![
-                                root,
-                                root + mid * k * 0.94,
-                                root + v * 0.22 + mid * k * 0.84,
-                                root + v * 0.11,
-                            ],
+                            vec![root, mid + w, tip, mid - w],
                             leaf,
                             Stroke::NONE,
                         ));
                     }
-                }
+                });
+                continue;
             } else if matches!(
                 s.leaf_shape,
                 LeafShape::Oval | LeafShape::Round | LeafShape::Lanceolate | LeafShape::Heart

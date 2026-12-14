@@ -27,10 +27,13 @@
   "inflorescence": "Raceme",
   "petals": 4,
   "stamens": 4,
-  "flowers_per_cluster": 7,
+  "flowers_per_cluster": 15,
   "rasgos_max_height_m": 10,
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Compound",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "division_pairs": 10,
+  "leaflet_pairs": 7,
+  "terminal_division": true
 }

@@ -1,4 +1,5 @@
 {
   "height_m": [0.15, 0.39, 0.56, 0.63, 0.66, 0.67, 0.67, 0.67, 0.67, 0.67, 0.67],
-  "spread_m": [0.1, 0.19, 0.27, 0.33, 0.37, 0.4, 0.42, 0.44, 0.45, 0.46, 0.47]
+  "spread_m": [0.1, 0.19, 0.27, 0.33, 0.37, 0.4, 0.42, 0.44, 0.45, 0.46, 0.47],
+  "growth_source": "Secano Costero guide, PDF p. 59. Plants reach 0.70 m. The annual path to 0.67 m is illustrative."
 }

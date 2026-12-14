@@ -16,7 +16,7 @@
   "crown_density": 0.91,
   "foliage": [138, 169, 63],
   "accent": [255, 191, 24],
-  "bloom": ["Spring", "Summer"],
+  "bloom": ["Winter", "Spring", "Summer"],
   "flower_center": [203, 105, 32],
   "flower_scale": 1.18,
   "inflorescence": "Standard",
@@ -27,5 +27,15 @@
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Compound",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "fruit": {
+    "shape": "Pod",
+    "color": [122, 81, 46],
+    "round": true,
+    "aspect": 5,
+    "seasons": ["Autumn"],
+    "scale": 0.78
+  },
+  "division_pairs": 6,
+  "terminal_division": false
 }

@@ -36,12 +36,26 @@ pub(super) fn blade(m: &mut Mesh, s: &Species, root: V, tip: V, width: V, color:
         let mut last = root;
         // Use the existing nine triangles per side for the coarse
         // silhouette. One crenation pair represents several on a real leaf.
-        if matches!(
-            s.leaf_margin,
-            LeafMargin::PairedCrenate | LeafMargin::Biserrate
-        ) {
+        if s.leaf_shape != Spiny
+            && matches!(
+                s.leaf_margin,
+                LeafMargin::PairedCrenate | LeafMargin::Biserrate
+            )
+        {
             let rounded = s.leaf_margin == LeafMargin::PairedCrenate;
-            let margin = if rounded {
+            let margin = if s.leaf_shape == Lobed {
+                // A toothed lateral lobe, a deep sinus and the central lobe.
+                [
+                    (0.05, 0.55),
+                    (0.14, 0.78),
+                    (0.20, 0.68),
+                    (0.39, 1.),
+                    (0.50, 0.80),
+                    (0.47, 0.43),
+                    (0.74, 0.52),
+                    (0.81, 0.31),
+                ]
+            } else if rounded {
                 // A deeper notch separates each pair of rounded lobes.
                 [
                     (0.08, 0.65),
@@ -67,7 +81,7 @@ pub(super) fn blade(m: &mut Mesh, s: &Species, root: V, tip: V, width: V, color:
                 ]
             };
             for (j, (t, b)) in margin.into_iter().enumerate() {
-                let asymmetry = if rounded { 0.016 } else { 0.071 };
+                let asymmetry = if rounded || lobed { 0.016 } else { 0.071 };
                 let t = t + side * asymmetry * (1. - t);
                 let fold = if j % 2 == 0 { 0.13 } else { -0.06 };
                 let edge = root + d * t + w * b + lift * (1.7 * t * (1. - t) + fold);
@@ -115,5 +129,129 @@ pub(super) fn blade(m: &mut Mesh, s: &Species, root: V, tip: V, width: V, color:
                 shade(color, 1.11),
             );
         }
+    }
+}
+
+/// Compound leaf in a local coordinate frame (length, half-width).
+/// The diagram can draw all pairs. The park samples crowded axes at a fixed cost.
+pub(crate) fn compound(
+    s: &Species,
+    diagram: bool,
+    mut emit: impl FnMut(glam::Vec2, glam::Vec2, bool),
+) {
+    use glam::{Vec2, vec2};
+    let divisions = s
+        .division_pairs
+        .unwrap_or(5)
+        .min(if diagram { 32 } else { 6 });
+    let single = divisions == 1 && s.bipinnate;
+    let end = if single {
+        0.15
+    } else if s.terminal_division {
+        0.78
+    } else {
+        0.88
+    };
+    emit(Vec2::ZERO, vec2(end, 0.), true);
+    let secondary = s.leaflet_pairs.unwrap_or(4).min(if diagram {
+        32
+    } else if single {
+        10
+    } else {
+        4
+    });
+    let mut division = |root: Vec2, axis: Vec2| {
+        emit(root, root + axis, s.bipinnate);
+        if s.bipinnate {
+            let side = axis.perp().normalize_or_zero() * if single { 0.21 } else { 0.077 };
+            for j in 0..secondary {
+                let t = 0.1 + 0.83 * j as f32 / secondary as f32;
+                let branch = root + axis * t;
+                for sign in [-1., 1.] {
+                    emit(branch, branch + axis * 0.095 + side * sign, false);
+                }
+            }
+        }
+    };
+    for i in 0..divisions {
+        let t = if divisions == 1 {
+            end
+        } else {
+            0.13 + (end - 0.13) * i as f32 / (divisions - 1) as f32
+        };
+        let root = vec2(t, 0.);
+        for sign in [-1., 1.] {
+            let axis = if single {
+                vec2(0.82, sign * 0.58)
+            } else {
+                vec2(0.18_f32.min(1. - t), sign * (1. - 0.51 * t))
+            };
+            division(root, axis);
+        }
+    }
+    if s.terminal_division {
+        division(vec2(end, 0.), vec2(1. - end, 0.));
+    }
+}
+
+pub(crate) fn draw_compound(m: &mut Mesh, s: &Species, base: V, axis: V, side: V, tint: Color) {
+    let point = |p: glam::Vec2| base + axis * p.x + side * p.y;
+    let width = (0.50 / f32::from(s.division_pairs.unwrap_or(5))).min(0.11);
+    compound(s, false, |from, to, stem| {
+        let a = point(from);
+        let b = point(to);
+        let normal = (to - from).perp().normalize_or_zero();
+        let edge = axis * normal.x + side * normal.y;
+        if stem {
+            m.tri(a - edge * 0.019, a + edge * 0.019, b, tint);
+            return;
+        }
+        let light = shade(tint, 0.96 + to.y * 0.13 + to.x * 0.09);
+        if s.bipinnate {
+            // A single centered leaflet per sample. Keep its width proportional
+            // to its actual length even when a short pinna is foreshortened.
+            let across = edge.normalize_or_zero() * a.distance(b) * 0.18;
+            m.tri(a - across, a + across, b, light);
+        } else {
+            let mid = a.lerp(b, 0.48);
+            for face in [-1., 1.] {
+                let tooth = mid + edge * (width * face);
+                m.tri(a, tooth, b, light);
+                if s.leaf_teeth > 0 {
+                    m.tri(
+                        tooth,
+                        b,
+                        a.lerp(b, 0.79) + edge * (width * 0.81 * face),
+                        light,
+                    );
+                }
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pinna_and_leaflet_counts_are_independent() {
+        let catalog = crate::catalog::Catalog::embedded();
+        let mut s = catalog.get("espino").unwrap().clone();
+        s.division_pairs = Some(9);
+        s.leaflet_pairs = Some(16);
+        let counts = |s: &Species, diagram| {
+            let (mut stems, mut blades) = (0, 0);
+            compound(s, diagram, |a, b, stem| {
+                assert!(a.is_finite() && b.is_finite() && a != b);
+                if stem { stems += 1 } else { blades += 1 }
+            });
+            (stems, blades)
+        };
+        assert_eq!(counts(&s, true), (19, 18 * 32));
+        assert_eq!(counts(&s, false), (13, 12 * 8));
+        s.division_pairs = Some(1);
+        assert_eq!(counts(&s, true), (3, 64));
+        s.terminal_division = true;
+        assert_eq!(counts(&s, true), (4, 96));
     }
 }

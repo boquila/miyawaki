@@ -1,22 +1,65 @@
 {
   "references": {
-    "botany": "https://simbio.mma.gob.cl/Especies/Details/17708"
+    "botany": "https://simbio.mma.gob.cl/Especies/Details/17708",
+    "season": "https://biodiversidadrm.mma.gob.cl/wp-content/uploads/2024/01/Ficha-pata-de-guanaco.pdf#page=1",
+    "coast": "https://www.difuciencia.cl/wp-content/uploads/2018/08/guia-de-flora.pdf#page=56",
+    "garden": "https://airenuble.mma.gob.cl/wp-content/uploads/2024/05/06_Guia-Areas-Verdes-Chillan.pdf#page=93",
+    "nursery": "https://www.pumahuida.cl/especies/pata-de-guanaco-cistanthe-grandiflora/",
+    "flower": "https://www.fotonaturaleza.cl/catalogo.php?Especie=964&action=mostrarCatalogo"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
-    {
-      "fields": ["spread_m"],
-      "basis": "estimated",
-      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
-    },
     {
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "anther"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "garden",
+      "notes": "Chillán green space guide, p. 93, and Pumahuida both describe evergreen foliage."
+    },
+    {
+      "fields": ["winter_retention"],
+      "basis": "illustrative",
+      "source": "garden",
+      "notes": "Full foliage assumes a favorable site without winter damage. No retention fraction was measured."
+    },
+    {
+      "fields": ["leaf_shape", "signature"],
+      "basis": "reported",
+      "source": "coast",
+      "notes": "Secano Costero guide, PDF p. 56. Oval succulent blades and pink flowers in loose racemes."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "flower",
+      "notes": "The display uses 44 to illustrate a count above 40. An exact constant count is not implied."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "season",
+      "notes": "Región Metropolitana, September through December. Coastal sites can have a longer window."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "nursery",
+      "notes": "Pumahuida and the Secano Costero guide give about 0.50 m including flowering stems. The time to reach that height is estimated."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "source": "garden",
+      "notes": "Chillán guide, p. 93, and Pumahuida give a 0.40 m diameter. The juvenile expansion curve is illustrative."
+    },
+    {
+      "fields": ["petals", "inflorescence"],
+      "basis": "reported",
+      "source": "flower",
+      "notes": "Flora y líquenes, Cistanthe grandiflora. Five petals and simple racemes."
     }
   ]
 }

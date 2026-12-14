@@ -1,14 +1,21 @@
 {
   "references": {
     "botany": "https://www.chilebosque.cl/fac/fac_buddleja_globosa.html",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=96"
   },
   "evidence": [
     {
-      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
       "basis": "reported",
       "source": "rasgos",
       "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Rasgos-CL Leaf_habit aggregate. Low agreement (66.7% across 6 records). Check the underlying records and local observations before applying this category."
     },
     {
       "fields": ["height_m"],
@@ -21,9 +28,27 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "leaf_underside", "accent", "flower_center", "flower_scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "leaf_underside", "accent", "flower_center", "flower_scale", "leaf_vein"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "guide",
+      "notes": "CORMA, PDF p. 96. Midpoints of 5–20 × 2–5 cm. Large variation within and between plants."
+    },
+    {
+      "fields": ["habit", "phyllotaxis", "leaf_shape", "floral_detail"],
+      "basis": "reported",
+      "source": "guide",
+      "notes": "Opposite ovate-lanceolate leaves, strongly marked veins and a grey hairy underside. Many small flowers make a rounded head."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "guide",
+      "notes": "Display density for a single globe up to 2 cm in diameter. Four is not a floret census."
     }
   ]
 }

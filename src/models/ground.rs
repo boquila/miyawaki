@@ -378,6 +378,25 @@ mod tests {
     }
 
     #[test]
+    fn shrub_blade_width_affects_close_geometry() {
+        let catalog = Catalog::embedded();
+        let mut s = catalog.get("murtilla").unwrap().clone();
+        let render = |s: &crate::catalog::Species| {
+            let mut mesh = Mesh::new(crate::catalog::Season::Summer);
+            mesh.close = true;
+            crate::models::plant(&mut mesh, s, 5., 87);
+            mesh.vertices
+        };
+        s.growth.leaf_length_cm = Some(3.);
+        s.growth.leaf_width_cm = Some(1.);
+        let narrow = render(&s);
+        s.growth.leaf_width_cm = Some(2.);
+        let broad = render(&s);
+        assert_eq!(narrow.len(), broad.len());
+        assert!(narrow != broad);
+    }
+
+    #[test]
     fn shrub_shoots_keep_their_wood_in_every_season() {
         use crate::catalog::Season;
         let catalog = Catalog::embedded();

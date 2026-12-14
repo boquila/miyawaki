@@ -38,5 +38,6 @@
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Compound",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Dry_pericarp"
+  "rasgos_fruit": "Dry_pericarp",
+  "terminal_division": true
 }

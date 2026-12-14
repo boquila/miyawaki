@@ -2,7 +2,10 @@
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/ugni-molinae/",
     "portrait": "https://rid.unrn.edu.ar/bitstream/20.500.12049/1502/1/TF%20TESINA%20TPVO%20Guenuleo%20Brisa%20Serena.pdf#page=8",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=284",
+    "leaf": "https://docs.bvsalud.org/biblioref/2018/01/878637/caracterizacion-de-los-compuestos-activos-de-ugni-molinae-murti_xiBgsAP.pdf#page=23",
+    "carillanca": "https://repositorio.iica.int/bitstream/11324/7662/1/BVE19039959e.pdf#page=113"
   },
   "evidence": [
     {
@@ -14,7 +17,8 @@
     {
       "fields": ["height_m"],
       "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
+      "notes": "Illustrative annual heights. INIA Carillanca Table 8 reports mean height 41.2 cm at the first evaluation, but the elapsed time since planting needs confirmation.",
+      "source": "carillanca"
     },
     {
       "fields": ["spread_m"],
@@ -22,9 +26,50 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "leaf_underside", "fruit.color"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "measured",
+      "source": "carillanca",
+      "notes": "INIA Carillanca, 1997–98, Table 8, LH and AH. Collection means of 17.9 × 9.4 mm, converted to cm. The separate leaf reference gives a wider species range."
+    },
+    {
+      "fields": ["habit", "phyllotaxis", "leaf_shape", "flowers_per_cluster", "inflorescence"],
+      "basis": "reported",
+      "source": "guide",
+      "notes": "PDF p. 284. Evergreen paired leaves paler below. Axillary solitary, pendent flowers."
+    },
+    {
+      "fields": ["petals", "fruit.shape"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Usually five pale pink petals. Red, aromatic berries."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Midpoint of 20–60 short stamens."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Flowers in late spring and summer, berries shown at autumn maturity. CORMA also records ripening from mid-summer."
+    },
+    {
+      "fields": ["fruit.aspect"],
+      "basis": "inferred",
+      "source": "carillanca",
+      "notes": "Table 8. Ratio of mean polar to equatorial fruit diameters, 0.8 / 0.9 cm, rounded."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
     }
   ]
 }

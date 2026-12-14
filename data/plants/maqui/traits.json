@@ -23,10 +23,10 @@
   "flower": [255, 237, 185],
   "flower_center": [243, 190, 57],
   "flower_scale": 0.59,
-  "inflorescence": "Raceme",
+  "inflorescence": "Corymb",
   "petals": 5,
   "stamens": 12,
-  "flowers_per_cluster": 5,
+  "flowers_per_cluster": 3,
   "fruit": {
     "shape": "Berry",
     "color": [57, 36, 68],

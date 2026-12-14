@@ -2,7 +2,8 @@
   "references": {
     "botany": "https://fundacionphilippi.cl/wp-content/uploads/2018/10/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo1.pdf#page=36",
     "portrait": "https://repositorioambiental.mma.gob.cl/wp-content/uploads/2019/09/Manual-Flora-Nativa-FPA.pdf#page=27",
-    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "revision": "https://revistas.udec.cl/index.php/gayana_botanica/article/download/3910/3847/8078#page=7"
   },
   "evidence": [
     {
@@ -25,6 +26,41 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "revision",
+      "notes": "Teillier & Escobar (2013), p. 142. Typical 1–2 × 0.4–0.6 cm, occasionally 1 cm wide. Midpoints of ordinary range."
+    },
+    {
+      "fields": ["leaf_shape", "leaf_teeth", "apiculate"],
+      "basis": "inferred",
+      "source": "revision",
+      "notes": "Ovate-elliptic to ovate-oblong leaves with 4–5 blunt teeth per side and a stiff apical point. Four teeth chosen."
+    },
+    {
+      "fields": ["flowers_per_cluster", "floral_detail", "fruit.shape"],
+      "basis": "reported",
+      "source": "revision",
+      "notes": "Solitary, axillary flowers. The urn-shaped female flowers can form berries. Male plants have more bell-shaped corollas."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "revision",
+      "notes": "Ten fertile stamens in male flowers only. The fruit-bearing form has sterile stamens. The model combines the sexes."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "portrait",
+      "notes": "MMA manual, PDF p. 27. November–December flowering and February–March fruit translated into overlapping Chilean seasons."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
     }
   ]
 }

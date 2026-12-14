@@ -1,4 +1,5 @@
 {
-  "height_m": [0.14, 0.26, 0.32, 0.38, 0.39, 0.39, 0.4, 0.4, 0.4, 0.4, 0.4],
-  "spread_m": [0.12, 0.17, 0.23, 0.28, 0.31, 0.33, 0.36, 0.37, 0.38, 0.39, 0.4]
+  "height_m": [0.14, 0.24, 0.29, 0.32, 0.34, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35],
+  "spread_m": [0.12, 0.17, 0.23, 0.28, 0.31, 0.33, 0.36, 0.37, 0.38, 0.39, 0.4],
+  "growth_source": "Huilli profile, PDF p. 13. The upper end of a 15–35 cm range includes flowering stems. The juvenile path to this height is illustrative."
 }

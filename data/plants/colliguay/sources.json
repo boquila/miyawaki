@@ -2,20 +2,28 @@
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/colliguaja-odorifera/",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "water": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12526016/"
+    "water": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12526016/",
+    "flora": "https://repositorio.uvm.cl/server/api/core/bitstreams/e97591f8-f93d-47a6-a472-766554a2ba16/content#page=45",
+    "twigs": "https://www.investigacion.patrimoniocultural.gob.cl/sites/www.investigacion.patrimoniocultural.gob.cl/files/2021-11/Reverdecer_y_colorear_santiago.pdf#page=68"
   },
   "evidence": [
     {
-      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
       "basis": "reported",
       "source": "rasgos",
       "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
     },
     {
+      "fields": ["rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Rasgos-CL Leaf_habit aggregate. Low agreement (66.7% across 12 records). Check the underlying records and local observations before applying this category."
+    },
+    {
       "fields": ["water_response.dry[0]"],
       "basis": "estimated",
       "source": "water",
-      "notes": "Annual growth fractions derived from study results. A null uses the shared fallback. See docs/establishment.md."
+      "notes": "Figueroa et al. (2025), Table 1. Low to high irrigation shoot ratio (1.4 + 3.5) / (10.7 + 5.0). All treatments received water. Transfer to annual height is uncertain."
     },
     {
       "fields": ["height_m"],
@@ -28,9 +36,33 @@
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
     },
     {
-      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "twig_bark"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Flora nativa, PDF p. 45. Midpoint of 1.5–4.5 × 0.8–2 cm."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "twigs",
+      "notes": "Reverdecer y colorear Santiago, PDF p. 68. Evergreen shrub with reddish new twigs."
+    },
+    {
+      "fields": ["bark_pattern", "phyllotaxis"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Observaciones. Brown bark exfoliates in thin plates. Opposite leathery leaves with glandular teeth."
+    },
+    {
+      "fields": ["bloom", "inflorescence"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Reported May–December. The central winter and spring months are displayed. Spike approximates a male catkin with female flowers at its base."
     }
   ]
 }

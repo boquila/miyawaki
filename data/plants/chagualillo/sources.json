@@ -1,13 +1,11 @@
 {
   "references": {
-    "botany": "https://fundacionphilippi.cl/catalogo/puya-coerulea-var-violacea/"
+    "botany": "https://chileanendemics.rbge.org.uk/es/taxa/puya-coerulea-lindl-var-coerulea",
+    "taxon": "https://www.herbariodigital.cl/catalog/details/5969/",
+    "portrait": "https://www.investigacion.patrimoniocultural.gob.cl/sites/www.investigacion.patrimoniocultural.gob.cl/files/2021-11/Reverdecer_y_colorear_santiago.pdf#page=144",
+    "nursery": "https://www.pumahuida.cl/especies/chagualillo/"
   },
   "evidence": [
-    {
-      "fields": ["height_m"],
-      "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
-    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
@@ -17,6 +15,53 @@
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale", "scape"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "taxon",
+      "notes": "Accepted variety in the Chilean vascular plant catalog. This portrait represents var. coerulea."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "botany",
+      "notes": "Royal Botanic Garden Edinburgh, Hábito. Perennial."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "reported",
+      "source": "portrait",
+      "notes": "Reverdecer y colorear Santiago, PDF p. 144. Grey basal leaves with spiny margins. Spaced flowers extend to the branch tips."
+    },
+    {
+      "fields": ["architecture"],
+      "basis": "inferred",
+      "source": "portrait",
+      "notes": "Open reproduces fertile tips in contrast to the sterile perches of Puya chilensis."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "Royal Botanic Garden Edinburgh, Hábito. October through February for var. coerulea."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "The four-year nursery delay is a placeholder transferred from the Puya chilensis illustration. No direct calibration for this variety."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "botany",
+      "notes": "RBGE describes 2.5 m flowering stalks. The 1.94 m model is conservative relative to this and close to a 1.8 m nursery reference for the species. Timing is estimated."
+    },
+    {
+      "fields": ["signature"],
+      "basis": "reported",
+      "source": "portrait",
+      "notes": "Reverdecer y colorear Santiago, PDF p. 144. Grey leaves with spiny margins and spaced flowers reaching the branch tips. Pumahuida describes dark blue flowers."
     }
   ]
 }

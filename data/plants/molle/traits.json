@@ -21,7 +21,7 @@
   "flower": [227, 230, 149],
   "flower_center": [243, 190, 57],
   "flower_scale": 0.45,
-  "inflorescence": "Panicle",
+  "inflorescence": "Raceme",
   "petals": 5,
   "stamens": 10,
   "flowers_per_cluster": 3,

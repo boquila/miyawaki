@@ -4,8 +4,9 @@
     "leaf": "https://publicaciones.mnhn.gob.cl/668/articles-64980_archivo_01.pdf#page=8",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "trial": "https://reforestemos.org/wp-content/uploads/2025/10/2018-11monitoreo-pantanillo.pdf#page=27",
-    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf",
-    "water": "https://capes.cl/wp-content/uploads/2016/04/Ovalle-et-al.-2015.pdf#page=7"
+    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf#page=7",
+    "water": "https://capes.cl/wp-content/uploads/2016/04/Ovalle-et-al.-2015.pdf#page=7",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122276"
   },
   "evidence": [
     {
@@ -30,7 +31,7 @@
       "fields": ["height_m[0]"],
       "basis": "inferred",
       "source": "trial",
-      "notes": "First season mean less first increment, rounded to cm."
+      "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
       "fields": ["observations[1].year", "observations[1].height_m", "observations[1].collar_mm", "height_m[4]"],
@@ -42,7 +43,7 @@
       "fields": ["water_response.dry[0]", "water_response.dry[1]"],
       "basis": "estimated",
       "source": "water",
-      "notes": "Annual growth fractions derived from study results. A null uses the shared fallback. See docs/establishment.md."
+      "notes": "Ovalle et al. (2015), Fig. 3b. Unwatered height gain was 1.2 cm across two seasons. Zero extension in each year models severe stress. Survival also differed."
     },
     {
       "fields": ["height_m"],
@@ -59,6 +60,54 @@
       "fields": ["leaf_underside", "bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Flora Arbórea de Chile, foliage description. Seasonal persistence can vary by site."
+    },
+    {
+      "fields": ["phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Alternate is one of several arrangements. Opposite and subopposite leaves also occur."
+    },
+    {
+      "fields": ["petals", "fruit.shape"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Six tepals, red to pink oval drupe."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "August–December, especially October and November. The display omits the August fringe."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ripe fruit display based on red at maturity in March–April. Seasons approximate the most visible period."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Multiflowered axillary racemes."
+    },
+    {
+      "fields": ["bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Thin brown bark with shallow cracks."
+    },
+    {
+      "fields": ["leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ovate-elliptic or oblong blade."
     }
   ]
 }

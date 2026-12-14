@@ -34,5 +34,6 @@
   "rasgos_max_height_m": 4,
   "rasgos_leaf": "Simple",
   "rasgos_pollination": "Entomophily",
-  "rasgos_fruit": "Fleshy"
+  "rasgos_fruit": "Fleshy",
+  "leaf_underside": [147, 166, 107]
 }
