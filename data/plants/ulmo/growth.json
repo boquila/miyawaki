@@ -1,0 +1,11 @@
+{
+  "growth": {
+    "leaf_length_cm": 4,
+    "leaf_width_cm": 3,
+    "leaf_life_years": 2.8
+  },
+  "height_m": [0.58, 0.98, 1.38, 1.77, 2.17, 2.57, 2.97, 3.37, 3.76, 4.16, 4.56],
+  "spread_m": [0.3, 0.52, 0.83, 1.14, 1.42, 1.68, 1.95, 2.21, 2.47, 2.73, 2.98],
+  "growth_source": "González et al. (1997). Two-season Valdivian forest trial averaged 0.398 m/year. Later growth extrapolated. Width estimated.",
+  "first_bloom_year": 3
+}

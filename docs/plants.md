@@ -1,13 +1,68 @@
 # Editing the plant library
 
-The [catalog](../data/plants.json) contains 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs native to Chile. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under favorable conditions. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. [Site scenarios](establishment.md) adjust woody establishment. The [crown model](architecture.md) adjusts tree spread for nearby trees. It omits pruning, shading and mortality. Use the [pocket forest guide](miyawaki.md) to plan local observations.
+The [catalog](../data/plants) contains 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs native to Chile. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under favorable conditions. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. [Site scenarios](establishment.md) adjust woody establishment. The [crown model](architecture.md) adjusts tree spread for nearby trees. It omits pruning, shading and mortality. Use the [pocket forest guide](miyawaki.md) to plan local observations.
+
+## Review one plant
+
+Open [review.html](review.html) from the extracted download in Edge or Chrome. Click **Open plant folder** and choose [data/plants/boldo](../data/plants/boldo). Click a row to inspect its evidence. Enter the correction, study or field notes, conditions and reviewer. Choose **Apply to this field**, then **Save changes**. Other browsers can export each changed file for you to put back in the same folder. The page works offline. Opening a publication requires a connection.
+
+Press **F5** in Miyawaki to validate the full library and update the park. Inspect **Specimen study** at the relevant age and season. The page edits existing entries and performs basic checks. The app checks the complete format and model rules. Use a text editor to add a missing parameter, observation or year.
+
+| File in each folder | What belongs here |
+|---|---|
+| [traits.json](../data/plants/boldo/traits.json) | Identity, form, colors, seasonal traits, fruit and published Rasgos-CL values. |
+| [growth.json](../data/plants/boldo/growth.json) | Annual heights and diameters, branching and blade dimensions in `growth`, observations, first bloom and fruit ages, optional `increment_retention` and `water_response`. |
+| [sources.json](../data/plants/boldo/sources.json) | Citations, fields they support, interpretation and optional reviewer and date. |
+
+For a parallel review, give each reviewer a different species folder plus a copy of the page. Return the folder under its original name. Keep one author per species at a time. Review the changes to the three files together. The page checks for external edits before writing. It saves files individually. Keep a backup or use version control.
+
+## Record evidence
+
+Select **Unreviewed** to find fields with no evidence entry. A botanical reference in **Sources** can be background reading. Each claim identifies the particular fields it covers. An evidence label describes how a value was obtained. It does not certify local accuracy or independent verification.
+
+| Basis | Use for |
+|---|---|
+| `measured` | A study observation or directly reported sample mean, with conditions. |
+| `reported` | A published description or database trait. |
+| `inferred` | A calculation such as the midpoint of a published leaf range. Explain the calculation. |
+| `estimated` | A model assumption, transferred rate or extrapolation. |
+| `illustrative` | A visual choice such as an RGB color or a simplified display count. |
+
+For a manual edit, add a citation to `references` and a matching entry to `evidence`. This example illustrates the field syntax.
+
+```json
+{
+  "references": {
+    "trial": "INFOR, El Yali shade trial, section 3.1, p. 82"
+  },
+  "evidence": [
+    {
+      "fields": ["height_m[3]", "spread_m[3]"],
+      "basis": "measured",
+      "source": "trial",
+      "notes": "Mean total height and crown diameter in metres after three years under shade."
+    }
+  ]
+}
+```
+
+A field such as `height_m` covers the series. A more specific path such as `height_m[3]` overrides it for that year. Indexes start at zero. `observations[0].height_m` is the first field observation, regardless of its year. Recheck indices when inserting or moving observations. Use each exact path once. The first three bases require a source. Every entry needs notes. Add `"reviewer": "initials, YYYY-MM-DD"` to record who reviewed it. Supply links or complete publication details and page numbers. An empty evidence file is `{"references": {}, "evidence": []}`.
+
+To check one folder independently, run the packaged executable from its directory. On Windows the pipe shows output from the graphical executable.
+
+```powershell
+.\miyawaki.exe --check-plant data/plants/boldo | Out-Host
+.\miyawaki.exe --check-catalog data/plants | Out-Host
+```
+
+On Linux and macOS use `./miyawaki --check-plant data/plants/boldo` or `./miyawaki --check-catalog data/plants`. A successful check exits with 0. Checks cover field names, value ranges, source references and evidence paths. Reviewers must check the actual publications, taxa, units and site conditions themselves.
 
 ## Correct a size
 
-1. Find the plant by `id`. For example, `arrayan` is *Luma apiculata*.
+1. Open the plant’s `growth.json`. For example, [arrayan](../data/plants/arrayan/growth.json) is *Luma apiculata*.
 2. Edit the corresponding entries in `height_m` and `spread_m`. Each array holds 11 to 21 **absolute** sizes in metres. The first entry is planting stock at year 0, the third is year 2 and the 21st is year 20. For a year-2 tree measured at 95 cm tall with a crown 70 cm across, enter `0.95` and `0.70` in the third positions. Spread is the **full diameter**. The app interpolates linearly between adjacent years and holds the endpoint sizes outside this range.
-3. Record the source, location, stock size, density, watering regime and years measured in the optional `growth_source` string. Keep estimates distinguishable from measured values. Changes apply to every occurrence of the species, including those in saved parks.
-4. Save as UTF-8 and press **F5** in the app, or click the park name and choose **Catalog data → Reload catalog**. The current park and camera stay in place. If validation fails, the previous catalog stays active. It checks `data/plants.json` in the working directory first, then beside the executable, then uses the bundled copy if neither file exists. Run `cargo test catalog` from the repository to check the edited data before distributing a new build.
+3. Record the source, location, stock size, density, watering regime and years measured in `sources.json`. Update the optional `growth_source` summary displayed in the app. Keep estimates distinguishable from measured values. Changes apply to every occurrence of the species, including those in saved parks.
+4. Save as UTF-8 and press **F5** in the app, or click the park name and choose **Catalog data → Reload catalog**. The current park and camera stay in place. If validation fails, the previous catalog stays active. The app looks for `data/plants/` in the working directory, then beside the executable. It uses the embedded library if neither directory exists. A folder on disk represents the complete library. Keep previous customizations from older single-file catalogs in a backup and transfer the changed fields into the corresponding folders.
 
 ## Extend a curve through year 20
 
@@ -17,13 +72,13 @@ For example, a tree gaining 0.50 m from year 9 to 10 gains 0.47 m in year 11 and
 
 ## Correct branch growth or flowering age
 
-Use `observations` to add measurements alongside an estimate and `growth_source` to identify the site. Use [the architecture guide](architecture.md) to adjust the optional `growth` object. It controls shoot initiation, branching delays, crown shape, stem thickness, leaf dimensions and lifespan, whorls and palm fronds. The [growth evidence](growth-research.md) and [leaf measurements](leaf-dimensions.md) list the source of each calibration. Most branching rates remain estimates.
+In `growth.json`, use `observations` to plot measurements alongside an estimate. Changing an observed height leaves the annual curve unchanged. Edit `height_m` to change the model. Use `collar_mm` for measured stem diameter at the root collar and `growth_source` to identify the site. Use [the architecture guide](architecture.md) to adjust the optional `growth` object. It controls shoot initiation, branching delays, crown shape, stem thickness, leaf dimensions and lifespan, whorls and palm fronds. The [growth evidence](growth-research.md) and [leaf measurements](leaf-dimensions.md) list the source of each calibration. Most branching rates remain estimates.
 
-Use `first_bloom_year` and `first_fruit_year` at the species level for whole years **after planting**. Zero allows the trait at planting. A value above 20 hides it throughout the timeline. Fruit defaults to the first bloom year. A fruit year given alone also sets the bloom threshold. With neither field, trees have an illustrative three-year delay while shrubs and herbs can flower from planting. The small reference studies remain available for identification.
+Use `first_bloom_year` and `first_fruit_year` in `growth.json` for whole years **after planting**. Zero allows the trait at planting. A value above 20 hides it throughout the timeline. Fruit defaults to the first bloom year. A fruit year given alone also sets the bloom threshold. With neither field, trees have an illustrative three-year delay while shrubs and herbs can flower from planting. The small reference studies remain available for identification.
 
 ## Add a species
 
-Copy a similar entry into the `plants` array. Use a unique, stable `id` with lowercase ASCII letters, digits and hyphens. The editor reserves `bench` and `patch`. Saved designs and the demo refer to IDs, so keep existing IDs even if a scientific name changes.
+Copy a similar species folder under `data/plants/`. Give the folder and `traits.json` the same new `id`. Remove `order` to append it to the library. Replace copied references and clear unsupported observations, water overrides, growth notes and Rasgos values. The app discovers folders automatically. Keep backups outside the library. Use a unique, stable `id` with lowercase ASCII letters, digits and hyphens. The editor reserves `bench` and `patch`. Saved designs and the demo refer to IDs, so keep existing IDs even if a scientific name changes.
 
 | Field | How to choose a value |
 |---|---|
@@ -32,7 +87,7 @@ Copy a similar entry into the `plants` array. Use a unique, stable `id` with low
 | `group` | Library category. Use `Tree`, `Shrub` or `Flower`. The latter includes grasses and rushes. |
 | `form` | Geometry. Use `Round`, `Spreading`, `Column`, `Conifer` (tapered silhouette), `Weeping`, `Whorled`, `Palm`, `Shrub`, `Grass` or `Flower`. Coigüe is a broadleaf tree rendered with a tapered silhouette. |
 | `foliage`, `accent`, `bark` | Three RGB integers each, 0 to 255. Accent controls leaf highlights, blooms or seed heads. Bark controls wood or stems. |
-| `height_m`, `spread_m` | Eleven positive values each. A constant plateau or a decrease is allowed. |
+| `height_m`, `spread_m` | 11 to 21 positive values each. A constant plateau or a decrease is allowed. |
 | `rasgos_*` | Optional published traits. Delete copied values unless verified for the new taxon. See the [trait mapping](#rasgos-cl-trait-mapping). |
 | `growth_source` | Optional provenance. Absent entries use design estimates throughout. |
 
@@ -71,7 +126,7 @@ The [boldo](https://biologia.utalca.cl/icb/?page_id=2209) inset represents a mal
 
 ## Add seasonal fruit
 
-Copy this entry into a branched tree record in [plants.json](../data/plants.json). Keep a comma between fields.
+Copy this entry into a branched tree’s `traits.json`. Keep a comma between fields.
 
 ```json
 "fruit": {"shape": "Berry", "color": [51, 31, 64], "seasons": ["Autumn"], "scale": 0.76, "calyx": true}

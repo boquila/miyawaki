@@ -1,0 +1,13 @@
+{
+  "growth": {
+    "leaf_length_cm": 2.25,
+    "leaf_width_cm": 2,
+    "branch_girth": 1.22,
+    "leader_wave": 0.236,
+    "branch_rise": 0.31,
+    "branch_life_years": 8.3
+  },
+  "height_m": [0.4, 0.61, 0.94, 1.27, 1.63, 1.99, 2.35, 2.65, 2.95, 3.24, 3.54],
+  "spread_m": [0.31, 0.48, 0.78, 1.07, 1.43, 1.8, 2.16, 2.43, 2.71, 2.98, 3.25],
+  "first_bloom_year": 18
+}

@@ -33,4 +33,4 @@ Install [Rust](https://rustup.rs/) and use a desktop with OpenGL 3.3. From the r
 cargo run --release --locked
 ```
 
-The app runs offline. Edit [the plant catalog](data/plants.json) and press **F5** to reload it. The [plant guide](docs/plants.md) explains the traits, sources and limits of the growth estimates.
+The app runs offline. Open [Plant review](docs/review.html), choose a [species folder](data/plants), save and press **F5** in Miyawaki. See the [editing and evidence guide](docs/plants.md).

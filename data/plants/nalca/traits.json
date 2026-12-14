@@ -1,0 +1,23 @@
+{
+  "id": "nalca",
+  "name": "Nalca",
+  "scientific": "Gunnera tinctoria",
+  "group": "Flower",
+  "form": "Flower",
+  "order": 66,
+  "signature": "Giant lobed leaves shelter reddish flower spikes",
+  "habit": "Perennial",
+  "bark": [164, 94, 64],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Lobed",
+  "leaf_scale": 1.42,
+  "crown_density": 1,
+  "foliage": [80, 141, 83],
+  "accent": [163, 71, 50],
+  "winter_retention": 0.09,
+  "bloom": ["Spring", "Summer"],
+  "flower_center": [193, 106, 59],
+  "flower_scale": 0.91,
+  "inflorescence": "Panicle",
+  "flowers_per_cluster": 7
+}

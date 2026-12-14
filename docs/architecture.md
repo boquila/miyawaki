@@ -18,7 +18,7 @@ Two equally wide trees share the space halfway between their stems. A wider tree
 
 ## Correcting one species
 
-Edit the species in [plants.json](../data/plants.json) and press **F5**. Keep the existing ID to update saved designs. The [plant guide](plants.md) explains the annual size arrays and seasonal fields. The [growth notes](growth-research.md) identify measured time points and assumptions. This example shows a subset of the controls for quillay. Merge the relevant fields into the existing record.
+Edit the species’ [growth.json](../data/plants/quillay/growth.json) and press **F5**. Keep the existing ID to update saved designs. The [plant guide](plants.md) explains the annual size arrays and seasonal fields. The [growth notes](growth-research.md) identify measured time points and assumptions. This example shows a subset of the controls for quillay. Merge the relevant fields into the existing record.
 
 ```json
 {

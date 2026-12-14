@@ -1,0 +1,20 @@
+{
+  "growth": {
+    "leaf_length_cm": 5.75,
+    "leaf_width_cm": 2.7
+  },
+  "height_m": [0.226, 0.32, 0.64, 0.96, 1.32, 1.68, 2.04, 2.39, 2.74, 3.09, 3.44],
+  "spread_m": [0.139, 0.231, 0.531, 0.844, 1.194, 1.548, 1.904, 2.225, 2.546, 2.857, 3.177],
+  "observations": [
+    {
+      "year": 1,
+      "height_m": 0.32,
+      "collar_mm": 4.5
+    }
+  ],
+  "growth_source": "Pantanillos, 2,500 plants/ha. First-season height and collar diameter. Later growth and all widths estimated.",
+  "water_response": {
+    "dry": [1, null],
+    "source": "Forests 2026 17(9) 1027, Table 2, pooled null"
+  }
+}

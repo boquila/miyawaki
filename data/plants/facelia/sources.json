@@ -1,0 +1,22 @@
+{
+  "references": {
+    "botany": "https://www.corma.cl/wp-content/uploads/2023/03/Guia-Plantas-de-Alta-Montana-2022-WEB.pdf#page=116"
+  },
+  "evidence": [
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "notes": "Illustrative annual heights in metres. No trial recorded."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

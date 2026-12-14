@@ -1,0 +1,30 @@
+{
+  "growth": {
+    "leaf_length_cm": 5.5,
+    "leaf_width_cm": 2.9,
+    "branch_rise": 0.54,
+    "branch_life_years": 8.1,
+    "secondary_drop": 0.175,
+    "spray_depth": 1.07,
+    "crown_widest_at": 0.585
+  },
+  "height_m": [0.282, 0.35, 0.463, 0.577, 0.69, 0.803, 0.917, 1.03, 1.143, 1.257, 1.37],
+  "spread_m": [0.163, 0.223, 0.312, 0.414, 0.519, 0.618, 0.71, 0.803, 0.891, 0.979, 1.067],
+  "observations": [
+    {
+      "year": 1,
+      "height_m": 0.35,
+      "collar_mm": 4.56
+    },
+    {
+      "year": 4,
+      "height_m": 0.69,
+      "collar_mm": 18.2
+    }
+  ],
+  "growth_source": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Extrapolated year 1 to 4 trend. Width estimated.",
+  "water_response": {
+    "dry": [0, 0],
+    "source": "Ovalle 2015, Fig. 3b, stalled growth scenario"
+  }
+}

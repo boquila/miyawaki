@@ -1,0 +1,24 @@
+{
+  "references": {
+    "botany": "https://gefhumedales.mma.gob.cl/wp-content/uploads/2022/06/GUIA_FLORA_COSTERA_23-06-2022.pdf#page=106",
+    "trial": "https://www.odepa.gob.cl/wp-content/uploads/2010/02/Manejo_sostenible_de_praderas.pdf#page=93"
+  },
+  "evidence": [
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "Mature culms at midpoint of 1–1.5 m range in ODEPA grassland guide. Juvenile sizes and spread estimated."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_scale"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

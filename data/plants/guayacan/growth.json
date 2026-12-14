@@ -1,0 +1,11 @@
+{
+  "growth": {
+    "branches_per_year": 1.5,
+    "crown_opening_years": 8.5,
+    "branch_life_years": 9,
+    "leaf_length_cm": 2.5
+  },
+  "height_m": [0.27, 0.3, 0.33, 0.36, 0.4, 0.43, 0.46, 0.49, 0.52, 0.55, 0.58],
+  "spread_m": [0.22, 0.27, 0.31, 0.35, 0.4, 0.45, 0.5, 0.54, 0.59, 0.63, 0.68],
+  "growth_source": "Coquimbo planting trials, FIA manual, table 7. First-year mean gain 3.13 cm. Later growth extrapolated. Width estimated."
+}

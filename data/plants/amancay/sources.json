@@ -1,0 +1,23 @@
+{
+  "references": {
+    "botany": "https://gefhumedales.mma.gob.cl/wp-content/uploads/2022/06/GUIA_FLORA_COSTERA_23-06-2022.pdf#page=94",
+    "portrait": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=39"
+  },
+  "evidence": [
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "notes": "Illustrative annual heights in metres. No trial recorded."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "anther", "flower_scale"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

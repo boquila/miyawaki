@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 1.6,
+    "branch_rise": 0.64,
+    "crown_opening_years": 4.8,
+    "leaf_length_cm": 3.25
+  },
+  "height_m": [0.49, 0.72, 1.08, 1.44, 1.78, 2.11, 2.45, 2.74, 3.04, 3.33, 3.62],
+  "spread_m": [0.25, 0.55, 1.05, 1.55, 2.03, 2.5, 2.98, 3.33, 3.68, 4.04, 4.39],
+  "water_response": {
+    "dry": [0.3525, null],
+    "source": "Santiago 2025, Table 1, shoot proxy"
+  }
+}

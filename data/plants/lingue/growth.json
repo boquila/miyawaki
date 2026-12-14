@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "leaf_length_cm": 9,
+    "leaf_width_cm": 5
+  },
+  "height_m": [0.49, 0.63, 0.77, 0.91, 1.04, 1.18, 1.32, 1.46, 1.6, 1.74, 1.88],
+  "spread_m": [0.27, 0.38, 0.47, 0.56, 0.64, 0.73, 0.81, 0.89, 0.98, 1.06, 1.15],
+  "observations": [
+    {
+      "year": 5,
+      "height_m": 1.183
+    }
+  ],
+  "growth_source": "Cañete trial, INFOR 2019, table 4. Mean 1.18 m after five years under mesh at 1 m spacing. Linear projection. Width estimated."
+}

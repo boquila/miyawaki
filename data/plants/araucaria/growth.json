@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "whorl_interval_years": 2.1,
+    "leaf_length_cm": 3.5,
+    "leaf_width_cm": 1.75
+  },
+  "height_m": [0.6, 0.77, 0.94, 1.11, 1.28, 1.45, 1.61, 1.78, 1.95, 2.12, 2.29],
+  "spread_m": [0.45, 0.59, 0.74, 0.89, 1.04, 1.2, 1.35, 1.47, 1.6, 1.73, 1.86],
+  "growth_source": "Sun-grown juvenile mean of 0.169 m/year, Lusk & Le-Quesne (2000). Projected from 0.60 m stock. Width estimated."
+}

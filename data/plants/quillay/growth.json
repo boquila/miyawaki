@@ -1,0 +1,32 @@
+{
+  "growth": {
+    "branches_per_year": 2,
+    "crown_opening_years": 8,
+    "branch_rise": 0.48,
+    "branch_life_years": 6.5,
+    "leaf_length_cm": 3,
+    "leaf_width_cm": 1.75,
+    "leader_wave": 0.07,
+    "branch_girth": 1.42,
+    "spray_depth": 0.84
+  },
+  "height_m": [0.287, 0.56, 1.09, 1.68, 2.32, 2.97, 3.62, 4.26, 4.87, 5.45, 6.0],
+  "spread_m": [0.135, 0.334, 0.715, 1.206, 1.757, 2.324, 2.914, 3.469, 4.005, 4.494, 4.954],
+  "observations": [
+    {
+      "year": 1,
+      "height_m": 0.56,
+      "collar_mm": 6.94
+    },
+    {
+      "year": 4,
+      "height_m": 0.76
+    }
+  ],
+  "growth_source": "Pantanillos, 2,500 plants/ha. First-season anchor and a separate year-four site mean. The park assumes faster growth after establishment.",
+  "first_bloom_year": 3,
+  "water_response": {
+    "dry": [1, 1],
+    "source": "Ovalle 2015, Fig. 3b"
+  }
+}

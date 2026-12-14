@@ -1,0 +1,33 @@
+{
+  "growth": {
+    "branches_per_year": 2.3,
+    "crown_opening_years": 4,
+    "leaf_length_cm": 2.35,
+    "leaf_width_cm": 1.65,
+    "leaf_life_years": 3.8,
+    "shoot": {
+      "length_mm": [38, 139],
+      "long_internode_mm": 12,
+      "branch_probability": [0.032, 0.63, 0.951],
+      "reproductive_probability": [1, 0.849, 0.293]
+    },
+    "basal_splay": 0.16,
+    "leader_wave": 0.204,
+    "branch_girth": 1.28,
+    "branch_rise": 0.45,
+    "spray_depth": 0.81,
+    "crown_widest_at": 0.54
+  },
+  "height_m": [0.19, 0.28, 0.56, 0.88, 1.22, 1.56, 1.92, 2.28, 2.64, 2.98, 3.32],
+  "spread_m": [0.1, 0.158, 0.35, 0.595, 0.861, 1.132, 1.44, 1.735, 2.005, 2.265, 2.525],
+  "observations": [
+    {
+      "year": 1,
+      "height_m": 0.28,
+      "collar_mm": 3.24
+    }
+  ],
+  "growth_source": "Pantanillos, 2,500 plants/ha. First-season height and collar diameter. Later growth and all widths estimated.",
+  "first_bloom_year": 1,
+  "first_fruit_year": 1
+}

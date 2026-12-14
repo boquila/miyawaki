@@ -1,0 +1,23 @@
+{
+  "growth": {
+    "leaf_length_cm": 5.5,
+    "leaf_width_cm": 2.5,
+    "leaf_life_years": 0.8
+  },
+  "height_m": [0.584, 0.73, 1.183, 1.637, 2.09, 2.48, 2.87, 3.26, 3.65, 4.04, 4.43],
+  "spread_m": [0.32, 0.468, 0.786, 1.088, 1.48, 1.84, 2.19, 2.51, 2.82, 3.14, 3.46],
+  "observations": [
+    {
+      "year": 1,
+      "height_m": 0.73,
+      "collar_mm": 6.28
+    },
+    {
+      "year": 4,
+      "height_m": 2.09
+    }
+  ],
+  "growth_source": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Later gain 39 cm/year from forest gaps.",
+  "first_bloom_year": 3,
+  "first_fruit_year": 3
+}

@@ -1,0 +1,21 @@
+{
+  "id": "junquillo",
+  "name": "Junquillo",
+  "scientific": "Juncus procerus",
+  "group": "Flower",
+  "form": "Grass",
+  "order": 64,
+  "signature": "Upright rush stems with small brown flower tufts",
+  "habit": "Grass",
+  "bark": [90, 127, 63],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Linear",
+  "leaf_scale": 0.75,
+  "crown_density": 1,
+  "foliage": [84, 147, 90],
+  "accent": [190, 127, 66],
+  "winter_retention": 0.95,
+  "bloom": ["Spring", "Summer"],
+  "flower_scale": 0.78,
+  "inflorescence": "Rush"
+}

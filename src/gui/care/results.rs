@@ -68,7 +68,7 @@ impl Basis {
                 if changed
                     .iter()
                     .enumerate()
-                    .any(|(i, &diff)| diff && model.retention(&s.id, i).is_none())
+                    .any(|(i, &diff)| diff && s.dry_retention(i).is_none())
                 {
                     basis.generic += weight;
                 }
@@ -218,11 +218,11 @@ pub(super) fn evidence(
         ),
     );
     if let Some(s) = selected {
-        if let Some(source) = model.water_source(&s.id) {
+        if let Some(source) = s.water_source() {
             note(ui, source);
         }
         for i in 0..LAST_YEAR {
-            let label = if model.retention(&s.id, i).is_some() {
+            let label = if s.dry_retention(i).is_some() {
                 "Species proxy"
             } else {
                 "General estimate"

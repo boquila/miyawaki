@@ -1,0 +1,45 @@
+{
+  "references": {
+    "botany": "https://www.sag.gob.cl/sites/default/files/Cupressaceae%2520nativas%2520libro.pdf#page=29",
+    "portrait": "https://threatenedconifers.rbge.org.uk/conifers/fitzroya-cupressoides",
+    "leaf": "https://www.ciefap.org.ar/digitalizado/Publ_tec_18_Estudio.pdf#page=31",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "trial": "https://arboretumuach.cl/Descargas/art10.pdf"
+  },
+  "evidence": [
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Representative dimensions in cm from 4 × 1–1.5 mm. Midpoint where a range is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "height_m[10]", "spread_m[10]"],
+      "basis": "inferred",
+      "source": "trial",
+      "notes": "Approximate mean of reported stand or plot means. See docs/growth-research.md."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "Year 10 averages of two experimental stand means for total height and crown diameter, UACh arboretum, Valdivia, Bosque 27(2), 2006. Other years estimated."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "leaf_length_cm": 0.4,
+    "leaf_width_cm": 0.125
+  },
+  "height_m": [0.55, 0.69, 0.86, 1.05, 1.25, 1.48, 1.72, 1.97, 2.22, 2.48, 2.75],
+  "spread_m": [0.26, 0.34, 0.45, 0.57, 0.71, 0.87, 1.05, 1.22, 1.4, 1.57, 1.74],
+  "observations": [
+    {
+      "year": 10,
+      "height_m": 2.75
+    }
+  ],
+  "growth_source": "Year 10 averages of two experimental stand means for total height and crown diameter, UACh arboretum, Valdivia, Bosque 27(2), 2006. Other years estimated."
+}

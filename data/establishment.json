@@ -10,14 +10,5 @@
   "litres_per_plant_week": 2,
   "dry_weeks": [17,30,22,22,22,22,22,22,22,22,22,22,22,22,22,22,22,22,22,22],
   "miyawaki": {"density":3.0,"summers":3,"mulch_cm":7.6,"weed_years":3},
-  "dry_increment_ratio": 0.4993,
-  "species": {
-    "quillay":  {"dry":[1,1],          "source":"Ovalle 2015, Fig. 3b"},
-    "peumo":    {"dry":[0,0],          "source":"Ovalle 2015, Fig. 3b, stalled growth scenario"},
-    "espino":   {"dry":[0.3525,null],  "source":"Santiago 2025, Table 1, shoot proxy"},
-    "colliguay":{"dry":[0.3121,null],  "source":"Santiago 2025, Table 1, shoot proxy"},
-    "romerillo":{"dry":[1,null],       "source":"Santiago 2025, Table 1"},
-    "litre":    {"dry":[1,null],       "source":"Forests 2026 17(9) 1027, Table 2, pooled null"},
-    "boldo":    {"dry":[1,null],       "source":"Forests 2026 17(9) 1027, Table 2, pooled null"}
-  }
+  "dry_increment_ratio": 0.4993
 }

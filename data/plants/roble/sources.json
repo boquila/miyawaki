@@ -1,0 +1,59 @@
+{
+  "references": {
+    "botany": "https://www.chilebosque.cl/fac/fac_nothofagus_obliqua.html",
+    "leaf": "https://cifag.cl/wp-content/uploads/2022/10/ARBOLES_URBANOS_DE_CHILE.pdf#page=258",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "trial": "https://www.scielo.cl/pdf/bosque/v24n3/Art02.pdf#page=7",
+    "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
+    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez",
+    "longevity": "https://bsapubs.onlinelibrary.wiley.com/doi/10.2307/2656765"
+  },
+  "evidence": [
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Representative dimensions in cm from 2–8 × 1–3 cm. Midpoint where a range is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "source": "maturity",
+      "notes": "Genus-level assumption. Lower limit of 20–30 years for Nothofagus minus two years of nursery growth. See also maturity2."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "height_m[10]"],
+      "basis": "inferred",
+      "source": "trial",
+      "notes": "Approximate mean of reported stand or plot means. See docs/growth-research.md."
+    },
+    {
+      "fields": ["growth.leaf_life_years"],
+      "basis": "inferred",
+      "source": "longevity",
+      "notes": "Representative leaf longevity transferred to the display model."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "Year 10 height informed by open-grown plots near Lake Maihue, Bosque 24(3), 2003. Other years and spread estimated."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "autumn"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "references": {
+    "botany": "https://simbio.mma.gob.cl/Especies/Details/7129",
+    "portrait": "https://www.chilebosque.cl/fac/fac_nothofagus_glauca.html",
+    "leaf": "https://www.treesandshrubsonline.org/articles/nothofagus/nothofagus-glauca/",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "trial": "https://reforestemos.org/wp-content/uploads/2025/10/2018-11monitoreo-pantanillo.pdf#page=27",
+    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf",
+    "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
+    "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez"
+  },
+  "evidence": [
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Representative dimensions in cm from 3–7.5 × 2–4.5 cm. Midpoint where a range is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "observations[0].collar_mm", "height_m[1]"],
+      "basis": "measured",
+      "source": "trial",
+      "notes": "Pantanillos, first growing season at 2,500 plants/ha. Plot mean length used as height proxy and root-collar diameter in mm."
+    },
+    {
+      "fields": ["height_m[0]"],
+      "basis": "inferred",
+      "source": "trial",
+      "notes": "First season mean less first increment, rounded to cm."
+    },
+    {
+      "fields": ["observations[1].year", "observations[1].height_m", "observations[1].collar_mm", "height_m[4]"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2021 survey of surviving plants on different plots. Year four mean."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "source": "maturity",
+      "notes": "Genus-level assumption. Lower limit of 20–30 years for Nothofagus minus two years of nursery growth. See also maturity2."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Extrapolated year 1 to 4 trend. Width estimated."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "autumn"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

@@ -144,12 +144,36 @@ pub struct Profile {
     pub work_cm: f32,
     pub compost_cm: f32,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Response {
+pub(crate) struct Response {
     dry: Vec<Option<f32>>,
     source: String,
 }
+impl Response {
+    pub(crate) fn validate(&self, id: &str) -> Result<(), String> {
+        if self.source.trim().is_empty()
+            || self.dry.is_empty()
+            || self.dry.len() > LAST_YEAR
+            || self.dry.iter().flatten().any(|x| !(0.0..=1.).contains(x))
+        {
+            return Err(format!(
+                "{id} growth.json: water_response needs a source and 1–20 dry fractions in 0–1 or null"
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl Species {
+    pub(crate) fn dry_retention(&self, i: usize) -> Option<f32> {
+        *self.water_response.as_ref()?.dry.get(i)?
+    }
+    pub(crate) fn water_source(&self) -> Option<&str> {
+        self.water_response.as_ref().map(|r| r.source.as_str())
+    }
+}
+
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Model {
@@ -161,7 +185,6 @@ pub struct Model {
     pub dry_weeks: [u8; LAST_YEAR],
     pub miyawaki: Method,
     pub(crate) dry_increment_ratio: f32,
-    species: HashMap<String, Response>,
 }
 
 pub struct Inputs {
@@ -203,13 +226,6 @@ impl Model {
             || !(0.0..=1.).contains(&model.dry_increment_ratio)
             || !(0.01..=1000.).contains(&model.litres_per_plant_week)
             || model.dry_weeks.iter().any(|n| !(1..=52).contains(n))
-            || model.species.iter().any(|(id, r)| {
-                id.is_empty()
-                    || r.source.trim().is_empty()
-                    || r.dry.is_empty()
-                    || r.dry.len() > LAST_YEAR
-                    || r.dry.iter().flatten().any(|x| !(0.0..=1.).contains(x))
-            })
         {
             return Err("Invalid establishment duration, dose or dry growth response".into());
         }
@@ -347,17 +363,11 @@ impl Model {
         }
     }
 
-    pub(crate) fn retention(&self, id: &str, i: usize) -> Option<f32> {
-        *self.species.get(id)?.dry.get(i)?
-    }
-    pub(crate) fn water_source(&self, id: &str) -> Option<&str> {
-        self.species.get(id).map(|r| r.source.as_str())
-    }
     /// Change in end-of-year height for this dose versus no irrigation.
     /// Use the original nursery curve, even if the timeline is at a different age.
     pub fn water_gain(&self, s: &Species, care: Care, i: usize) -> (f32, bool) {
         let summer = self.schedule(care)[i];
-        let retained = self.retention(&s.id, i);
+        let retained = s.dry_retention(i);
         if !summer.dry || s.group == Group::Flower {
             return (0., false);
         }
@@ -395,7 +405,7 @@ impl Model {
         for (i, &summer) in schedule.iter().enumerate() {
             let year = i + 1;
             let water = if summer.dry {
-                let retained = self.retention(&s.id, i).unwrap_or_else(|| {
+                let retained = s.dry_retention(i).unwrap_or_else(|| {
                     fallback = true;
                     self.dry_increment_ratio
                 });
@@ -421,7 +431,7 @@ impl Model {
             let evidence = if fallback {
                 "Includes extrapolated drought response"
             } else if schedule.iter().any(|a| a.dry) {
-                &self.species[&s.id].source
+                s.water_source().unwrap_or("General estimate")
             } else {
                 "Rain covers demand"
             };
@@ -584,14 +594,20 @@ mod tests {
             serde_json::from_str(r#"{"soil":"Tilled","dry":true,"summers":1}"#).unwrap();
         assert_eq!(m.schedule(legacy).iter().filter(|s| s.dry).count(), 2);
         assert_eq!(m.inputs(legacy, 1, 1.).water_l, 34.);
-        let study = Model::parse(&DATA.replace("[1,1]", "[1,1,0.7,null,0.95]")).unwrap();
-        assert_eq!(study.retention("quillay", 2), Some(0.7));
-        assert_eq!(study.retention("quillay", 3), None);
-        assert_eq!(study.retention("quillay", 4), Some(0.95));
-        assert!(
-            Model::parse(&DATA.replace("[1,1]", "[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]"))
-                .is_err()
-        );
+        let mut study = Catalog::embedded().get("quillay").unwrap().clone();
+        study
+            .water_response
+            .as_mut()
+            .unwrap()
+            .dry
+            .extend([Some(0.7), None, Some(0.95)]);
+        assert_eq!(study.dry_retention(2), Some(0.7));
+        assert_eq!(study.dry_retention(3), None);
+        assert_eq!(study.dry_retention(4), Some(0.95));
+        let response = study.water_response.as_mut().unwrap();
+        assert!(response.validate("quillay").is_ok());
+        response.dry.resize(21, Some(1.));
+        assert!(response.validate("quillay").is_err());
         let mut c = m.method(legacy);
         c.schedule.as_mut().unwrap()[9].weeks = 53;
         assert!(c.validate(20.).is_err());
@@ -702,9 +718,6 @@ mod tests {
                     }
                 }
             }
-        }
-        for id in model.species.keys() {
-            assert!(base.get(id).is_some(), "{id}");
         }
     }
     #[test]

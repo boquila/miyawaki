@@ -1,0 +1,21 @@
+{
+  "id": "cortadera",
+  "name": "Cortadera",
+  "scientific": "Cortaderia selloana",
+  "group": "Flower",
+  "form": "Grass",
+  "order": 63,
+  "signature": "Tall silvery plumes above a fountain of blades",
+  "habit": "Grass",
+  "bark": [109, 131, 69],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Strap",
+  "leaf_scale": 1.11,
+  "crown_density": 1,
+  "foliage": [129, 161, 96],
+  "accent": [255, 238, 202],
+  "winter_retention": 0.94,
+  "bloom": ["Summer", "Autumn"],
+  "flower_scale": 1.14,
+  "inflorescence": "Plume"
+}

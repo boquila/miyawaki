@@ -1,0 +1,44 @@
+{
+  "references": {
+    "botany": "https://biologia.utalca.cl/icb/?page_id=2205",
+    "leaf": "https://www.chilebosque.cl/fac/fac_persea_lingue.html",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "trial": "https://revista.infor.cl/index.php/infor/article/download/521/528/581#page=11"
+  },
+  "evidence": [
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Representative dimensions in cm from 6–12 × 4–6 cm. Midpoint where a range is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m"],
+      "basis": "measured",
+      "source": "trial",
+      "notes": "Cañete, 130 cm³ nursery containers under mesh, 1 m spacing. Measurement retains an extra digit."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "Cañete trial, INFOR 2019, table 4. Mean 1.18 m after five years under mesh at 1 m spacing. Linear projection. Width estimated."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "bark_accent", "leaf_underside", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

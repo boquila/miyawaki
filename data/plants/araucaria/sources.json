@@ -1,0 +1,45 @@
+{
+  "references": {
+    "botany": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122237",
+    "portrait": "https://www.treesandshrubsonline.org/articles/araucaria/araucaria-araucana/",
+    "leaf": "https://www.chilebosque.cl/tree/araucaria_araucana.html",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "trial": "https://rchn.biologiachile.cl/pdfs/2000/3/Lusk_%26_Le-Quesne_2000.pdf"
+  },
+  "evidence": [
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Representative dimensions in cm from 3–4 × 1.5–2 cm. Midpoint where a range is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "Sun-grown juvenile mean of 0.169 m/year, Lusk & Le-Quesne (2000). Projected from 0.60 m stock. Width estimated."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["growth.whorl_interval_years"],
+      "basis": "inferred",
+      "source": "trial",
+      "notes": "Average for sun-grown juveniles in Nahuelbuta, table 1. Transfer to nursery stock is assumed."
+    }
+  ]
+}

@@ -40,7 +40,7 @@ For a shared template, append an object to the array in [data/templates.json](..
 }
 ```
 
-Templates refer to IDs in [plants.json](../data/plants.json). F5 validates the catalog and template file together. Existing patches retain their mix until you reapply a template. Edits to species traits and growth curves apply to all instances immediately.
+Templates refer to IDs in [the plant library](../data/plants). F5 validates the catalog and template file together. Existing patches retain their mix until you reapply a template. Edits to species traits and growth curves apply to all instances immediately.
 
 ## Counts, coordinates and scale
 

@@ -1,0 +1,72 @@
+{
+  "references": {
+    "botany": "https://biologia.utalca.cl/icb/?page_id=2177",
+    "leaf": "https://www.chilebosque.cl/fac/fac_aristotelia_chilensis.html",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "trial": "https://reforestemos.org/wp-content/uploads/2025/10/2018-11monitoreo-pantanillo.pdf#page=27",
+    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf",
+    "later": "https://www.scielo.cl/pdf/rchnat/v82n2/art02.pdf#page=7",
+    "maturity": "https://opia.fia.cl/601/articles-113380_archivo_01.pdf#page=11",
+    "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x"
+  },
+  "evidence": [
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Representative dimensions in cm from 3–8 × 1.5–3.5 cm. Midpoint where a range is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "observations[0].collar_mm", "height_m[1]"],
+      "basis": "measured",
+      "source": "trial",
+      "notes": "Pantanillos, first growing season at 2,500 plants/ha. Plot mean length used as height proxy and root-collar diameter in mm."
+    },
+    {
+      "fields": ["height_m[0]"],
+      "basis": "inferred",
+      "source": "trial",
+      "notes": "First season mean less first increment, rounded to cm."
+    },
+    {
+      "fields": ["observations[1].year", "observations[1].height_m", "height_m[4]"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2021 survey of surviving plants on different plots. Year four mean."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "inferred",
+      "source": "maturity",
+      "notes": "Managed orchard, first fruiting shoots in year three after planting, p. 11. Applies to fruit-bearing plants."
+    },
+    {
+      "fields": ["growth.leaf_life_years"],
+      "basis": "inferred",
+      "source": "longevity",
+      "notes": "Representative leaf longevity transferred to the display model."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "later",
+      "notes": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Later gain 39 cm/year from forest gaps."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["petiole", "bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

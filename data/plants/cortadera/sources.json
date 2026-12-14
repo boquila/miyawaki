@@ -1,0 +1,22 @@
+{
+  "references": {
+    "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-261100_recurso_01.pdf#page=103"
+  },
+  "evidence": [
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "notes": "Illustrative annual heights in metres. No trial recorded."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_scale"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    }
+  ]
+}

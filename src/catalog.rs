@@ -1,11 +1,11 @@
 //! Plant traits and twenty-year growth profiles. Editing guide in docs/plants.md.
 mod growth;
+mod library;
 use growth::Growth;
+pub use library::check_plant;
 use serde::Deserialize;
 use std::{collections::HashSet, fs, io, path::PathBuf};
 
-const FILE: &str = "data/plants.json";
-const BUNDLED: &str = include_str!("../data/plants.json");
 pub const LAST_YEAR: usize = 20;
 
 // Existing catalogs contain planting plus ten annual samples. Authors can
@@ -192,6 +192,8 @@ pub enum FruitShape {
 #[serde(deny_unknown_fields)]
 pub struct Species {
     pub id: String,
+    order: Option<u32>,
+    pub(crate) water_response: Option<crate::establishment::Response>,
     pub name: String,
     pub scientific: String,
     pub group: Group,
@@ -390,6 +392,9 @@ impl Species {
 
     fn validate(&self) -> Result<(), String> {
         self.growth.validate(&self.id)?;
+        if let Some(response) = &self.water_response {
+            response.validate(&self.id)?;
+        }
         for (i, p) in self.observations.iter().enumerate() {
             if p.year > LAST_YEAR
                 || p.height_m <= 0.
@@ -518,16 +523,20 @@ pub struct Catalog {
     pub plants: Vec<Species>,
 }
 
+fn data_paths(file: &str) -> impl Iterator<Item = PathBuf> {
+    let beside_exe = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(|dir| dir.join(file)));
+    std::iter::once(PathBuf::from(file)).chain(beside_exe)
+}
+
 /// Use the same search order for editable data in the checkout and in packages.
 pub(crate) fn load_data<T>(
     file: &str,
     bundled: &str,
     parse: impl Fn(&str) -> Result<T, String>,
 ) -> Result<T, String> {
-    let beside_exe = std::env::current_exe()
-        .ok()
-        .and_then(|path| path.parent().map(|dir| dir.join(file)));
-    for path in std::iter::once(PathBuf::from(file)).chain(beside_exe) {
+    for path in data_paths(file) {
         match fs::read_to_string(&path) {
             Ok(json) => return parse(&json).map_err(|e| format!("{}: {e}", path.display())),
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
@@ -538,17 +547,9 @@ pub(crate) fn load_data<T>(
 }
 
 impl Catalog {
-    pub fn load() -> Result<Self, String> {
-        load_data(FILE, BUNDLED, Self::from_json)
-    }
-
-    pub fn bundled() -> Result<Self, String> {
-        Self::from_json(BUNDLED)
-    }
-
     #[cfg(test)]
     pub fn embedded() -> Self {
-        Self::from_json(BUNDLED).expect("invalid bundled plant catalog")
+        Self::bundled().expect("invalid bundled plant catalog")
     }
 
     pub fn from_json(json: &str) -> Result<Self, String> {
@@ -577,6 +578,19 @@ impl Catalog {
 mod tests {
     use super::*;
 
+    fn sample() -> serde_json::Value {
+        let mut data: serde_json::Value =
+            serde_json::from_str(include_str!("../data/plants/arrayan/traits.json")).unwrap();
+        let growth: serde_json::Value =
+            serde_json::from_str(include_str!("../data/plants/arrayan/growth.json")).unwrap();
+        data.as_object_mut()
+            .unwrap()
+            .extend(growth.as_object().unwrap().clone());
+        let mut other = data.clone();
+        other["id"] = "other".into();
+        serde_json::json!({"plants":[data,other]})
+    }
+
     #[test]
     fn bundled_catalog_covers_three_strata() {
         let catalog = Catalog::embedded();
@@ -601,7 +615,7 @@ mod tests {
         let fuchsia = c.get("palo-rosado").unwrap();
         assert!(fuchsia.retention(Season::Summer) < fuchsia.retention(Season::Winter));
         assert!(fuchsia.bloom.contains(&Season::Winter));
-        let mut data: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
+        let mut data = sample();
         data["plants"][0]["winter_retention"] = 1.2.into();
         assert!(
             Catalog::from_json(&data.to_string())
@@ -660,7 +674,7 @@ mod tests {
                 assert_eq!(s.size(20.), s.size(10.));
             }
         }
-        let mut data: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
+        let mut data = sample();
         let first = &mut data["plants"][0];
         first["increment_retention"] = 0.into();
         first["height_m"].as_array_mut().unwrap().push(4.into());
@@ -678,7 +692,7 @@ mod tests {
 
     #[test]
     fn invalid_overrides_get_diagnostics() {
-        let mut data: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
+        let mut data = sample();
         data["plants"][0]["fruit"]["aspect"] = 0.into();
         assert!(
             Catalog::from_json(&data.to_string())

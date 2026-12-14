@@ -1,0 +1,21 @@
+{
+  "id": "flechilla",
+  "name": "Nassella",
+  "scientific": "Nassella laevissima",
+  "group": "Flower",
+  "form": "Grass",
+  "order": 70,
+  "signature": "Fine arching blades and long, delicate awns",
+  "habit": "Grass",
+  "bark": [181, 151, 82],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Linear",
+  "leaf_scale": 0.64,
+  "crown_density": 1,
+  "foliage": [173, 173, 99],
+  "accent": [239, 216, 181],
+  "winter_retention": 0.81,
+  "bloom": ["Spring"],
+  "flower_scale": 0.79,
+  "inflorescence": "Awned"
+}

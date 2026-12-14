@@ -1,10 +1,10 @@
 # Tree leaf dimensions
 
-All 34 tree records in [plants.json](../data/plants.json) have a representative leaf length. Thirty-one have a matching full width. The three blanks in the table are intentional. The figures describe individual leaves, separate from the [ten-year height and crown curves](growth-research.md).
+All 34 tree records in [the plant library](../data/plants) have a representative leaf length. Thirty-one have a matching full width. The three blanks in the table are intentional. The figures describe individual leaves, separate from the [ten-year height and crown curves](growth-research.md).
 
 ## Correct a measurement
 
-Edit `growth.leaf_length_cm` and `growth.leaf_width_cm` in the same record. Measure the expanded blade along its main axis, excluding the petiole, and use the widest distance across it. For compound leaves, use the whole expanded leaf, including its leaflets. Omit the width if only the length is known. Keep any unrelated growth settings. Update the source here and reload the catalog with **F5**.
+Edit `growth.leaf_length_cm` and `growth.leaf_width_cm` in the species’ `growth.json`. Measure the expanded blade along its main axis, excluding the petiole, and use the widest distance across it. For compound leaves, use the whole expanded leaf, including its leaflets. Omit the width if only the length is known. Keep any unrelated growth settings. Update the matching evidence in `sources.json` and reload the catalog with **F5**.
 
 For example, the published range for frangel gives a length of 6.5 cm and a full width of 0.75 cm at the midpoints.
 

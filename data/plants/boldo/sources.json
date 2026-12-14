@@ -1,0 +1,84 @@
+{
+  "references": {
+    "botany": "https://www.museoschile.gob.cl/sites/www.museoschile.gob.cl/files/2024-06/Boldo.pdf#page=1",
+    "portrait": "https://www.chilebosque.cl/fac/fac_peumus_boldus.html",
+    "leaf": "https://chilebosque.cl/fac/fac_peumus_boldus.html",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
+    "trial": "https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/27297/boldo-final.pdf#page=82",
+    "flower": "https://biologia.utalca.cl/icb/?page_id=2209",
+    "fruit": "https://fundacionphilippi.cl/wp-content/uploads/2018/10/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo1.pdf#page=51",
+    "water": "https://www.mdpi.com/1999-4907/17/9/1027"
+  },
+  "evidence": [
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "leaf",
+      "notes": "Representative dimensions in cm from 2.5–5 × 2–2.5 cm. Midpoint where a range is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Species aggregates by accepted_species. Maximum height has no associated age."
+    },
+    {
+      "fields": ["growth.nursery_branches", "growth.branches_per_year"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "One combination yielding roughly eight visible branches after three years. Check branch definitions before comparing counts."
+    },
+    {
+      "fields": ["phyllotaxis", "leaf_margin"],
+      "basis": "reported",
+      "source": "portrait",
+      "notes": "Opposite leaves with rolled edges."
+    },
+    {
+      "fields": ["petals", "stamens"],
+      "basis": "illustrative",
+      "source": "flower",
+      "notes": "Male flower study. Check counts separately for each sex."
+    },
+    {
+      "fields": ["fruit.shape"],
+      "basis": "reported",
+      "source": "fruit",
+      "notes": "Drupe. Color and display season are illustrative."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "height_m[3]", "spread_m[3]"],
+      "basis": "measured",
+      "source": "trial",
+      "notes": "El Yali shade trial, section 3.1. Year three means for surviving plants."
+    },
+    {
+      "fields": ["water_response.dry[0]"],
+      "basis": "estimated",
+      "source": "water",
+      "notes": "Annual growth fractions derived from study results. A null uses the shared fallback. See docs/establishment.md."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "trial",
+      "notes": "El Yali trial, INFOR. Inferred 0.17 m stock to 0.44 m tall and 0.29 m across at year 3. Linear extrapolation thereafter."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+    },
+    {
+      "fields": ["leaf_underside", "bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "flower", "flower_center", "flower_scale", "fruit.color", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Display colors and scale settings."
+    },
+    {
+      "fields": ["height_m[0]"],
+      "basis": "inferred",
+      "source": "trial",
+      "notes": "Stock height inferred from 44 cm at year three less 27 cm cumulative gain."
+    }
+  ]
+}

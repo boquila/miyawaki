@@ -1,6 +1,6 @@
 # Chilean sclerophyll woodland
 
-The [plant library](../data/plants.json) includes all ten trees named in [CONAF’s description of the esclerófilo forest type, page 64](https://oficinavirtual.conaf.cl/archivos/recursos/normativas_instructivos/Libro%20normativa%20F%20version%202026.pdf#page=64). This is a regional checklist. A dry inland slope, a shaded ravine and a high Andean woodland support different communities. Check nearby reference stands before choosing species or proportions.
+The [plant library](../data/plants) includes all ten trees named in [CONAF’s description of the esclerófilo forest type, page 64](https://oficinavirtual.conaf.cl/archivos/recursos/normativas_instructivos/Libro%20normativa%20F%20version%202026.pdf#page=64). This is a regional checklist. A dry inland slope, a shaded ravine and a high Andean woodland support different communities. Check nearby reference stands before choosing species or proportions.
 
 ## Try the woodland mixes
 

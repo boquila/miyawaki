@@ -127,7 +127,7 @@ Choose the Chilean season separately from age. Deciduous trees retain their bran
 
 ## Change the plants
 
-Edit [data/plants.json](../data/plants.json), save and press **F5**. To correct year 2 for arrayán, change the third number in `height_m` and `spread_m` of the `arrayan` record. Both are absolute dimensions in metres. To add a species, copy a similar entry and give it a unique ID, names, form, colors, sizes and provenance. See the [editing and sources guide](plants.md).
+Open [Plant review](review.html), choose a species folder under [data/plants](../data/plants), save and press **F5**. To correct year 2 for arrayán, change the third number in `height_m` and `spread_m` in [growth.json](../data/plants/arrayan/growth.json). Both are absolute dimensions in metres. To add a species, copy a similar folder and give it a unique ID, names, form, colors, sizes and provenance. See the [editing and sources guide](plants.md).
 
 The catalog has 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs. [Rasgos-CL](https://github.com/dylancraven/Rasgos-CL) supplies 258 reference values across the 54 woody species, covering maximum height, leaf organization and persistence, fruit type and pollination. Missing values appear as dashes. Annual size curves and seasonal windows remain design estimates. The demo spans several Chilean habitats. Check local suitability before planting.
 

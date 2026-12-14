@@ -1,6 +1,7 @@
 """Package a native build, then run the extracted app outside the checkout."""
 import argparse
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import zipfile
@@ -12,9 +13,14 @@ def package(binary, archive):
     if binary.name != APP or not binary.is_file():
         raise ValueError(f"Expected a native {APP} binary")
     files = {APP: binary, "README.md": ROOT / "README.md"}
-    for pattern in ("data/*.json", "data/scenarios/*.json", "docs/*.md", "assets/*.svg", "assets/screenshots/*.png"):
+    for pattern in ("data/*.json", "data/scenarios/*.json", "docs/*.md", "docs/review.html",
+                    "assets/*.svg", "assets/screenshots/*.png"):
         for path in sorted(ROOT.glob(pattern)):
             files[path.relative_to(ROOT).as_posix()] = path
+    for folder in sorted((ROOT / "data/plants").iterdir()):
+        if folder.is_dir() and not folder.name.startswith("."):
+            for name in ("traits.json", "growth.json", "sources.json"):
+                files[f"data/plants/{folder.name}/{name}"] = folder / name
 
     archive.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
@@ -33,11 +39,13 @@ def package(binary, archive):
         else:
             raise ValueError("Use .zip or .tar.gz")
         extracted = Path(work) / "Miyawaki"
-        for name in (APP, "data/plants.json", "data/templates.json", "data/reserva-central.json",
+        for name in (APP, "data/plants/boldo/traits.json", "data/plants/boldo/growth.json",
+                     "data/plants/boldo/sources.json", "data/templates.json", "data/reserva-central.json",
                      "data/scenarios/native.json", "data/establishment.json", "docs/establishment.md",
-                     "docs/guide.md", "assets/screenshots/park.png"):
+                     "docs/guide.md", "docs/review.html", "assets/screenshots/park.png"):
             if not (extracted / name).is_file():
                 raise FileNotFoundError(name)
+        subprocess.run([extracted / APP, "--check-catalog", "data/plants"], cwd=extracted, check=True)
         capture(extracted / APP, ROOT / "target/package-smoke", SMOKE)
     print(f"Verified {archive}")
 
