@@ -17,6 +17,8 @@ GALLERY = {
         "gallery", "new", "placing", "inspect", "paths", "plan", "help", "lagoon", "pocket",
         "water", "soil", "method", "costs", "evidence", "neighbors"
     )},
+    "arrayanes": ("arrayanes", "Autumn", False),
+    "arrayanes-walk": ("walk:arrayanes", "Autumn", False),
     "plaza": ("plaza", "Autumn", False),
     "care": ("care", "Spring", False),
     "dimensions": ("dimensions", "Spring", False),
@@ -52,7 +54,7 @@ GALLERY = {
 }
 SMOKE = ("park", "winter-walk", "arrayan", "site", "care", "dimensions", "people",
          "gallery", "water", "method", "new", "swap", "plan", "paths", "help", "neighbors")
-PREVIEWS = ("native", "people", "lagoon", "plaza", "pocket", "reserve")
+PREVIEWS = ("native", "people", "lagoon", "plaza", "pocket", "reserve", "arrayanes")
 
 
 def capture(binary, output, views, *, thumbnails=False):
@@ -64,7 +66,7 @@ def capture(binary, output, views, *, thumbnails=False):
         for flag in ("CLEAN", "THUMB", "WOOD", "FIXED", "YEAR", "GRAPHICS", "PROFILE", "SYNC_GL"):
             env.pop("MIYAWAKI_" + flag, None)
         if thumbnails:
-            view, season, clean = name, "Autumn" if name == "plaza" else "Spring", True
+            view, season, clean = name, "Autumn" if name in ("plaza", "arrayanes") else "Spring", True
             env["MIYAWAKI_THUMB"] = "1"
         else:
             view, season, clean = GALLERY[name]

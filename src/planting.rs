@@ -50,11 +50,8 @@ impl Site {
         rectangle([-self.x(), -self.z()], [self.x(), self.z()])
     }
     pub fn check(self) -> Result<(), String> {
-        if !(24.0..=1000.).contains(&self.width)
-            || !(18.0..=1000.).contains(&self.depth)
-            || self.area() > 250_000.
-        {
-            return Err("Use 24–1,000 m width and 18–1,000 m depth, up to 25 ha.".into());
+        if !(24.0..=1000.).contains(&self.width) || !(18.0..=1000.).contains(&self.depth) {
+            return Err("Use 24–1,000 m width and 18–1,000 m depth, up to 100 ha.".into());
         }
         Ok(())
     }

@@ -288,11 +288,15 @@ impl Gui {
         if view == "carestart" && app.capture.is_some() {
             app.care.open = true;
         }
-        if let Some((example, _, _, _)) =
-            scenarios::EXAMPLES.iter().find(|(_, id, _, _)| *id == view)
+        if let Some((example, _, _, _)) = scenarios::EXAMPLES
+            .iter()
+            .find(|(_, id, _, _)| *id == view.strip_prefix("walk:").unwrap_or(&view))
             && app.capture.is_some()
         {
             app.scenario(*example).expect("invalid scenario");
+            if view.starts_with("walk:") {
+                app.change_view(true);
+            }
             app.history = History::default();
         }
         if matches!(view.as_str(), "method" | "water" | "soil") && app.capture.is_some() {

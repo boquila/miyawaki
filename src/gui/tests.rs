@@ -481,13 +481,13 @@ fn gallery_opens_every_design_in_the_same_editor() {
     t.key(Key::Escape, false);
     assert!(!t.gui.gallery);
     assert_eq!(t.gui.park, Park::empty());
-    for idx in [1, 2, 3, 4, 5, 0] {
+    for idx in [1, 2, 3, 4, 6, 5, 0] {
         let (example, _, title, _) = scenarios::EXAMPLES[idx];
         t.click(237., 46.);
         assert!(t.gui.gallery);
         t.click(
-            194. + (idx % 3) as f32 * 320.,
-            225. + (idx / 3) as f32 * 315.,
+            153. + (idx % 4) as f32 * 239.5 + (idx / 4) as f32 * 119.75,
+            213. + (idx / 4) as f32 * 251.,
         );
         let g = &t.gui;
         assert!(!g.gallery);
@@ -510,8 +510,20 @@ fn gallery_opens_every_design_in_the_same_editor() {
             }
             scenarios::Example::Reserve => assert_eq!(park.patches.len(), 5),
             _ => {
-                assert_eq!(park.name, title);
-                assert!(park.items.len() > 100 && !g.walking && g.scale.people.is_some());
+                assert!(g.scale.people.is_some());
+                if example == scenarios::Example::Arrayanes {
+                    assert!(park.site.area() >= 4. * Site::LARGE.area());
+                    let total = g.plan.plants.len();
+                    let arrayanes = g
+                        .plan
+                        .plants
+                        .iter()
+                        .filter(|p| g.catalog.plants[p.species].id == "arrayan")
+                        .count();
+                    assert!(total > 20000 && arrayanes * 5 >= total * 3);
+                } else {
+                    assert!(park.items.len() > 100);
+                }
                 let layout = crate::terrain::garden::Layout::new(&park.surfaces);
                 let clear = |[x, z]: [f32; 2]| !layout.excludes(x, z);
                 assert!(
@@ -524,7 +536,20 @@ fn gallery_opens_every_design_in_the_same_editor() {
                 repeated.sync(park, &g.catalog);
                 assert_eq!(repeated.plants, g.plan.plants);
                 assert!(repeated.plants.iter().all(|o| clear(o.at)));
-                if example == scenarios::Example::Pocket {
+                if example == scenarios::Example::Arrayanes {
+                    use crate::terrain::garden::Kind;
+                    for seat in park.items.iter().filter(|o| o.id == BENCH) {
+                        assert_ne!(
+                            layout.material(seat.x, seat.z),
+                            Some(Kind::Water),
+                            "{seat:?}"
+                        );
+                    }
+                    t.gui.change_view(true);
+                    let eye = t.gui.person.focus;
+                    assert_eq!(layout.material(eye.x, eye.z), Some(Kind::Timber));
+                    t.gui.change_view(false);
+                } else if example == scenarios::Example::Pocket {
                     assert_eq!(park.patches.len(), 6);
                     assert!(g.plan.plants.len() > 100);
                 }

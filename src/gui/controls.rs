@@ -12,23 +12,7 @@ impl Gui {
         if resp.hovered() {
             p.rect_filled(project, 7, PALE);
         }
-        left(
-            &p.with_clip_rect(
-                project
-                    .shrink2(vec2(8., 0.))
-                    .shrink2(vec2(0., 2.))
-                    .intersect(rect(194., 0., 132., 66.)),
-            ),
-            pos2(206., 20.),
-            &self.park.name,
-            if self.park.name.chars().count() > 15 {
-                13.
-            } else {
-                15.
-            },
-            INK,
-            true,
-        );
+        compare::fit_left(p, pos2(206., 20.), 124., &self.park.name, 15., INK, true);
         icon(p, pos2(341., 20.), Icon::Down, MUTED);
         let browse = rect(196., 34., 80., 28.);
         let create = rect(278., 34., 84., 28.);

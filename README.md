@@ -19,7 +19,7 @@ Design a park with native Chilean plants and walk through its first 20 years in 
 ## Features
 
 - Place plants and benches, or [draw planting patches](docs/patches.md) with reusable species mixes.
-- Edit [six scenarios](assets/screenshots/gallery.png), reshape [paths and ponds](assets/screenshots/paths.png) and [walk the park](assets/screenshots/walk.png).
+- Edit [seven scenarios](assets/screenshots/gallery.png), reshape [paths and ponds](assets/screenshots/paths.png) and [walk the park](assets/screenshots/walk.png).
 - Preview [estimated growth](docs/architecture.md) through year 20 and compare [soil and irrigation scenarios](docs/establishment.md).
 - Check [dimensions and human scale](docs/guide.md#measure-the-park) across all four Chilean seasons.
 - [Compare species](assets/screenshots/compare.png) and inspect leaves, flowers and fruit.

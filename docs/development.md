@@ -29,7 +29,7 @@ cargo build --locked --release
 python scripts/capture.py --gallery
 ```
 
-The first capture writes six clean 480 × 360 images into `assets/scenarios/`. The second build embeds those cards in the scenario picker. The gallery uses the compiled catalog so rebuild after editing the JSON. Review changes under `assets/screenshots/` before committing. For a single specimen use the [capture variables](guide.md#source-layout) with a view such as `plant:litre`.
+The first capture writes seven clean 480 × 360 images into `assets/scenarios/`. The second build embeds those cards in the scenario picker. The gallery uses the compiled catalog so rebuild after editing the JSON. Review changes under `assets/screenshots/` before committing. For a single specimen use the [capture variables](guide.md#source-layout) with a view such as `plant:litre`.
 
 ## Workflows
 

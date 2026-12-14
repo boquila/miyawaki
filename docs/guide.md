@@ -1,6 +1,6 @@
 # Miyawaki guide
 
-Design a native Chilean park from a 24 × 18 m garden to a 25 ha landscape. Inspect its first 20 years from above or at eye level. The sample design opens at year 6 with 240 plants, three benches and a winding gravel path.
+Design a native Chilean park from a 24 × 18 m garden to a 100 ha landscape. Inspect its first 20 years from above or at eye level. The sample design opens at year 6 with 240 plants, three benches and a winding gravel path.
 
 ![God view at year 6](../assets/screenshots/park.png)
 
@@ -21,7 +21,7 @@ Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder ne
 
 ## Open a scenario
 
-![Six loadable designs](../assets/screenshots/gallery.png)
+![Seven loadable designs](../assets/screenshots/gallery.png)
 
 Each card opens an editable copy in **God view**. Try **Parque Nativo** for the original planting or **Paseo en familia** for the same design with figures. Click **Walk** to join the adult and child on the path. For a 20 ha project, open **Reserva Central** and choose **Patch planner**.
 
@@ -30,6 +30,7 @@ Each card opens an editable copy in **God view**. Try **Parque Nativo** for the 
 | [Laguna del Sur](../assets/screenshots/lagoon.png) | Follow the oval path past the reeds and nalcas. Try the shoreline from the benches. |
 | [Plaza del Sol](../assets/screenshots/plaza.png) | Four approaches meet at a circular palm court. Compare the autumn canopy with winter. |
 | [Bosque de Bolsillo](../assets/screenshots/pocket.png) | Follow a timber boardwalk between six editable planting patches. The Miyawaki setup starts on. Try restoring the sparse layout. |
+| [Parque Los Arrayanes](../assets/screenshots/arrayanes.png) | Explore 80 ha of arrayán groves around two lakes in autumn of year 16. Choose [Walk](../assets/screenshots/arrayanes-walk.png) to start on the central boardwalk. Edit the groves and clearings in **Patch planner**. |
 
 Use **Save** for a separate JSON file. After switching designs, **Ctrl+Z** brings back the previous park, camera, figures, year, season and planning view. Undoing an ordinary edit keeps your current viewpoint. The gallery reads the same design format as **Open**. Edit a JSON file in `data/scenarios` such as [native.json](../data/scenarios/native.json), or [reserva-central.json](../data/reserva-central.json), to change what a card loads. The optional `view` object sets `yaw` and `tilt` in radians and `people` as a boolean. Card thumbnails are snapshots.
 
@@ -154,4 +155,4 @@ See [development and CI](development.md) to run local checks, refresh all screen
 
 Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
 
-For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `help`, `paths`, `plan`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `neighbors`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 20. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `help`, `paths`, `plan`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `arrayanes`, `walk:arrayanes`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `neighbors`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 20. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.

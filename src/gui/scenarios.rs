@@ -9,10 +9,11 @@ pub(super) enum Example {
     Plaza,
     Pocket,
     Reserve,
+    Arrayanes,
 }
 use Example::*;
 
-pub(super) const EXAMPLES: [(Example, &str, &str, &str); 6] = [
+pub(super) const EXAMPLES: [(Example, &str, &str, &str); 7] = [
     (
         Native,
         "native",
@@ -49,6 +50,12 @@ pub(super) const EXAMPLES: [(Example, &str, &str, &str); 6] = [
         "Reserva Central",
         "20 ha patch plan  ·  Spring, year 6",
     ),
+    (
+        Arrayanes,
+        "arrayanes",
+        "Parque Los Arrayanes",
+        "80 ha lake forest  ·  Autumn, year 16",
+    ),
 ];
 
 struct Source {
@@ -74,6 +81,7 @@ impl Example {
             Lagoon => source!("scenarios/lagoon", "lagoon"),
             Plaza => source!("scenarios/plaza", "plaza"),
             Pocket => source!("scenarios/pocket", "pocket"),
+            Arrayanes => source!("scenarios/arrayanes", "arrayanes"),
             Reserve => source!("reserva-central", "reserve"),
         }
     }
@@ -131,8 +139,8 @@ impl Gui {
         }
         p.rect_filled(full, 0, PALE);
         let width = (full.width() - 84.)
-            .min(1180.)
-            .min((full.height() - 222.) * 2.52);
+            .min(1400.)
+            .min((full.height() - 222.) * 3.2);
         let x = full.center().x - width * 0.5;
         let y = full.top() + 25.;
         left(p, pos2(x, y + 15.), "Scenarios", 27., INK, true);
@@ -160,12 +168,16 @@ impl Gui {
             self.gallery = false;
             ui.ctx().request_repaint();
         }
-        let w = (width - 36.) / 3.;
+        let columns = EXAMPLES.len().div_ceil(2);
+        let w = (width - 18. * (columns - 1) as f32) / columns as f32;
         let h = ((full.height() - 142.) * 0.5).min(w * 0.75 + 68.);
         for (i, (example, id, title, caption)) in EXAMPLES.into_iter().enumerate() {
+            let row = i / columns;
+            let count = columns.min(EXAMPLES.len() - row * columns);
+            let inset = (columns - count) as f32 * (w + 18.) * 0.5;
             let b = rect(
-                x + (i % 3) as f32 * (w + 18.),
-                y + 71. + (i / 3) as f32 * (h + 17.),
+                x + inset + (i % columns) as f32 * (w + 18.),
+                y + 71. + row as f32 * (h + 17.),
                 w,
                 h,
             );
@@ -179,7 +191,7 @@ impl Gui {
             }
             let preview = Rect::from_center_size(bounds.center(), size);
             let color = match example {
-                Plaza => Color32::from_rgb(233, 231, 219),
+                Plaza | Arrayanes => Color32::from_rgb(233, 231, 219),
                 _ => Color32::from_rgb(222, 232, 231),
             };
             p.rect_filled(bounds, 8, color);
@@ -197,10 +209,19 @@ impl Gui {
             if resp.hovered() {
                 p.rect_stroke(b, 10, Stroke::new(2., GREEN), StrokeKind::Inside);
             }
-            left(p, b.left_bottom() + vec2(16., -44.), title, 17., INK, true);
-            left(
+            compare::fit_left(
+                p,
+                b.left_bottom() + vec2(16., -44.),
+                w - 50.,
+                title,
+                17.,
+                INK,
+                true,
+            );
+            compare::fit_left(
                 p,
                 b.left_bottom() + vec2(16., -21.),
+                w - 28.,
                 caption,
                 13.,
                 MUTED,

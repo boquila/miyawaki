@@ -4,6 +4,8 @@ For a blank site, click **New park**, name it, choose dimensions or the **20 ha*
 
 Choose **Scenarios → Reserva Central → Patch planner** to explore the five-patch [Reserva Central design](../data/reserva-central.json). This opens an editable copy of the example. Choose **Ctrl+Z** to restore your previous layout.
 
+For an 80 ha site open [Parque Los Arrayanes](../data/scenarios/arrayanes.json). The lake groves overlap the mixed woods. Later patches carve out the glades, circular lawns and boardwalk planting bed. The bed has individually placed trees and flowers so editing the surrounding grove keeps the entrance intact.
+
 ![A 500 by 400 metre site with a walking path, woodlands, meadow and two denser groves](../assets/screenshots/site.png)
 
 ## Draw and adjust
@@ -54,7 +56,7 @@ An unobstructed rectangle uses the rounded density times area, with a minimum of
 
 The [dense test](../assets/screenshots/dense.png) fills 500 × 400 m with 600,000 plants at 3/m² with the path disabled. This is a scale test. Real sites require a locally appropriate mix, spacing, soil assessment and monitoring. The [crown model](architecture.md) accounts for neighbors even when the renderer skips individual trees. Annual size estimates omit mortality and local climate.
 
-The editor supports rectangular sites from 24 × 18 m to 25 ha, up to 1,000 m per side, 256 patches, 128 corners per boundary, 4 plants/m² and four million candidate positions across patch bounding boxes. Use patches for mass planting. Manually placed models keep their main geometry at all distances. The closest trees, shrubs and flowers get more detailed shoots, leaves and flowers in Walk and at high zoom. Large plantings simplify distant crowns and sample crowded views. The **Sampled view** badge flags thinning in the overhead view. At eye level, patch models are drawn within roughly 100 m. Open a specimen to see its complete model.
+The editor supports rectangular sites from 24 × 18 m to 100 ha, up to 1,000 m per side, 256 patches, 128 corners per boundary, 4 plants/m² and four million candidate positions across patch bounding boxes. Use patches for mass planting. Manually placed models keep their main geometry at all distances. The closest trees, shrubs and flowers get more detailed shoots, leaves and flowers in Walk and at high zoom. Large plantings simplify distant crowns and sample crowded views. The **Sampled view** badge flags thinning in the overhead view. At eye level, patch models are drawn within roughly 100 m. Open a specimen to see its complete model.
 
 ## Implementation
 
