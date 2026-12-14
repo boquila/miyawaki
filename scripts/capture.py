@@ -33,6 +33,10 @@ GALLERY = {
     "seedling": ("plant:quillay", "Spring", False),
     "palm": ("plant:palma-chilena", "Spring", False),
     "araucaria": ("plant:araucaria", "Summer", False),
+    "notro": ("plant:notro", "Autumn", False),
+    "espino-pods": ("plant:espino", "Summer", False),
+    "chilco": ("plant:chilco", "Autumn", False),
+    "coiron": ("plant:coiron", "Summer", False),
     "blue": ("plant:azul-de-cordillera", "Spring", False),
     "nalca": ("plant:nalca", "Summer", False),
     "litre": ("plant:litre", "Summer", False),
@@ -67,6 +71,8 @@ def capture(binary, output, views, *, thumbnails=False):
                        MIYAWAKI_YEAR="3" if name == "seedling" else "10")
         elif name == "palm":
             env["MIYAWAKI_YEAR"] = "4"
+        elif name == "notro":
+            env["MIYAWAKI_YEAR"] = "12"
         if clean:
             env["MIYAWAKI_CLEAN"] = "1"
         with tempfile.TemporaryDirectory() as work:

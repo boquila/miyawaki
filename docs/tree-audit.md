@@ -37,6 +37,21 @@ The close-ups distinguish the [four cream tepals in a tube on avellano](https://
 
 The fruit studies distinguish [dark berries on arrayán](https://cifag.cl/wp-content/uploads/2022/10/ARBOLES_URBANOS_DE_CHILE.pdf#page=222), the [five woody follicles of quillay](https://www.corma.cl/wp-content/uploads/2024/04/Guia-de-Campo-Arboles-de-Santiago-2023-para-PDF-baja-1.pdf#page=82), [red drupes on peumo](https://www.chilebosque.cl/fac/fac_cryptocarya_alba.html) and the [pale fruit of boldo](https://fundacionphilippi.cl/wp-content/uploads/2018/10/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo1.pdf#page=51). The seasons are illustrative. The number of fruits on each branch and their size relative to the leaves are visual choices.
 
+### Four fruit forms to compare
+
+| Espino in summer | Notro in autumn |
+|---|---|
+| ![Espino with thick, dark pods](../assets/screenshots/espino-pods.png) | ![Notro with a single follicle at year 12](../assets/screenshots/notro.png) |
+
+Open **Specimen study** at year 10. The park and specimen views use the same [fruit parameters](plants.md). The seasonal bins indicate when a trait can occur within that season. Local timing varies, and the aspect ratios and colors are illustrative.
+
+| Tree | What to look for |
+|---|---|
+| Espino in summer | [Flora Arbórea de Chile](https://www.chilebosque.cl/fac/fac_acacia_caven.html) describes dark, slightly curved pods with rounded cross sections and a short point, ripening in January and February. Compare the flattened yellow pods of algarrobo. |
+| Avellano in autumn | The [nut](https://www.chilebosque.cl/fac/fac_gevuina_avellana.html) has a nearly spherical shell with a small projection. The model shows the [dark ripe phase in March and April](https://expedientes.mma.gob.cl/storage/2025/05/30/expedientes/pdf/doc_6_20250530141839.pdf#page=147). The green and red stages are omitted. Older nuts can ripen while a new cohort blooms. |
+| Canelo in autumn | [INIA, bulletin 455](https://biblioteca.inia.cl/server/api/core/bitstreams/9fa904bc-4585-4f9b-8b1e-f70bc5d722fe/content#page=15) describes spring flowering and dark violet, slightly oval berries in March and April. [INFOR](https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/896/8590.pdf?isAllowed=y&sequence=1#page=63) gives the same timing. The calendar follows this regional pattern. |
+| Notro in autumn | [Flora Arbórea de Chile](https://www.chilebosque.cl/fac/fac_embothrium_coccineum.html) reports bloom through early summer and a single pendulous follicle with persistent style, ripening in March and April. The model uses a reddish brown surface from [Árboles urbanos de Chile, p. 138](https://bibliotecadigital.ciren.cl/bitstream/20.500.13082/29450/5/arboles%20urbanos%20chile%202013.pdf#page=138). The guides disagree on absolute length, so the model emphasizes outline and the seam along the fruit. |
+
 ## Repeating the checks
 
 Run `cargo test --release --lib crown_plates -- --ignored` to compare eight trees in `target/trees-crown.png`, `target/trees-reverse.png` and `target/trees-winter.png`. Each is eight years after planting and individually framed. Spring and winter share a placement seed. Summer changes both seed and angle.
