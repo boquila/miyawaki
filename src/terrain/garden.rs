@@ -1,6 +1,6 @@
 //! Paths and ponds are authored as control points. The editor, planting
 //! exclusions, visitor placement and rendered mesh all sample the same curves.
-use super::{Mesh, Random, Site, vec3};
+use super::{Mesh, Site, vec3};
 use crate::planting::{self, Point};
 use glam::{Vec2, vec2};
 use serde::{Deserialize, Serialize};
@@ -280,6 +280,17 @@ fn lifted(at: Vec2, y: f32, bounds: Vec2) -> glam::Vec3 {
     vec3(v.x, y, v.y)
 }
 
+// In the ground pass a saturated red lane (1.25 after unpacking, above
+// the maximum lit terrain value) tags water. Green varies continuously
+// from open water to the shoreline. Keep the 16-byte vertex layout.
+fn water_quad(m: &mut Mesh, corners: [glam::Vec3; 4], shore: bool) {
+    m.vertices.extend([0, 1, 2, 2, 3, 0].map(|i| {
+        let p = corners[i];
+        let bank = if shore && i < 2 { 1023 } else { 0 };
+        [p.x, p.y, p.z, f32::from_bits(1023 | (bank << 10))]
+    }));
+}
+
 impl Shape {
     // Miter the two sides together at joins, bounding sharp turns to keep
     // corners from sending long spikes across neighboring beds.
@@ -389,16 +400,18 @@ impl Shape {
             spans.sort_unstable_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
             let water = |x, z| lifted(vec2(x, z), level, bounds);
             for span in spans.as_chunks::<2>().0 {
-                m.quad(
-                    water(span[0].0, lo),
-                    water(span[1].0, lo),
-                    water(span[1].1, hi),
-                    water(span[0].1, hi),
-                    [64, 143, 143],
+                water_quad(
+                    m,
+                    [
+                        water(span[0].0, lo),
+                        water(span[1].0, lo),
+                        water(span[1].1, hi),
+                        water(span[0].1, hi),
+                    ],
+                    false,
                 );
             }
         }
-        let mut rng = Random(4719);
         let clockwise = (0..self.segments())
             .map(|i| {
                 let (a, b) = self.ends(i);
@@ -407,44 +420,30 @@ impl Shape {
             .sum::<f32>()
             < 0.;
         let direction = if clockwise { -1. } else { 1. };
-        let bank = (self.max - self.min).min_element().min(8.) * 0.075;
+        let bank = ((self.max - self.min).min_element() * 0.08).min(4.5);
         for i in 0..self.segments() {
             let (a, b) = self.ends(i);
             let u = self.rail(i) * bank * direction;
             let v = self.rail((i + 1) % self.points.len()) * bank * direction;
-            for (l, r, color) in [
-                (-0.20, 0., [167, 155, 122]),
-                (0., 0.4, [102, 174, 157]),
-                (0.4, 1., [78, 157, 153]),
-            ] {
-                let y = level + 0.001;
-                m.quad(
-                    lifted(a + u * l, y, bounds),
-                    lifted(b + v * l, y, bounds),
-                    lifted(b + v * r, y, bounds),
-                    lifted(a + u * r, y, bounds),
-                    color,
-                );
-            }
-        }
-        for _ in 0..(self.segments() * 2).clamp(36, 320) {
-            let at = vec2(
-                rng.range(self.min.x, self.max.x),
-                rng.range(self.min.y, self.max.y),
+            let y = level + 0.001;
+            let lip = 0.20 * (0.60 / bank).min(1.);
+            m.quad(
+                lifted(a - u * lip, y, bounds),
+                lifted(b - v * lip, y, bounds),
+                lifted(b, y, bounds),
+                lifted(a, y, bounds),
+                [151, 141, 103],
             );
-            let axis = vec2(0.9, -0.42) * rng.range(0.03, 0.33);
-            if [at, at - axis, at + axis]
-                .into_iter()
-                .all(|p| self.covers(p, 0.))
-            {
-                let p = |v| lifted(v, level + 0.003, bounds);
-                m.tri(
-                    p(at - axis),
-                    p(at + axis),
-                    p(at + Vec2::Y * 0.025),
-                    [151, 203, 183],
-                );
-            }
+            water_quad(
+                m,
+                [
+                    lifted(a, y, bounds),
+                    lifted(b, y, bounds),
+                    lifted(b + v, y, bounds),
+                    lifted(a + u, y, bounds),
+                ],
+                true,
+            );
         }
     }
 }
@@ -479,6 +478,43 @@ mod tests {
         let edited = Layout::new(&[s]);
         assert!(edited.excludes(2.17, 8.9));
         assert_eq!(edited.material(2.17, 8.9), Some(Kind::Stone));
+    }
+
+    #[test]
+    fn water_gradients_run_inward_and_stay_under_the_boardwalk() {
+        let mut pond = Surface {
+            kind: Kind::Water,
+            points: planting::rectangle([-4., -4.], [4., 4.]),
+            width: 1.,
+            closed: true,
+            smooth: false,
+        };
+        for _ in 0..2 {
+            pond.points.reverse();
+            let layout = Layout::new(&[pond.clone(), path()]);
+            assert_eq!(layout.material(1., 0.), Some(Kind::Timber));
+            let mut mesh = Mesh::default();
+            layout.draw(&mut mesh, Site::default(), [0; 3]);
+            let mut deep = 0;
+            let mut shore = 0;
+            for [x, y, z, packed] in mesh.vertices {
+                let bits = packed.to_bits();
+                if bits & 1023 != 1023 {
+                    continue;
+                }
+                assert!(packed.is_finite() && y < Kind::Gravel.height());
+                assert_eq!(bits >> 20, 0);
+                let edge = x.abs().max(z.abs());
+                if bits >> 10 == 1023 {
+                    assert_eq!(edge, 4.);
+                    shore += 1;
+                } else if y > Kind::Water.height() {
+                    assert!(edge < 4.);
+                    deep += 1;
+                }
+            }
+            assert_eq!((deep, shore), (12, 12));
+        }
     }
 
     #[test]

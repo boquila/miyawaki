@@ -297,6 +297,11 @@ impl Gui {
             app.scenario(*example).expect("invalid scenario");
             if view.starts_with("walk:") {
                 app.change_view(true);
+                if let Ok(yaw) = launch_option("MIYAWAKI_YAW").parse::<f32>()
+                    && yaw.is_finite()
+                {
+                    app.person.yaw = yaw;
+                }
             }
             app.history = History::default();
         }
@@ -912,6 +917,7 @@ impl Gui {
                 self.scene.clone(),
                 crate::render::View {
                     camera,
+                    water_time: 0.,
                     grid: false,
                     selected: None,
                     ghost: None,

@@ -42,6 +42,39 @@ impl Gui {
             self.dirty = false;
         }
     }
+    fn water_time(&self, ui: &Ui, camera: Camera, r: Rect) -> f32 {
+        if self.capture.is_some() || self.frames > 0 {
+            return std::env::var("MIYAWAKI_WATER_TIME")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite())
+                .unwrap_or_default();
+        }
+        if self.profile.is_some() {
+            return 0.;
+        }
+        // Only schedule extra frames for nearby water in a focused design.
+        // Movement already repaints at the normal interactive rate.
+        let (seconds, focused) = ui.input(|i| (i.time as f32, i.focused));
+        if focused
+            && !self.planner.active
+            && !self.ground.active
+            && !self.care.open
+            && self.project.is_none()
+            && !self.help
+            && !self.gallery
+            && self.study.is_none()
+            && self.comparison.is_none()
+            && !self.playing
+            && (camera.walk || camera.height(r) <= 100.)
+            && camera.sees_water(r, &self.park.surfaces)
+        {
+            let hz = if self.graphics.laptop() { 20. } else { 30. };
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs_f32(1. / hz));
+        }
+        seconds
+    }
     pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect) {
         let response = ui.interact(r, ui.scope_id().with("scene"), Sense::click_and_drag());
         let p = ui.painter().with_clip_rect(r);
@@ -275,6 +308,7 @@ impl Gui {
             displayed,
             crate::render::View {
                 camera,
+                water_time: self.water_time(ui, camera, r),
                 grid: self.grid,
                 selected: self.selected,
                 ghost: self.care.overlay(&self.scene, &self.park, &self.catalog),

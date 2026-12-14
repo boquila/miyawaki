@@ -115,6 +115,14 @@ The local graphics preference lives under the park name. Auto starts at Detail. 
 - On larger sites, Walk also simplifies hand-placed plants with a separate budget for each vegetation layer. Benches keep their complete geometry. Open a plant study for the full model.
 - At playback speed the camera can move at display rate while geometry advances in steps of 1/30 or 1/60 of a simulated year. This limits the rate to approximately 25 or 50 geometry uploads per second at normal playback speed. Camera changes, edits and the final exact age can require separate updates. Clean PNG exports use Detail in both modes.
 
+### Pond rendering
+
+The existing ground pass blends shallow edges with deeper water. The shader approximates reflections from the seasonal sky, mountain silhouettes and one extra lookup in the existing shadow map. Nearby plants contribute shade. Individual branches are not mirrored. The shoreline gradient is visual and does not model bathymetry or affect irrigation.
+
+Laptop skips the smallest ripples and simplifies the reflected skyline. When nearby water is in view and the window has focus, idle animation requests up to 20 redraws per second in Laptop and 30 in Detail. Camera input can redraw sooner. PNG exports and profiles use a fixed wave pattern.
+
+On the same Windows GPU, synchronized median park draw times over the 34 camera samples in `walk:lagoon` went from 0.18 to 0.20 ms in Laptop and 0.19 to 0.22 ms in Detail. This view has a small pond in the middle of the frame. Water covering more pixels will cost more. The measurements exclude window presentation and battery use.
+
 ## Repeat the native test
 
 Use the release executable and leave the window visible. This example writes a new CSV in the working directory. Change `trail` to `walk`, `6` or `dense` for the other fixtures. Set `MIYAWAKI_GRAPHICS` to `detail` for comparison.

@@ -19,6 +19,8 @@ GALLERY = {
     )},
     "arrayanes": ("arrayanes", "Autumn", False),
     "arrayanes-walk": ("walk:arrayanes", "Autumn", False),
+    "waterfront": ("walk:lagoon", "Spring", False),
+    "lakeshore": ("walk:arrayanes", "Autumn", False),
     "plaza": ("plaza", "Autumn", False),
     "care": ("care", "Spring", False),
     "dimensions": ("dimensions", "Spring", False),
@@ -53,7 +55,7 @@ GALLERY = {
     **{s.lower(): ("10", s, True) for s in ("Spring", "Summer", "Autumn", "Winter")},
 }
 SMOKE = ("park", "winter-walk", "arrayanes-walk", "arrayan", "site", "care", "dimensions", "people",
-         "gallery", "water", "method", "new", "swap", "plan", "paths", "help", "neighbors")
+         "gallery", "water", "method", "new", "swap", "plan", "paths", "help", "neighbors", "waterfront")
 PREVIEWS = ("native", "people", "lagoon", "plaza", "pocket", "reserve", "arrayanes")
 
 
@@ -63,14 +65,17 @@ def capture(binary, output, views, *, thumbnails=False):
     seen = set()
     for name in views:
         env = os.environ.copy()
-        for flag in ("CLEAN", "THUMB", "WOOD", "FIXED", "YEAR", "GRAPHICS", "PROFILE", "SYNC_GL"):
+        for flag in ("CLEAN", "THUMB", "WOOD", "FIXED", "YEAR", "GRAPHICS", "PROFILE", "SYNC_GL",
+                     "YAW", "WATER_TIME"):
             env.pop("MIYAWAKI_" + flag, None)
         if thumbnails:
             view, season, clean = name, "Autumn" if name in ("plaza", "arrayanes") else "Spring", True
             env["MIYAWAKI_THUMB"] = "1"
         else:
             view, season, clean = GALLERY[name]
-        if name in ("framework", "seedling"):
+        if name == "lakeshore":
+            env["MIYAWAKI_YAW"] = "-1.42"
+        elif name in ("framework", "seedling"):
             env.update(MIYAWAKI_WOOD="1", MIYAWAKI_FIXED="1",
                        MIYAWAKI_YEAR="3" if name == "seedling" else "10")
         elif name == "palm":

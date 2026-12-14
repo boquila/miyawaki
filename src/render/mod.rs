@@ -13,6 +13,7 @@ pub struct Renderer(Arc<Mutex<Option<Device>>>);
 
 pub struct View {
     pub camera: Camera,
+    pub water_time: f32,
     pub grid: bool,
     pub selected: Option<usize>,
     pub preview: Mesh,
@@ -244,6 +245,7 @@ impl Device {
                 (view.grid && !view.camera.walk) as i32,
             );
             gl.uniform_1_i32(loc("depth_tex").as_ref(), 0);
+            gl.uniform_1_f32(loc("water_time").as_ref(), view.water_time);
             let coverage = loc("coverage");
             gl.uniform_3_f32(
                 loc("eye").as_ref(),

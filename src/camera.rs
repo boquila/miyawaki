@@ -86,6 +86,30 @@ impl Camera {
                 * glam::camera::rh::view::look_to_mat4(self.focus + d * 810., -d, Vec3::Y)
         }
     }
+    /// Conservative clip test for idle ripple animation. Reject a pond only
+    /// if all its control points are beyond the same side of the viewport.
+    pub(crate) fn sees_water(&self, r: Rect, surfaces: &[crate::terrain::garden::Surface]) -> bool {
+        use crate::terrain::garden::Kind;
+        let vp = self.matrix(r);
+        surfaces.iter().filter(|s| s.kind == Kind::Water).any(|s| {
+            let mut outside = 0b111111;
+            for &[x, z] in &s.points {
+                let p = vp * glam::vec4(x, Kind::Water.height(), z, 1.);
+                let edge = p.w * 1.1;
+                outside &= u8::from(p.x < -edge)
+                    | (u8::from(p.x > edge) << 1)
+                    | (u8::from(p.y < -edge) << 2)
+                    | (u8::from(p.y > edge) << 3)
+                    | (u8::from(p.z < -p.w) << 4)
+                    | (u8::from(self.walk && p.w > 110.) << 5);
+                if outside == 0 {
+                    return true;
+                }
+            }
+            false
+        })
+    }
+
     pub fn screen(&self, r: Rect, point: Vec3) -> Pos2 {
         let ndc = self.matrix(r).project_point3(point);
         r.center() + Vec2::new(ndc.x * r.width(), -ndc.y * r.height()) * 0.5
@@ -109,6 +133,31 @@ impl Camera {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn idle_water_animation_only_needs_visible_ponds() {
+        use crate::terrain::garden::{Kind, Surface};
+        let r = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024., 606.));
+        let cam = Camera {
+            yaw: 0.,
+            focus: vec3(0., 1.63, 0.),
+            ..Camera::walker()
+        };
+        let mut pond = Surface {
+            kind: Kind::Water,
+            width: 1.,
+            points: vec![[-2., -4.], [2., -4.], [0., -7.]],
+            smooth: true,
+            closed: true,
+        };
+        assert!(cam.sees_water(r, std::slice::from_ref(&pond)));
+        for p in &mut pond.points {
+            p[1] += 10.;
+        }
+        assert!(!cam.sees_water(r, std::slice::from_ref(&pond)));
+        assert!(Camera::default().sees_water(r, std::slice::from_ref(&pond)));
+        pond.kind = Kind::Gravel;
+        assert!(!Camera::default().sees_water(r, &[pond]));
+    }
     #[test]
     fn walk_ray_points_at_off_center_plant() {
         let camera = Camera::walker();
