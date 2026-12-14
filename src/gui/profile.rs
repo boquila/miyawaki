@@ -1,18 +1,21 @@
 //! Opt-in native benchmark. One output row per delivered UI frame.
 //! MIYAWAKI_SYNC_GL adds a synchronous park draw measurement.
 use super::*;
-use std::time::Instant;
+use std::{
+    io::{self, Write},
+    time::Instant,
+};
 
 pub(super) fn enabled() -> bool {
     std::env::var_os("MIYAWAKI_PROFILE").is_some()
 }
 
 pub(super) struct Profile {
-    output: std::path::PathBuf,
-    samples: Vec<Sample>,
+    output: Option<io::BufWriter<std::fs::File>>,
+    frames: usize,
+    pending: Option<Sample>,
     length: usize,
     traverse: bool,
-    finished: bool,
     previous: Instant,
     last_scene: std::sync::Weak<Scene>,
 }
@@ -23,19 +26,24 @@ struct Sample {
     year: f32,
     vertices: usize,
     submitted: usize,
+    gl_error: Option<u32>,
     changed: bool,
 }
 
 impl Profile {
     pub fn start() -> Option<Self> {
-        let output = std::env::var_os("MIYAWAKI_PROFILE")?.into();
+        let path = std::env::var_os("MIYAWAKI_PROFILE")?;
+        // Never fall back to opening a user's saved design on a file error.
+        let output = Self::open(path)
+            .map_err(|e| eprintln!("Could not open profile: {e}"))
+            .ok();
         let route = std::env::var("MIYAWAKI_TRAVERSE").ok();
         let traverse = route.is_some();
         Some(Self {
             traverse,
             output,
-            finished: false,
-            samples: Vec::with_capacity(if traverse { 480 } else { 240 }),
+            frames: 0,
+            pending: None,
             length: if route.as_deref() == Some("quick") {
                 120
             } else if traverse {
@@ -49,51 +57,64 @@ impl Profile {
             last_scene: Default::default(),
         })
     }
-    fn finish(&self) -> std::io::Result<()> {
-        use std::io::Write;
-        let mut f = std::io::BufWriter::new(std::fs::File::create_new(&self.output)?);
+    fn open(path: std::ffi::OsString) -> io::Result<io::BufWriter<std::fs::File>> {
+        let mut f = io::BufWriter::new(std::fs::File::create_new(path)?);
         writeln!(
             f,
-            "phase,interval_ms,ui_ms,park_ms,year,vertices,changed,submitted"
+            "phase,interval_ms,ui_ms,park_ms,year,vertices,changed,submitted,first_gl_error"
         )?;
-        for (i, s) in self.samples.iter().enumerate() {
-            if i % self.length < self.length / 6 {
-                continue;
-            }
-            let phase = if i < self.length { "camera" } else { "growth" };
-            writeln!(
-                f,
-                "{phase},{:.4},{:.4},{:.4},{:.4},{},{},{}",
-                s.interval,
-                s.ui,
-                s.draw,
-                s.year,
-                s.vertices,
-                u8::from(s.changed),
-                s.submitted
-            )?;
+        f.flush()?;
+        Ok(f)
+    }
+
+    fn record(&mut self, s: Sample) -> io::Result<()> {
+        let Some(f) = self.output.as_mut() else {
+            return Ok(());
+        };
+        let i = self.frames - 1;
+        if i % self.length < self.length / 6 {
+            return Ok(());
         }
-        f.flush()
+        let phase = if i < self.length { "camera" } else { "growth" };
+        writeln!(
+            f,
+            "{phase},{:.4},{:.4},{:.4},{:.4},{},{},{},{}",
+            s.interval,
+            s.ui,
+            s.draw,
+            s.year,
+            s.vertices,
+            u8::from(s.changed),
+            s.submitted,
+            s.gl_error.map(|code| code.to_string()).unwrap_or_default()
+        )?;
+        // Leave a partial route if the driver or the app stops responding.
+        if self.traverse && self.frames.is_multiple_of(10) {
+            f.flush()?;
+        }
+        Ok(())
     }
 }
 impl Gui {
     pub(super) fn profile_frame(&mut self, ui: &mut Ui) {
         let start = Instant::now();
         let p = self.profile.as_mut().unwrap();
-        let k = p.samples.len();
+        let k = p.frames;
         let length = p.length;
-        if let Some(last) = p.samples.last_mut() {
-            last.draw = self.renderer.draw_ms();
-            last.submitted = self.renderer.submitted();
+        if let Some(mut last) = p.pending.take() {
+            (last.draw, last.submitted, last.gl_error) = self.renderer.profile_stats();
             last.interval = start.duration_since(p.previous).as_secs_f64() * 1000.;
+            if let Err(e) = p.record(last) {
+                eprintln!("Could not write profile: {e}");
+                p.output = None;
+            }
         }
         if k >= (if p.traverse { length } else { 2 * length }) {
-            if !p.finished
-                && let Err(e) = p.finish()
+            if let Some(mut f) = p.output.take()
+                && let Err(e) = f.flush()
             {
                 eprintln!("Could not write profile: {e}");
             }
-            p.finished = true;
             ui.ctx().send_viewport_cmd(ViewportCommand::Close);
             return;
         }
@@ -115,12 +136,14 @@ impl Gui {
         ui.ctx().request_repaint();
         let p = self.profile.as_mut().unwrap();
         let scene = Arc::downgrade(&self.scene);
-        p.samples.push(Sample {
+        p.frames += 1;
+        p.pending = Some(Sample {
             interval: 0.,
             ui: start.elapsed().as_secs_f64() * 1000.,
             draw: 0.,
             year: self.scene.year,
             submitted: 0,
+            gl_error: None,
             vertices: self.scene.mesh.vertices.len(),
             changed: !p.last_scene.ptr_eq(&scene),
         });

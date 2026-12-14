@@ -83,12 +83,13 @@ pub struct Gui {
 
 impl Gui {
     pub fn run() -> eframe::Result {
+        let compact = profile::enabled() && std::env::var_os("MIYAWAKI_COMPACT").is_some();
         let mut opts = eframe::NativeOptions {
             viewport: ViewportBuilder::default()
-                .with_inner_size([1400., 880.])
+                .with_inner_size(if compact { [980., 650.] } else { [1400., 880.] })
                 .with_min_inner_size([970., 640.]),
             depth_buffer: 24,
-            multisampling: 4,
+            multisampling: if compact { 0 } else { 4 },
             renderer: eframe::Renderer::Glow,
             persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none() && !profile::enabled(),
 

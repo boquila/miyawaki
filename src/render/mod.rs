@@ -4,7 +4,10 @@ use eframe::glow::{self as gl, HasContext};
 use glam::{Mat4, Vec3};
 use std::sync::{Arc, Mutex, Weak};
 
-const SIZE: i32 = 2048;
+fn shadow_resolution(laptop: bool) -> i32 {
+    if laptop { 1024 } else { 2048 }
+}
+
 #[derive(Default, Clone)]
 pub struct Renderer(Arc<Mutex<Option<Device>>>);
 
@@ -21,6 +24,8 @@ struct Device {
     vao: gl::VertexArray,
     vbo: gl::Buffer,
     previous: (gl::VertexArray, gl::Buffer),
+    // Vertex counts in the active and spare buffers, respectively.
+    capacity: [usize; 2],
     preview_vao: gl::VertexArray,
     preview_vbo: gl::Buffer,
     shadow_map: gl::Texture,
@@ -28,6 +33,7 @@ struct Device {
     multisampled: bool,
     sync_profile: bool,
     draw_ms: f64,
+    gl_error: u32,
     submitted: usize,
     fbo: gl::Framebuffer,
     scene: Weak<Scene>,
@@ -45,13 +51,18 @@ impl Renderer {
                 let gl = painter.gl();
                 // eframe owns the current GL context for the duration of this callback.
                 unsafe {
-                    let dev = device.get_or_insert_with(|| Device::new(gl));
+                    let dev = device.get_or_insert_with(|| Device::new(gl, scene.scope.laptop));
                     if dev.sync_profile {
                         gl.finish();
                         let start = std::time::Instant::now();
                         dev.paint(gl, info, vp, &scene, &view);
                         gl.finish();
                         dev.draw_ms = start.elapsed().as_secs_f64() * 1000.;
+                        // Latch the first error, including warm-up frames that
+                        // the benchmark omits. Never poll in interactive use.
+                        if dev.gl_error == gl::NO_ERROR {
+                            dev.gl_error = gl.get_error();
+                        }
                     } else {
                         dev.paint(gl, info, vp, &scene, &view);
                     }
@@ -59,15 +70,10 @@ impl Renderer {
             })),
         });
     }
-    pub fn submitted(&self) -> usize {
-        self.0.lock().unwrap().as_ref().map_or(0, |d| d.submitted)
-    }
-    pub fn draw_ms(&self) -> f64 {
-        self.0
-            .lock()
-            .unwrap()
-            .as_ref()
-            .map_or(0., |dev| dev.draw_ms)
+    pub(crate) fn profile_stats(&self) -> (f64, usize, Option<u32>) {
+        self.0.lock().unwrap().as_ref().map_or((0., 0, None), |d| {
+            (d.draw_ms, d.submitted, d.sync_profile.then_some(d.gl_error))
+        })
     }
     pub fn destroy(&self, gl: &gl::Context) {
         if let Some(device) = self.0.lock().unwrap().take() {
@@ -87,7 +93,7 @@ impl Renderer {
 }
 
 impl Device {
-    unsafe fn new(gl: &gl::Context) -> Self {
+    unsafe fn new(gl: &gl::Context, laptop: bool) -> Self {
         unsafe {
             let program = gl.create_program().unwrap();
             for (kind, src) in [
@@ -125,14 +131,15 @@ impl Device {
             let (vao, vbo) = buffers();
             let spare = buffers();
             let (preview_vao, preview_vbo) = buffers();
+            let shadow_size = shadow_resolution(laptop);
             let shadow_map = gl.create_texture().unwrap();
             gl.bind_texture(gl::TEXTURE_2D, Some(shadow_map));
             gl.tex_image_2d(
                 gl::TEXTURE_2D,
                 0,
                 gl::DEPTH_COMPONENT24 as _,
-                SIZE,
-                SIZE,
+                shadow_size,
+                shadow_size,
                 0,
                 gl::DEPTH_COMPONENT,
                 gl::UNSIGNED_INT,
@@ -170,14 +177,16 @@ impl Device {
                 vao,
                 vbo,
                 previous: spare,
+                capacity: [0; 2],
                 preview_vao,
                 preview_vbo,
                 shadow_map,
-                shadow_size: SIZE,
+                shadow_size,
                 multisampled: gl.get_parameter_i32(gl::SAMPLES) > 1,
                 sync_profile: std::env::var_os("MIYAWAKI_PROFILE").is_some()
                     && std::env::var_os("MIYAWAKI_SYNC_GL").is_some(),
                 draw_ms: 0.,
+                gl_error: gl::NO_ERROR,
                 submitted: 0,
                 fbo,
                 scene: Weak::new(),
@@ -219,13 +228,9 @@ impl Device {
                     scene.shadow_center,
                     Vec3::Y,
                 );
+            let size = shadow_resolution(laptop);
             if view.camera.walk {
-                let step = 2.
-                    / if laptop {
-                        (SIZE / 2) as f32
-                    } else {
-                        SIZE as f32
-                    };
+                let step = 2. / size as f32;
                 light.w_axis.x = (light.w_axis.x / step).round() * step;
                 light.w_axis.y = (light.w_axis.y / step).round() * step;
             }
@@ -258,11 +263,22 @@ impl Device {
                     // verified identical bytes, even after a change of LOD.
                     std::mem::swap(&mut self.vao, &mut self.previous.0);
                     std::mem::swap(&mut self.vbo, &mut self.previous.1);
+                    self.capacity.swap(0, 1);
                     gl.bind_vertex_array(Some(self.vao));
                     gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.vbo));
                     gl.bind_buffer(gl::COPY_READ_BUFFER, Some(self.previous.1));
                     let offset = |v: usize| (v * size_of::<crate::mesh::Vertex>()) as i32;
-                    gl.buffer_data_size(gl::ARRAY_BUFFER, offset(vertices.len()), gl::STREAM_DRAW);
+                    // We write the spare buffer, never the active draw source.
+                    // Give growing walks headroom and reuse the allocation on
+                    // later turns instead of reallocating it every few metres.
+                    if self.capacity[0] < vertices.len() {
+                        self.capacity[0] = vertices.len() + (vertices.len() / 4).min(512 * 1024);
+                        gl.buffer_data_size(
+                            gl::ARRAY_BUFFER,
+                            offset(self.capacity[0]),
+                            gl::DYNAMIC_DRAW,
+                        );
+                    }
                     let mut start = 0;
                     for (_, dst) in &scene.walk.copies {
                         if start < dst.start {
@@ -293,6 +309,7 @@ impl Device {
                     }
                     gl.bind_buffer(gl::COPY_READ_BUFFER, None);
                 } else {
+                    self.capacity[0] = vertices.len();
                     gl.buffer_data_u8_slice(
                         gl::ARRAY_BUFFER,
                         bytemuck::cast_slice(vertices),
@@ -302,7 +319,6 @@ impl Device {
                 self.scene = key;
                 let old = gl.get_parameter_framebuffer(gl::FRAMEBUFFER_BINDING);
                 gl.disable(gl::SCISSOR_TEST);
-                let size = if laptop { SIZE / 2 } else { SIZE };
                 if size != self.shadow_size {
                     gl.bind_texture(gl::TEXTURE_2D, Some(self.shadow_map));
                     gl.tex_image_2d(

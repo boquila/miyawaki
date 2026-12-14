@@ -13,6 +13,8 @@ def package(binary, archive):
     if binary.name != APP or not binary.is_file():
         raise ValueError(f"Expected a native {APP} binary")
     files = {APP: binary, "README.md": ROOT / "README.md"}
+    if binary.suffix == ".exe":
+        files["Check walk.cmd"] = ROOT / "scripts/check-walk.cmd"
     for pattern in ("data/*.json", "data/scenarios/*.json", "docs/*.md", "docs/review.html",
                     "scripts/audit_plants.py", "assets/*.svg", "assets/screenshots/*.png"):
         for path in sorted(ROOT.glob(pattern)):

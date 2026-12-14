@@ -52,9 +52,10 @@ impl Gui {
             self.fit_view(r);
             self.planner.fit = false;
         }
+        // Beginning a look-around drag in Walk never needs a pick. Let the
+        // pending neighbourhood finish in the background while turning.
         if response.clicked()
-            || response.secondary_clicked()
-            || response.drag_started()
+            || (!self.walking && (response.secondary_clicked() || response.drag_started()))
             || ui.input(|i| i.key_pressed(Key::I))
         {
             self.build_scene(r);
