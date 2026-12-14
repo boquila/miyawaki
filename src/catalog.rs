@@ -1,4 +1,4 @@
-//! Plant traits and ten-year growth profiles. Editing guide in docs/plants.md.
+//! Plant traits and twenty-year growth profiles. Editing guide in docs/plants.md.
 mod growth;
 use growth::Growth;
 use serde::Deserialize;
@@ -6,7 +6,21 @@ use std::{collections::HashSet, fs, io, path::PathBuf};
 
 const FILE: &str = "data/plants.json";
 const BUNDLED: &str = include_str!("../data/plants.json");
-pub const LAST_YEAR: usize = 10;
+pub const LAST_YEAR: usize = 20;
+
+// Existing catalogs contain planting plus ten annual samples. Authors can
+// replace any part of the extrapolated tail simply by appending measurements.
+fn annual_curve<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; LAST_YEAR + 1], D::Error> {
+    let v = Vec::<f32>::deserialize(d)?;
+    if !(11..=LAST_YEAR + 1).contains(&v.len()) {
+        return Err(serde::de::Error::custom(
+            "Invalid growth curve length. Expected 11 to 21 annual sizes, beginning at planting",
+        ));
+    }
+    let mut out = [f32::NAN; LAST_YEAR + 1];
+    out[..v.len()].copy_from_slice(&v);
+    Ok(out)
+}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, serde::Serialize, Eq, PartialEq, Hash)]
 pub enum Season {
@@ -245,14 +259,44 @@ pub struct Species {
     pub rasgos_leaf: Option<String>,
     /// Reference trait only. It cannot predict the growth rate.
     pub rasgos_max_height_m: Option<f32>,
+    pub increment_retention: Option<f32>,
+    #[serde(deserialize_with = "annual_curve")]
     pub height_m: [f32; LAST_YEAR + 1],
+    #[serde(deserialize_with = "annual_curve")]
     pub spread_m: [f32; LAST_YEAR + 1],
+    #[serde(skip)]
+    pub supplied_year: usize,
     #[serde(default)]
     pub observations: Vec<growth::Observation>,
     pub growth_source: Option<String>,
 }
 
 impl Species {
+    fn project(&mut self) -> Result<(), String> {
+        let factor = self.increment_retention.unwrap_or(match self.group {
+            Group::Tree => 0.94,
+            Group::Shrub => 0.78,
+            Group::Flower => 0.,
+        });
+        if !(0. ..=1.).contains(&factor) {
+            return Err(format!(
+                "{} increment_retention must be between 0 and 1",
+                self.id
+            ));
+        }
+        self.supplied_year = LAST_YEAR;
+        for curve in [&mut self.height_m, &mut self.spread_m] {
+            let n = curve.partition_point(|v| !v.is_nan());
+            self.supplied_year = self.supplied_year.min(n - 1);
+            let mut growth = (curve[n - 1] - curve[n - 2]).max(0.);
+            for i in n..=LAST_YEAR {
+                growth *= factor;
+                curve[i] = curve[i - 1] + growth;
+            }
+        }
+        Ok(())
+    }
+
     pub fn twig_color(&self) -> [u8; 3] {
         self.twig_bark.unwrap_or(self.bark)
     }
@@ -335,7 +379,7 @@ impl Species {
                 || (i > 0 && self.observations[i - 1].year >= p.year)
             {
                 return Err(format!(
-                    "{} needs positive observations in increasing years 0–10",
+                    "{} needs positive observations in increasing years 0–20",
                     self.id
                 ));
             }
@@ -478,13 +522,14 @@ impl Catalog {
     }
 
     pub fn from_json(json: &str) -> Result<Self, String> {
-        let catalog: Self =
+        let mut catalog: Self =
             serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
         if catalog.plants.is_empty() {
             return Err("empty plant catalog".into());
         }
         let mut ids = HashSet::new();
-        for plant in &catalog.plants {
+        for plant in &mut catalog.plants {
+            plant.project()?;
             plant.validate()?;
             if !ids.insert(&plant.id) {
                 return Err(format!("duplicate plant ID {}", plant.id));
@@ -561,10 +606,39 @@ mod tests {
         plant.spread_m[2] = 1.0;
         assert_eq!(plant.size(1.5), (1.0, 0.75));
         assert_eq!(plant.size(-1.0), plant.size(0.0));
-        assert_eq!(plant.size(50.0), plant.size(10.0));
+        assert_eq!(plant.size(50.0), plant.size(20.0));
         for i in 0..=LAST_YEAR {
             assert_eq!(plant.size(i as f32), (plant.height_m[i], plant.spread_m[i]));
         }
+    }
+
+    #[test]
+    fn explicit_years_override_the_taper_independently() {
+        let c = Catalog::embedded();
+        let tree = c.get("arrayan").unwrap();
+        assert_eq!(tree.supplied_year, 10);
+        let h = &tree.height_m;
+        assert!((h[11] - h[10] - (h[10] - h[9]) * 0.94).abs() < 0.00001);
+        assert!(h[20] > h[11] && h[20] - h[19] < h[11] - h[10]);
+        for s in &c.plants {
+            if s.group == Group::Flower {
+                assert_eq!(s.size(20.), s.size(10.));
+            }
+        }
+        let mut data: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
+        let first = &mut data["plants"][0];
+        first["increment_retention"] = 0.into();
+        first["height_m"].as_array_mut().unwrap().push(4.into());
+        let custom = Catalog::from_json(&data.to_string()).unwrap();
+        let tree = &custom.plants[0];
+        assert_eq!(tree.height_m[11], 4.);
+        assert_eq!(tree.size(20.), (4., tree.spread_m[10]));
+        data["plants"][0]["increment_retention"] = 1.1.into();
+        assert!(
+            Catalog::from_json(&data.to_string())
+                .unwrap_err()
+                .contains("increment_retention")
+        );
     }
 
     #[test]

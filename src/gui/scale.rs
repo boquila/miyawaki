@@ -175,7 +175,7 @@ impl Gui {
             vec3(sx, 0., sz),
             vec3(-sx, 0., sz),
         ];
-        if self.selected.is_none() && self.scale.ruler.is_none() {
+        if self.selection_center().is_none() && self.scale.ruler.is_none() {
             let points = corners.map(screen);
             let front = points
                 .iter()
@@ -194,29 +194,35 @@ impl Gui {
                 );
             }
         }
-        if let Some(i) = self.selected
+        if let Some(at) = self.selection_center()
             && self.scale.ruler.is_none()
         {
-            let item = &self.park.items[i];
-            let at = item.center();
-            let (h, d) = item.size(&self.catalog, self.year);
-            let axis = if item.id == BENCH {
+            let (h, d) = self.selection_size();
+            let axis = if let Some(item) = self.selected.map(|i| &self.park.items[i])
+                && item.id == BENCH
+            {
                 vec3(item.yaw.cos(), 0., -item.yaw.sin())
             } else {
                 vec3(self.god.yaw.cos(), 0., -self.god.yaw.sin())
             };
-            let half = axis * d * 0.5;
-            if screen(at - half).distance(screen(at + half)) > 72. {
+            let crown = self.selected_crown();
+            let dir = glam::vec2(axis.x, axis.z);
+            let a = crown.reach(-dir, h, d);
+            let b = crown.reach(dir, h, d);
+            let d = a + b;
+            let left_edge = at - axis * a;
+            let right_edge = at + axis * b;
+            if screen(left_edge).distance(screen(right_edge)) > 72. {
                 measure(
                     p,
-                    screen(at - half),
-                    screen(at + half),
+                    screen(left_edge),
+                    screen(right_edge),
                     16.,
                     format!("{d:.2} m"),
                 );
             }
-            let right = screen(at + half);
-            let top = screen(at + half + Vec3::Y * h);
+            let right = screen(right_edge);
+            let top = screen(right_edge + Vec3::Y * h);
             if right.distance(top) > 42. {
                 measure(p, right, top, 30., format!("H {h:.2} m"));
             }

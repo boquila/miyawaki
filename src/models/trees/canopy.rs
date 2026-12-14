@@ -224,6 +224,7 @@ impl Tree<'_> {
                     };
                     let base = tip.lerp(center, inset);
                     let span = (axis * 0.96 + side * 0.64) * length * fullness.sqrt();
+                    let span = span.with_y(span.y.min(self.h * 1.025 - base.y));
                     let width = side.cross(axis) * span.length();
                     let mut light = shade(tint, rng.range(0.98, 1.29));
                     if j == 2 && k == 1 {

@@ -452,7 +452,7 @@ impl<'a> Editor<'a> {
         heading(ui, "Dry summers");
         let schedule = self.model.schedule(c);
         let b = row(ui, 28.);
-        for (i, n) in [0, 2, 3, 10].into_iter().enumerate() {
+        for (i, n) in [0, 2, 3, LAST_YEAR].into_iter().enumerate() {
             let mut seasons = schedule;
             for (j, s) in seasons.iter_mut().enumerate() {
                 s.dry = j < n;
@@ -460,7 +460,7 @@ impl<'a> Editor<'a> {
             self.choice(
                 ui,
                 cell(b, i, 4),
-                ["None", "1–2", "1–3", "All 10"][i],
+                ["None", "1–2", "1–3", "All 20"][i],
                 "Choose which summers have a water deficit.",
                 with_schedule(c, seasons),
                 seasons == schedule,
@@ -587,7 +587,7 @@ impl<'a> Editor<'a> {
         let mut weed = c.weed_years;
         let resp = ui.place(
             rect(b.right() - 65., b.top(), 65., 28.),
-            DragValue::new(&mut weed).range(0..=10),
+            DragValue::new(&mut weed).range(0..=LAST_YEAR as u8),
         );
         self.edit(
             &resp,
@@ -613,9 +613,9 @@ impl<'a> Editor<'a> {
         heading(ui, "Edit a summer  ·  Blue = irrigated");
         for group in 0..2 {
             let b = row(ui, 25.);
-            for j in 0..5 {
-                let i = group * 5 + j;
-                let r = cell(b, j, 5);
+            for j in 0..10 {
+                let i = group * 10 + j;
+                let r = cell(b, j, 10);
                 let resp = chip(ui, r, &(i + 1).to_string(), false, plan[i].irrigate)
                     .on_hover_text(format!(
                         "Year {} · {} · {}",

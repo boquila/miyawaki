@@ -486,34 +486,35 @@ mod tests {
         plan2.sync(&restored, &c);
         assert!(plan2.plants == plan.plants);
         let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024., 720.));
+        let mut builder = crate::landscape::Builder::default();
         for cam in [Camera::fit(p.site), Camera::walker()] {
-            let clock = std::time::Instant::now();
-            let mut scene = Scene::build(
-                &p,
-                &c,
-                6.,
-                Season::Spring,
-                Scope::new(cam, r, p.site, plan.plants.len()),
-            );
-            scene.populate(&plan, &c, 6.);
-            eprintln!(
-                "20 ha generation {setup:?}, walk {}, mesh {:?}, {} visible models, {} vertices, {} bytes saved",
-                cam.walk,
-                clock.elapsed(),
-                scene.generated.len(),
-                scene.mesh.vertices.len(),
-                json.len()
-            );
-            assert!((20000..50000).contains(&scene.generated.len()));
-            assert!(scene.mesh.vertices.len() < 8_000_000);
-            assert_eq!(scene.generated.len(), scene.items.len());
-            let mut scope = scene.scope;
-            scope.laptop = true;
-            let mut laptop = Scene::build(&p, &c, 6., Season::Spring, scope);
-            laptop.populate(&plan, &c, 6.);
-            assert!(laptop.sampled);
-            assert!(laptop.mesh.vertices.len() < scene.mesh.vertices.len());
-            assert_eq!(laptop.items.len(), laptop.generated.len());
+            let mut scope = Scope::new(cam, r, p.site, plan.plants.len());
+            let mut render = |scope, year| {
+                let mut scene = std::sync::Arc::new(Scene::default());
+                builder.update(&mut scene, &p, &c, &plan, scope, Season::Spring, year, None);
+                scene
+            };
+            for year in [6., 20.] {
+                scope.laptop = false;
+                let clock = std::time::Instant::now();
+                let scene = render(scope, year);
+                eprintln!(
+                    "20 ha year {year}, generation {setup:?}, walk {}, mesh {:?}, {} visible models, {} vertices, {} bytes saved",
+                    cam.walk,
+                    clock.elapsed(),
+                    scene.generated.len(),
+                    scene.mesh.vertices.len(),
+                    json.len()
+                );
+                assert!((20000..50000).contains(&scene.generated.len()));
+                assert!(scene.mesh.vertices.len() < 8_000_000);
+                assert_eq!(scene.generated.len(), scene.items.len());
+                scope.laptop = true;
+                let laptop = render(scope, year);
+                assert!(laptop.sampled);
+                assert!(laptop.mesh.vertices.len() < scene.mesh.vertices.len());
+                assert_eq!(laptop.items.len(), laptop.generated.len());
+            }
             assert_eq!(plan.plants.len(), 600000);
         }
     }

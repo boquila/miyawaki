@@ -240,7 +240,7 @@ pub(super) fn evidence(
     );
     note(
         ui,
-        "The model assumes survival and excludes competition. Sources and calculations are in docs/establishment.md.",
+        "Sizes assume survival and open space. The park view adjusts tree crowns for neighbors. Sources and calculations are in docs/establishment.md.",
     );
 }
 
@@ -373,7 +373,7 @@ impl Report<'_> {
                 true,
             );
             let input = |c| panel.model.inputs(c, inv.woody, bed).water_l;
-            for (i, (name, v1, v2)) in [("Height", h, hh), ("Width", d, dd)]
+            for (i, (name, v1, v2)) in [("Height", h, hh), ("Open width", d, dd)]
                 .into_iter()
                 .enumerate()
             {
@@ -418,13 +418,13 @@ impl Report<'_> {
             p.rect_filled(bar, 6, PALE);
             ui.interact(bar, ui.scope_id().with("water_total"), Sense::hover())
                 .on_hover_text(format!(
-                    "{} trees and shrubs · {} weekly rounds over ten years",
+                    "{} trees and shrubs · {} weekly rounds over 20 years",
                     inv.woody, quantities.weeks
                 ));
             left(
                 p,
                 bar.left_center() + vec2(7., 0.),
-                if water >= 1e8 { "Water" } else { "10-yr water" },
+                if water >= 1e8 { "Water" } else { "20-yr water" },
                 12.,
                 MUTED,
                 true,
@@ -452,16 +452,16 @@ impl Report<'_> {
                     p,
                     pos2(x, y + 151.),
                     if width {
-                        "Canopy width · 10 years"
+                        "Open width · 20 years"
                     } else {
-                        "Height · 10 years"
+                        "Height · 20 years"
                     },
                     12.5,
                     MUTED,
                     true,
                 );
                 right(w, 151., &format!("0–{max:.2} m"), 11.7, MUTED, false);
-                for i in [0, 5, 10] {
+                for i in [0, 5, 10, 15, 20] {
                     let at = point(i as f32, 0.);
                     p.line_segment([at, point(i as f32, max)], Stroke::new(1., LINE));
                     center(p, at + vec2(0., 10.), i, 11., MUTED, false);

@@ -60,9 +60,49 @@ pub struct Care {
     pub summers: u8,
     pub bed_m2: Option<f32>,
     pub layers: Option<Layers>,
+    #[serde(default, deserialize_with = "read_schedule")]
     pub schedule: Option<[Summer; LAST_YEAR]>,
     pub weed_years: u8,
 }
+// RON stores fixed arrays as tuples, JSON uses sequences. Accept the old
+// ten summers without repeating the last drought or water order.
+fn read_schedule<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<[Summer; LAST_YEAR]>, D::Error> {
+    struct Schedule([Summer; LAST_YEAR]);
+    impl<'de> Deserialize<'de> for Schedule {
+        fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            struct Summers;
+            impl<'de> serde::de::Visitor<'de> for Summers {
+                type Value = Schedule;
+                fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    f.write_str("10 or 20 summers")
+                }
+                fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                    self,
+                    mut seq: A,
+                ) -> Result<Schedule, A::Error> {
+                    let mut list = [Summer {
+                        weeks: 22,
+                        litres: 2.,
+                        ..Default::default()
+                    }; LAST_YEAR];
+                    for (i, s) in list.iter_mut().enumerate() {
+                        match seq.next_element()? {
+                            Some(value) => *s = value,
+                            None if i == 10 => return Ok(Schedule(list)),
+                            None => return Err(serde::de::Error::invalid_length(i, &self)),
+                        }
+                    }
+                    Ok(Schedule(list))
+                }
+            }
+            d.deserialize_tuple(LAST_YEAR, Summers)
+        }
+    }
+    Ok(Option::<Schedule>::deserialize(d)?.map(|s| s.0))
+}
+
 impl Care {
     pub fn validate(self, area: f32) -> Result<(), String> {
         if self.summers as usize > LAST_YEAR
@@ -117,6 +157,7 @@ pub struct Model {
     pub(crate) soil_years: usize,
     compacted_silt_height_ratio: f32,
     pub litres_per_plant_week: f32,
+    #[serde(deserialize_with = "read_weeks")]
     pub dry_weeks: [u8; LAST_YEAR],
     pub miyawaki: Method,
     pub(crate) dry_increment_ratio: f32,
@@ -134,6 +175,15 @@ pub struct Inputs {
 }
 
 const DATA: &str = include_str!("../data/establishment.json");
+fn read_weeks<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; LAST_YEAR], D::Error> {
+    let mut weeks = Vec::<u8>::deserialize(d)?;
+    if weeks.len() == 10 {
+        weeks.resize(LAST_YEAR, weeks[9]);
+    }
+    weeks
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("Expected 10 or 20 dry_weeks values"))
+}
 impl Model {
     pub fn load() -> Result<Self, String> {
         crate::catalog::load_data("data/establishment.json", DATA, Self::parse)
@@ -145,8 +195,8 @@ impl Model {
         let model: Self =
             serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
         if !(0.01..=4.).contains(&model.miyawaki.density)
-            || !(1..=10).contains(&model.miyawaki.summers)
-            || model.miyawaki.weed_years > 10
+            || !(1..=LAST_YEAR as u8).contains(&model.miyawaki.summers)
+            || model.miyawaki.weed_years > LAST_YEAR as u8
             || !(0.0..=200.).contains(&model.miyawaki.mulch_cm)
             || !(1..=LAST_YEAR).contains(&model.soil_years)
             || !(0.01..=1.).contains(&model.compacted_silt_height_ratio)
@@ -444,7 +494,34 @@ impl crate::park::Park {
 mod tests {
     use super::*;
     #[test]
-    fn marginal_irrigation_matches_actual_curves_in_all_ten_summers() {
+    fn ten_summer_designs_load_without_repeating_water_or_drought() {
+        let s = Summer {
+            dry: true,
+            irrigate: true,
+            weeks: 21,
+            litres: 5.,
+        };
+        let old = ron::to_string(&[s; 10]).unwrap();
+        let autosave: Care = ron::from_str(&format!("(schedule:Some({old}))")).unwrap();
+        let json = serde_json::json!({"schedule": vec![s;10]});
+        let file: Care = serde_json::from_value(json).unwrap();
+        assert_eq!(autosave, file);
+        let mut schedule = file.schedule.unwrap();
+        assert_eq!(schedule[..10], [s; 10]);
+        assert!(schedule[10..].iter().all(|v| !v.dry && !v.irrigate));
+        schedule[19] = s;
+        let new = Care {
+            schedule: Some(schedule),
+            ..file
+        };
+        assert_eq!(
+            ron::from_str::<Care>(&ron::to_string(&new).unwrap()).unwrap(),
+            new
+        );
+    }
+
+    #[test]
+    fn marginal_irrigation_matches_actual_curves_in_all_twenty_summers() {
         let m = Model::bundled().unwrap();
         let base = Catalog::embedded();
         let mut c = m.dry_site(Care::default(), Soil::Compacted, 0);
@@ -511,7 +588,10 @@ mod tests {
         assert_eq!(study.retention("quillay", 2), Some(0.7));
         assert_eq!(study.retention("quillay", 3), None);
         assert_eq!(study.retention("quillay", 4), Some(0.95));
-        assert!(Model::parse(&DATA.replace("[1,1]", "[1,1,1,1,1,1,1,1,1,1,1]")).is_err());
+        assert!(
+            Model::parse(&DATA.replace("[1,1]", "[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]"))
+                .is_err()
+        );
         let mut c = m.method(legacy);
         c.schedule.as_mut().unwrap()[9].weeks = 53;
         assert!(c.validate(20.).is_err());
@@ -678,7 +758,7 @@ mod tests {
             (5640., 47, 2., 12.)
         );
         assert_eq!(m.inputs(c, 600_000, 200_000.).water_l, 56_400_000.);
-        assert!(Care { summers: 11, ..c }.validate(20.).is_err());
+        assert!(Care { summers: 21, ..c }.validate(20.).is_err());
         assert!(
             Care {
                 bed_m2: Some(21.),

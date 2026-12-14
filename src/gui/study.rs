@@ -397,6 +397,8 @@ impl Gui {
                     pos2(x, base - 73.),
                     if study.blind {
                         "Estimated height"
+                    } else if self.year > s.supplied_year as f32 {
+                        "Extrapolated"
                     } else {
                         "Drag to set year"
                     },
@@ -417,7 +419,7 @@ impl Gui {
                             format!("{delta:+.0} cm in the last year")
                         }
                     } else {
-                        format!("{:.2} m at year 10", s.height_m[LAST_YEAR])
+                        format!("{:.2} m at year 20", s.height_m[LAST_YEAR])
                     },
                     13.,
                     GREEN,
@@ -428,7 +430,9 @@ impl Gui {
                 for j in 0..=LAST_YEAR {
                     let pt = graph(j as f32);
                     p.line_segment([pt, pos2(pt.x, base)], Stroke::new(1.4, LINE));
-                    center(p, pos2(pt.x, base + 14.), j, 12., MUTED, false);
+                    if j % 2 == 0 || width >= 560. {
+                        center(p, pos2(pt.x, base + 14.), j, 12., MUTED, false);
+                    }
                     curve.push(pt);
                 }
                 p.add(Shape::line(curve, Stroke::new(2., GREEN)));
@@ -609,7 +613,7 @@ fn study_shows_the_model_readout_even_without_field_observations() {
                 .shapes
                 .iter()
                 .any(|s| matches!(&s.shape, Shape::Text(line)
-            if line.galley.text().starts_with("Year 5 ") && line.galley.text().contains("Model")))
+            if line.galley.text().starts_with("Year 10 ") && line.galley.text().contains("Model")))
         );
     }
 }

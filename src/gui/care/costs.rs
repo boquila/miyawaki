@@ -48,7 +48,7 @@ impl Editor<'_> {
         let peak = cost.annual[cost.peak];
         let exceeded = p.annual_m3 > 0. && peak > p.annual_m3 + 1e-8;
         let over = Color32::from_rgb(157, 76, 28);
-        heading(ui, "10-year plan · Chilean pesos");
+        heading(ui, "20-year plan · Chilean pesos");
         value(
             ui,
             if cost.missing > 0 {
@@ -83,7 +83,7 @@ impl Editor<'_> {
         } else {
             value(ui, "Budget", "No limit", MUTED);
         }
-        value(ui, "10-year irrigation", volume(cost.lines[0].qty), BLUE);
+        value(ui, "20-year irrigation", volume(cost.lines[0].qty), BLUE);
         if peak > 0. {
             value(
                 ui,

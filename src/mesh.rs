@@ -123,6 +123,7 @@ pub(crate) struct Scratch {
 #[derive(Default)]
 pub struct Scene {
     pub mesh: Mesh,
+    pub(crate) crowns: std::sync::Arc<crate::crowns::Frame>,
     pub site: crate::planting::Site,
     pub sampled: bool,
     pub generated: std::sync::Arc<Vec<crate::planting::Plant>>,
@@ -199,7 +200,16 @@ impl Scene {
         season: Season,
         scope: crate::landscape::Scope,
     ) -> Self {
-        Self::build_reusing(park, cat, year, season, scope, &mut Scratch::default())
+        let stand = std::sync::Arc::new(crate::crowns::Stand::new(park, &Default::default(), cat));
+        Self::build_reusing(
+            park,
+            cat,
+            year,
+            season,
+            scope,
+            stand.frame(cat, year),
+            &mut Scratch::default(),
+        )
     }
 
     pub fn build_reusing(
@@ -208,6 +218,7 @@ impl Scene {
         year: f32,
         season: Season,
         scope: crate::landscape::Scope,
+        competition: crate::crowns::Frame,
         scratch: &mut Scratch,
     ) -> Self {
         let mut mesh = Mesh::new(season);
@@ -268,7 +279,9 @@ impl Scene {
                     .is_some_and(|s| budget.take(s.group, d))
             });
         }
+        let crowns = std::sync::Arc::new(competition);
         let mut scene = Self {
+            crowns: crowns.clone(),
             mesh,
             site: park.site,
             sampled: false,
@@ -285,15 +298,19 @@ impl Scene {
         for items in park.items.chunks(192) {
             let first = scene.items.len();
             scene.append_batches(&mut scratch.manual, items, 1, |mesh, i, item| {
+                let start = mesh.vertices.len();
                 mesh.close = nearest.iter().any(|&(_, j)| first + i == j);
                 if simplified[first + i]
                     && let Some(s) = cat.get(&item.id)
                 {
                     let dist = item.center().distance_squared(scope.center);
                     models::proxy(mesh, item.center(), s, year, item.seed, dist < 34. * 34.);
-                    return;
+                } else {
+                    mesh.item(item, cat, year);
                 }
-                mesh.item(item, cat, year);
+                crowns
+                    .manual(first + i)
+                    .shape(&mut mesh.vertices[start..], [item.x, item.z]);
             });
         }
         scene

@@ -126,7 +126,7 @@ fn objects_patch_and_timeline() {
     t.click(494., 712.);
     assert_eq!(t.gui.year, 0.);
     t.click(976., 712.);
-    assert_eq!(t.gui.year, 10.);
+    assert_eq!(t.gui.year, 20.);
     t.click(324., 720.);
     assert!(t.gui.playing && t.gui.year < 1.);
     t.click(982., 312.);
@@ -333,7 +333,7 @@ fn study_scrubs_age_and_exposes_a_fixed_woody_scaffold() {
     t.click(606., 650.);
     assert_eq!(t.gui.year, 0.);
     t.click(992., 645.);
-    assert_eq!(t.gui.year, 10.);
+    assert_eq!(t.gui.year, 20.);
     t.click(318., 32.);
     let study = t.gui.study.as_ref().unwrap();
     assert!(study.blind && !study.mode.wood_only && !study.mode.fixed);
@@ -548,9 +548,9 @@ fn annual_water_clicks_and_depth_drags_are_undoable() {
     let before = t.gui.park.clone();
     let sizes = |g: &Gui| g.catalog.get("arrayan").unwrap().height_m;
     let h = sizes(&t.gui);
-    t.click(228., 277.);
+    t.click(243., 247.);
     assert_eq!(t.gui.care.summer, 9);
-    t.click(136., 247.);
+    t.click(76., 247.);
     assert_eq!(t.gui.care.summer, 2);
     t.click(192., 368.);
     let watered = sizes(&t.gui);
@@ -835,7 +835,7 @@ fn garden_comparison_holds_previous_geometry_and_keeps_the_applied_plan() {
     assert!(!t.gui.care.holding);
     assert_eq!(t.gui.park, after);
     assert!(Arc::ptr_eq(&scene, &t.gui.scene));
-    t.click(92., 600.);
+    t.click(57., 600.);
     assert_eq!(t.gui.year, 3.);
     t.click(224., 718.);
     assert_eq!(t.gui.care.tab, care::editor::Tab::Evidence);
@@ -942,7 +942,7 @@ fn search_place_done_scrub_and_copy() {
     assert_eq!(t.gui.selected, Some(1));
     assert!(t.gui.brush.is_none());
     assert_eq!(t.gui.park.items.len(), 2);
-    t.click(376., 310.);
+    t.click(344., 310.);
     assert_eq!(t.gui.year, 3.);
     t.modifiers = Modifiers::COMMAND;
     t.key(Key::D, true);
@@ -1158,4 +1158,57 @@ fn closing_while_typing_keeps_valid_planting_edits() {
     let restored = Gui::new(&Context::default(), Some(&store));
     assert_eq!(restored.park.patches[0].recipe.density, 0.16);
     assert_ne!(t.gui.park.patches[0].recipe.density, 0.16);
+}
+
+#[test]
+fn year_twenty_irrigation_and_timeline_survive_reopening() {
+    let mut t = Harness::new();
+    let mut p = Park::empty();
+    p.add("arrayan", 1., 2., 0.);
+    t.gui.replace(p);
+    t.click(399., 738.);
+    t.click(192., 226.);
+    t.click(165., 302.);
+    t.click(225., 269.);
+    t.click(243., 277.);
+    assert_eq!(t.gui.care.summer, 19);
+    t.click(190., 334.);
+    let sizes = |g: &Gui| g.catalog.get("arrayan").unwrap().height_m;
+    let dry = sizes(&t.gui);
+    t.click(190., 368.);
+    let wet = sizes(&t.gui);
+    assert_eq!(wet[..20], dry[..20]);
+    assert!(wet[20] > dry[20]);
+    t.click(976., 712.);
+    assert_eq!(t.gui.year, 20.);
+    let mut store = Memory::default();
+    eframe::App::save(&mut t.gui, &mut store);
+    let restored = Gui::new(&Context::default(), Some(&store));
+    assert_eq!(restored.year, 20.);
+    assert_eq!(sizes(&restored), wet);
+    assert_eq!(restored.park, t.gui.park);
+}
+
+#[test]
+fn overview_follows_mature_trees_until_the_designer_zooms() {
+    let mut t = Harness::new();
+    let design: Design =
+        serde_json::from_str(include_str!("../../data/quillay-grove.json")).unwrap();
+    design.park.validate(&t.gui.catalog).unwrap();
+    t.gui.open_design(design);
+    assert_eq!(t.gui.year, 20.);
+    t.gui.set_year(0.);
+    let initial = t.gui.god;
+    t.click(976., 712.);
+    assert_eq!(t.gui.scene.year, 20.);
+    assert!(t.gui.god.zoom < initial.zoom && t.gui.god.focus.y > initial.focus.y);
+    assert!(t.gui.scene.crowns.manual(0).crowded());
+    t.click(494., 712.);
+    assert_eq!(t.gui.god.zoom, initial.zoom);
+    assert_eq!(t.gui.god.focus, initial.focus);
+    assert!(!t.gui.scene.crowns.manual(0).crowded());
+    t.gui.god.zoom = 2.;
+    t.click(976., 712.);
+    assert_eq!(t.gui.god.zoom, 2.);
+    assert_eq!(t.gui.god.focus, initial.focus);
 }

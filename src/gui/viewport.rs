@@ -280,7 +280,7 @@ impl Gui {
                         } else {
                             let diameter =
                                 self.catalog.get(id).map_or(1.86, |s| s.size(self.year).1);
-                            self.ring(&p, r, at, diameter);
+                            self.ring(&p, r, at, diameter, None);
                             let end = at
                                 + vec3(self.rotation.sin(), 0., self.rotation.cos())
                                     * diameter
@@ -291,15 +291,11 @@ impl Gui {
                         ui.ctx().set_cursor_icon(CursorIcon::NotAllowed);
                     }
                 }
-            } else if let Some(center) = self
-                .selected
-                .map(|i| self.park.items[i].center())
-                .or_else(|| self.selected_stem.map(|s| vec3(s.at[0], 0., s.at[1])))
-            {
-                let spread = self
-                    .selection_species()
-                    .map_or(1.86, |s| s.size(self.year).1);
-                self.ring(&p, r, center, spread);
+            } else if let Some(center) = self.selection_center() {
+                let (height, spread) = self.selection_size();
+                let crown = self.selected_crown();
+                let profile = crown.crowded().then_some((crown, height));
+                self.ring(&p, r, center, spread, profile);
                 if self.scale.ruler.is_none()
                     && !measuring
                     && !self.care.open
@@ -440,14 +436,43 @@ impl Gui {
         }
     }
 
-    fn ring(&self, p: &Painter, r: Rect, at: Vec3, diameter: f32) {
+    pub(super) fn selection_center(&self) -> Option<Vec3> {
+        self.selected
+            .map(|i| self.park.items[i].center())
+            .or_else(|| self.selected_stem.map(|s| vec3(s.at[0], 0., s.at[1])))
+    }
+
+    pub(super) fn selection_size(&self) -> (f32, f32) {
+        self.selection_species()
+            .map_or((0.92, 1.86), |s| s.size(self.scene.year))
+    }
+
+    pub(super) fn selected_crown(&self) -> crate::crowns::Crown {
+        if let Some(i) = self.selected {
+            self.scene.crowns.manual(i)
+        } else if let Some(stem) = self.selected_stem {
+            self.scene.crowns.generated(stem)
+        } else {
+            Default::default()
+        }
+    }
+
+    fn ring(
+        &self,
+        p: &Painter,
+        r: Rect,
+        at: Vec3,
+        diameter: f32,
+        profile: Option<(crate::crowns::Crown, f32)>,
+    ) {
         let pts: Vec<_> = (0..48)
             .map(|k| {
                 let a = k as f32 * std::f32::consts::TAU / 48.;
-                self.god.screen(
-                    r,
-                    at + vec3(a.cos(), 0., a.sin()) * diameter.max(0.55) * 0.54,
-                )
+                let dir = glam::Vec2::from_angle(a);
+                let radius = profile.map_or(diameter.max(0.55) * 0.54, |(crown, h)| {
+                    crown.reach(dir, h, diameter)
+                });
+                self.god.screen(r, at + vec3(dir.x, 0., dir.y) * radius)
             })
             .collect();
         p.add(Shape::closed_line(
@@ -757,10 +782,22 @@ impl Gui {
             MUTED,
             false,
         );
-        let (h, w) = species.map_or((0.92, 1.86), |s| s.size(self.year));
+        let (h, w) = self.selection_size();
+        let crown = self.selected_crown();
+        let width = crown.mean_width(h, w);
+        let limited = w - width > 0.005;
         for (j, (title, val)) in [
             ("Height", h),
-            (if species.is_some() { "Spread" } else { "Width" }, w),
+            (
+                if limited {
+                    "Mean crown"
+                } else if species.is_some() {
+                    "Spread"
+                } else {
+                    "Width"
+                },
+                width,
+            ),
         ]
         .into_iter()
         .enumerate()
@@ -792,7 +829,7 @@ impl Gui {
                 line.push(at);
             }
             p.add(Shape::line(line, Stroke::new(2., GREEN)));
-            p.circle_filled(pt(self.year, h), 4., GREEN);
+            p.circle_filled(pt(self.scene.year, h), 4., GREEN);
             let graph_hit = ui
                 .interact(graph, ui.scope_id().with("growth"), Sense::click_and_drag())
                 .on_hover_cursor(CursorIcon::PointingHand);
@@ -813,18 +850,43 @@ impl Gui {
                     .as_deref()
                     .unwrap_or("Illustrative growth estimates");
                 graph_hit.on_hover_text(format!(
-                    "Year {yr}    Height {height:.2} m    Spread {spread:.2} m\n{source}"
+                    "Year {yr}    Height {height:.2} m    Open spread {spread:.2} m\n{source}{}",
+                    if yr > s.supplied_year as f32 {
+                        "\nExtrapolated from the final supplied increments."
+                    } else {
+                        ""
+                    }
                 ));
             }
             left(
                 p,
                 pos2(x + 16., y + 173.),
-                "Est. height   ·   Years 0–10",
+                if self.scene.year > s.supplied_year as f32 {
+                    "Projected  ·  0–20 yr"
+                } else {
+                    "Est. height   ·   Years 0–20"
+                },
                 12.,
                 MUTED,
                 false,
             );
-            if let Some(max) = s.rasgos_max_height_m {
+            if limited || crown.conflict {
+                let info = rect(x + 13., y + 181., 220., 22.);
+                ui.interact(info, ui.scope_id().with("crowding"), Sense::hover())
+                    .on_hover_text(format!("Open spread {w:.2} m. The ring estimates the crown at 65% of tree height. Mean crown averages 16 widths. Branches above shorter neighbors have more room. Height and survival are unchanged."));
+                left(
+                    p,
+                    pos2(x + 16., y + 192.),
+                    if crown.conflict {
+                        "Trunks conflict · move apart".to_owned()
+                    } else {
+                        format!("Crowded  ·  {w:.2} m in open space")
+                    },
+                    12.,
+                    Color32::from_rgb(151, 85, 25),
+                    true,
+                );
+            } else if let Some(max) = s.rasgos_max_height_m {
                 left(
                     p,
                     pos2(x + 16., y + 192.),

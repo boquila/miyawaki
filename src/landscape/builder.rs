@@ -13,6 +13,7 @@ struct Inputs {
     park: Park,
     catalog: Catalog,
     layout: std::sync::OnceLock<Layout>,
+    stand: Arc<crate::crowns::Stand>,
     scope: Scope,
     plan: Plan,
     season: Season,
@@ -26,6 +27,7 @@ impl Inputs {
             year,
             self.season,
             self.scope,
+            self.stand.frame(&self.catalog, year),
             scratch,
         );
         self.layout
@@ -70,7 +72,20 @@ impl Builder {
             .as_ref()
             .is_none_or(|s| s.season != season || s.park != *park);
         if edited || self.inputs.as_ref().is_some_and(|s| s.scope != scope) {
+            let stand = self
+                .inputs
+                .as_ref()
+                .filter(|s| {
+                    s.park.site == park.site
+                        && s.park.items == park.items
+                        && Arc::ptr_eq(&s.plan.plants, &plan.plants)
+                })
+                .map_or_else(
+                    || Arc::new(crate::crowns::Stand::new(park, plan, catalog)),
+                    |s| s.stand.clone(),
+                );
             self.inputs = Some(Arc::new(Inputs {
+                stand,
                 park: park.clone(),
                 catalog: catalog.clone(),
                 layout: Default::default(),

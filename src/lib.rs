@@ -1,6 +1,7 @@
 mod budget;
 mod camera;
 pub mod catalog;
+mod crowns;
 mod establishment;
 pub mod gui;
 mod landscape;

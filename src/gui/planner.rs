@@ -159,7 +159,7 @@ impl Gui {
 
     pub(super) fn fit_view(&mut self, r: Rect) {
         if !self.planner.active && !self.ground.active {
-            self.god = Camera::fit(self.park.site);
+            self.god = self.fitted_camera(self.year);
             return;
         }
         let site = self.park.site;

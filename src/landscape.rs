@@ -180,20 +180,41 @@ impl Layout {
         scene.sampled = self.sampled;
         // Share the immutable picking list across all ages of this layout.
         scene.generated = self.plants.clone();
-        let draw = |mesh: &mut Mesh, i: usize, &plant: &Plant| match self.details[i] {
-            Detail::Full(close) => {
-                mesh.close = close;
-                mesh.generated(plant, cat, year);
-                mesh.close = false;
+        let crowns = scene.crowns.clone();
+        // Mature trees retain more annual wood. Gradually switch the outer
+        // part of the foreground to the middle detail level on large sites.
+        // Keep close studies, picking indices and the underlying stand intact.
+        let detailed = (165. / (1. + (year - 10.).max(0.) * 0.08)) as usize;
+        let draw = |mesh: &mut Mesh, i: usize, &plant: &Plant| {
+            let start = mesh.vertices.len();
+            let detail = match self.details[i] {
+                Detail::Full(false)
+                    if scope.radius > 0.
+                        && i >= detailed
+                        && cat.plants[plant.species].group == Group::Tree =>
+                {
+                    Detail::Proxy(true)
+                }
+                level => level,
+            };
+            match detail {
+                Detail::Full(close) => {
+                    mesh.close = close;
+                    mesh.generated(plant, cat, year);
+                    mesh.close = false;
+                }
+                Detail::Proxy(mid) => models::proxy(
+                    mesh,
+                    vec3(plant.at[0], 0., plant.at[1]),
+                    &cat.plants[plant.species],
+                    year,
+                    plant.seed,
+                    mid,
+                ),
             }
-            Detail::Proxy(mid) => models::proxy(
-                mesh,
-                vec3(plant.at[0], 0., plant.at[1]),
-                &cat.plants[plant.species],
-                year,
-                plant.seed,
-                mid,
-            ),
+            crowns
+                .generated(plant)
+                .shape(&mut mesh.vertices[start..], plant.at);
         };
         // The high-detail models are at the front of the list. Split them up
         // finely, then process distant plants in longer strips.
@@ -206,17 +227,5 @@ impl Layout {
         scene.append_batches(&mut scratch.far, far, 64, |mesh, i, plant| {
             draw(mesh, i + foreground, plant)
         });
-    }
-}
-
-#[cfg(test)]
-impl Scene {
-    pub fn populate(&mut self, plan: &Plan, cat: &Catalog, year: f32) {
-        Layout::new(plan, cat, self.scope).draw(
-            self,
-            cat,
-            year,
-            &mut crate::mesh::Scratch::default(),
-        );
     }
 }

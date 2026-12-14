@@ -13,6 +13,12 @@ pub(super) struct Branch {
     pub(super) life: f32,
 }
 
+// The leader slows down after the first decade. Retain the lower
+// scaffold for longer instead of moving the whole crown to the tip.
+fn scaffold_clock(year: f32) -> f32 {
+    year - (year - 10.).max(0.) * 0.68
+}
+
 impl Tree<'_> {
     pub(super) fn stream(&self, index: u32) -> Random {
         Random::new(self.seed ^ index.wrapping_mul(0x9e3779b9))
@@ -53,7 +59,7 @@ impl Tree<'_> {
                 } else {
                     1.
                 };
-            if born >= self.year || self.year - born >= life {
+            if born >= self.year || scaffold_clock(self.year) - scaffold_clock(born) >= life {
                 return None;
             }
             let stem_index = if multi && node >= 1. {
@@ -97,7 +103,11 @@ impl Tree<'_> {
         let (height, diameter) = self.s.size(year);
         let r = diameter * 0.5;
         let age = (year - b.born).max(0.);
-        let t = b.base.y / height;
+        // As the oldest branches retire, the live crown rises. Taper
+        // new axes relative to that crown instead of the full trunk.
+        let lift = ((year - 10.) / b.life.max(1.)).clamp(0., 1.)
+            * (self.s.size((scaffold_clock(year) - b.life).max(0.)).0 / height).min(0.82);
+        let t = ((b.base.y / height - lift) / (1. - lift)).max(0.);
         let mature = self.s.crown_opening(year);
         let tier = self.s.architecture == Architecture::Layered;
         let young = 1. - t.powf(1.7) * 0.64;
@@ -120,7 +130,7 @@ impl Tree<'_> {
         let direction = radial(b.angle + bend);
         let reach = if self.s.leaf_shape == LeafShape::Scale {
             // Widest live tier migrates up the trunk as old tiers retire.
-            let lowest = self.s.size((year - b.life + 0.9).max(0.)).0 / height;
+            let lowest = self.s.size((scaffold_clock(year) - b.life + 0.9).max(0.)).0 / height;
             let position = ((t - lowest) / (1. - lowest).max(0.1)).max(0.);
             (0.76 - 0.61 * position) * r * b.vigor
         } else {
@@ -140,7 +150,7 @@ impl Tree<'_> {
         // The width at the growing tip controls the outer silhouette. In
         // an ovoid crown, the upper branches stop well inside the equator.
         let reach = if let Some(widest) = self.s.growth.crown_widest_at {
-            let t = (level / height - widest).max(0.) / (1. - widest);
+            let t = ((level / height - lift) / (1. - lift) - widest).max(0.) / (1. - widest);
             reach * (1. - mature * t * t * 0.91).max(0.09).sqrt()
         } else {
             reach
@@ -218,7 +228,11 @@ impl Tree<'_> {
                 } else {
                     0.32
                 };
-            let size = vec3(radius, tip.y * 0.095, radius);
+            let size = vec3(
+                radius,
+                tip.y * 0.095 * (1. - (self.year - 10.).clamp(0., 10.) * 0.032),
+                radius,
+            );
             let origin = stem.at((self.year - 0.55).max(stem.emergence));
             let life = self.s.growth.leaf_life_years.unwrap_or(1.);
             let mut last = tip;
@@ -306,7 +320,8 @@ impl Tree<'_> {
     fn axis(&self, m: &mut Mesh, b: Branch) {
         let age = self.year - b.born;
         let strength = (age * 1.34).min(1.);
-        let senescence = ((b.life - age) / 1.35).min(1.);
+        let senescence =
+            ((b.life - (scaffold_clock(self.year) - scaffold_clock(b.born))) / 1.35).min(1.);
         let girth = self.trunk
             * (0.14 + 0.36 * (age / 5.).min(1.))
             * strength.sqrt()
@@ -366,7 +381,9 @@ impl Tree<'_> {
             * self.s.crown_density.clamp(0.65, 1.22)
             * strength
             * senescence;
-        let p = a + (dir * width * 0.085 + V::Y * self.h * 0.033) * strength;
+        let p = a
+            + (dir * width * 0.085 + V::Y * (self.h * 0.033).min((self.h - a.y).max(0.)))
+                * strength;
         self.fork(m, a, p, lateral * width * strength, girth * 0.26);
         self.cluster(m, &mut rng, a, size, b.angle, top);
         if self.s.form == Form::Weeping {

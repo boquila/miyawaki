@@ -187,15 +187,19 @@ impl Gui {
         for n in 0..=LAST_YEAR {
             let pt = pos2(x + n as f32 * step, y);
             let active = n as f32 <= self.year;
+            let labeled = step >= 30. || n % 2 == 0;
             p.circle_filled(
                 pt,
-                4.7,
+                if labeled { 4.7 } else { 2.8 },
                 if active {
                     GREEN
                 } else {
                     Color32::from_rgb(193, 207, 200)
                 },
             );
+            if !labeled {
+                continue;
+            }
             center(
                 p,
                 pt + vec2(0., 25.),
@@ -389,7 +393,7 @@ impl Gui {
                     ),
                     (
                         "Check assumptions",
-                        "Why? shows the evidence behind the estimates. The model omits survival and competition.",
+                        "Why? shows the evidence behind the estimates. The model assumes survival. The park adjusts crown shape for neighbors.",
                     ),
                     (
                         "Plan costs",

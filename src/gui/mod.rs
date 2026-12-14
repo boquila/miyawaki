@@ -219,7 +219,7 @@ impl Gui {
             frames: 0,
             recovery,
         };
-        app.god = Camera::fit(app.park.site);
+        app.god = app.fitted_camera(app.year);
         app.person = Camera::walker();
         if let Some(view) = storage
             .filter(|_| has_saved_park)
@@ -346,6 +346,23 @@ impl Gui {
         if view == "dimensions" {
             app.scale.dimensions = true;
             app.set_people();
+        }
+        if view == "neighbors" && app.capture.is_some() {
+            let mut grove: Design =
+                serde_json::from_str(include_str!("../../data/quillay-grove.json"))
+                    .expect("invalid quillay example");
+            if let Some(year) = std::env::var("MIYAWAKI_YEAR")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite())
+            {
+                grove.year = Some(year);
+            }
+            app.open_design(grove);
+            app.history = Default::default();
+            app.god.focus = glam::vec3(-2.6, 4.2, 0.);
+            app.god.zoom = 1.05;
+            app.selected = Some(1);
         }
         if view == "inspect" {
             app.selected = app.park.items.iter().rposition(|i| i.id == "arrayan");
@@ -627,6 +644,7 @@ impl Gui {
         self.replace(design.park);
         self.season = design.season;
         self.set_year(design.year.unwrap_or(6.));
+        self.god = self.fitted_camera(self.year);
         if let Some(view) = design.view {
             self.restore_view(view);
         }
@@ -701,8 +719,41 @@ impl Gui {
             }
         }
     }
+    fn fitted_camera(&self, year: f32) -> Camera {
+        let mut camera = Camera::fit(self.park.site);
+        if year > 10. {
+            let ids = self.park.items.iter().map(|p| &p.id).chain(
+                self.park
+                    .patches
+                    .iter()
+                    .flat_map(|b| b.recipe.mix.iter().map(|(id, _)| id)),
+            );
+            let height = ids
+                .filter_map(|id| self.catalog.get(id))
+                .map(|s| s.size(year).0)
+                .fold(0., f32::max);
+            let extra = (height - 5.).max(0.) * ((year - 10.) / 6.).min(1.);
+            camera.focus.y += extra * 0.42;
+            camera.zoom /= 1. + extra * camera.zoom * 0.033;
+        }
+        camera
+    }
+
     fn set_year(&mut self, y: f32) {
         let year = y.clamp(0., LAST_YEAR as f32);
+        // Follow taller crowns only while the overview is still fitted.
+        if self.year != year
+            && self.year.max(year) > 10.
+            && !self.planner.active
+            && !self.ground.active
+        {
+            let before = self.fitted_camera(self.year);
+            if self.god.focus == before.focus && self.god.zoom == before.zoom {
+                let after = self.fitted_camera(year);
+                self.god.focus = after.focus;
+                self.god.zoom = after.zoom;
+            }
+        }
         self.dirty |= self.year != year;
         self.year = year;
     }

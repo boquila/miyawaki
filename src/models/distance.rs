@@ -227,7 +227,14 @@ impl Proxy<'_> {
         self.trunk(m, self.base + self.y, self.r * 0.08);
         let interval = s.tier_interval();
         let count = s.tier_count(self.year);
-        for tier in 0..count {
+        // Sample at most seven tiers in the far silhouette.
+        let tiers = if self.mid {
+            count.min(16)
+        } else {
+            count.min(7)
+        };
+        for i in 0..tiers {
+            let tier = i * (count - 1) / (tiers - 1).max(1);
             let birth = (tier as f32 - 0.62) * interval;
             let level = s.tier_height(tier);
             let vigor = if tier == 0 {
@@ -239,7 +246,7 @@ impl Proxy<'_> {
             let lift = UP * ((self.y.y - level) * 0.82).min(self.y.y * 0.15) * vigor;
             let spokes = if !self.mid {
                 2
-            } else if tier % 3 == 0 {
+            } else if tier.is_multiple_of(3) {
                 5
             } else {
                 6

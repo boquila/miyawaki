@@ -173,7 +173,7 @@ mod tests {
         let csv = e.csv(p, 432., 64);
         assert!(csv.contains("Water,m³,6.016000,1000,6016"));
         assert!(csv.contains("2,3.840000,3,0.840000"));
-        assert_eq!(csv.lines().last().unwrap(), "10,0.000000,3,0.000000");
+        assert_eq!(csv.lines().last().unwrap(), "20,0.000000,3,0.000000");
         p.annual_m3 = 3.84;
         assert!(!e.over_limit(p));
         p.budget_clp = 711015;

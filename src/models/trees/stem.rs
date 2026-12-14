@@ -81,7 +81,8 @@ impl Tree<'_> {
             // Bend away from the stool early, then straighten. Use the
             // growth unit's own length so an old fork never slides upwards.
             let splay = self.s.growth.basal_splay.unwrap_or(0.);
-            let foot = dir * (extension * splay).min(spread * 0.39) * (1. - age.max(0.) / 18.);
+            let foot =
+                dir * (extension * splay).min(spread * 0.39) * (1. - age.max(0.) / 18.).max(0.);
             let bend = angle + age * (1.12 + 0.07 * index as f32) * sweep;
             let lateral = dir * (reach + wave * bend.sin())
                 + side * wave * (bend.cos() + rng.range(-0.4, 0.4));
