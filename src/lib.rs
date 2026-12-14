@@ -1,3 +1,4 @@
+mod budget;
 mod camera;
 pub mod catalog;
 mod establishment;

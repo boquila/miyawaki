@@ -7,11 +7,15 @@ pub(in crate::gui) enum Tab {
     Soil,
     Water,
     Changes,
+    Evidence,
+    Budget,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Action {
     None,
     Care(Care, bool),
+    Pricing(crate::budget::Pricing, bool),
+    Export,
     Reset,
     Toggle,
     Accept,
@@ -27,17 +31,17 @@ pub(super) fn volume(v: f64) -> String {
         format!("{v:.2} m³")
     }
 }
-fn note(ui: &mut Ui, msg: impl Into<String>) {
+pub(super) fn note(ui: &mut Ui, msg: impl Into<String>) {
     ui.add(Label::new(RichText::new(msg).size(12.).color(MUTED)).wrap());
 }
-fn row(ui: &mut Ui, h: f32) -> Rect {
+pub(super) fn row(ui: &mut Ui, h: f32) -> Rect {
     ui.allocate_space(vec2(ui.available_width(), h)).1
 }
-fn heading(ui: &mut Ui, text: impl ToString) {
+pub(super) fn heading(ui: &mut Ui, text: impl ToString) {
     let b = row(ui, 19.);
     left(ui.painter(), b.left_center(), text, 13., INK, true);
 }
-fn value(ui: &mut Ui, name: &str, v: impl ToString, col: Color32) {
+pub(super) fn value(ui: &mut Ui, name: &str, v: impl ToString, col: Color32) {
     let b = row(ui, 17.);
     left(ui.painter(), b.left_center(), name, 12.4, MUTED, false);
     label(
@@ -55,7 +59,7 @@ fn cell(r: Rect, i: usize, n: usize) -> Rect {
     rect(r.left() + w * i as f32, r.top(), w - 4., r.height())
 }
 fn chip(ui: &Ui, b: Rect, text: &str, on: bool, preview: bool) -> Response {
-    let resp = hit(ui, b, (ui.next_auto_id(), text, b.left().to_bits()));
+    let resp = hit(ui, b, (ui.next_auto_id(), text));
     let over = (resp.hovered() || preview) && !on;
     let (fg, bg) = if on {
         (GREEN, TINT)
@@ -75,7 +79,7 @@ fn chip(ui: &Ui, b: Rect, text: &str, on: bool, preview: bool) -> Response {
     );
     resp
 }
-fn with_schedule(mut c: Care, s: [Summer; LAST_YEAR]) -> Care {
+pub(super) fn with_schedule(mut c: Care, s: [Summer; LAST_YEAR]) -> Care {
     c.summers = s.iter().take_while(|r| r.irrigate).count() as u8;
     c.dry = s.iter().any(|r| r.dry);
     c.schedule = Some(s);
@@ -87,29 +91,26 @@ fn layer_care(mut c: Care, l: Layers) -> Care {
 }
 pub(super) struct Editor<'a> {
     pub model: &'a Model,
-    park: &'a Park,
-    area: f32,
-    woody: usize,
-    demo: bool,
+    pub(super) park: &'a Park,
+    pub(super) area: f32,
+    pub(super) woody: usize,
     pub action: Action,
     pub hovered: Option<Care>,
 }
 impl<'a> Editor<'a> {
-    pub fn new(model: &'a Model, demo: bool, park: &'a Park, area: f32, woody: usize) -> Self {
+    pub fn new(model: &'a Model, park: &'a Park, area: f32, woody: usize) -> Self {
         Self {
             model,
             park,
             area,
             woody,
-            demo,
             action: Action::None,
             hovered: None,
         }
     }
     pub fn choice(&mut self, ui: &Ui, b: Rect, name: &str, tip: &str, choice: Care, active: bool) {
-        let demo = self.demo && name == "Water";
-        let resp = chip(ui, b, name, active, demo).on_hover_text(tip);
-        if !active && (resp.hovered() || demo) {
+        let resp = chip(ui, b, name, active, false).on_hover_text(tip);
+        if !active && resp.hovered() {
             self.hovered = Some(choice);
         }
         if !active && resp.clicked() {
@@ -121,7 +122,260 @@ impl<'a> Editor<'a> {
             self.action = Action::Care(c, resp.dragged());
         }
     }
-    pub fn overview(&mut self, ui: &mut Ui) {
+    pub fn home(&mut self, ui: &Ui, body: Rect) -> Option<Tab> {
+        let c = self.park.care;
+        let (x, y, w) = (body.left(), body.top(), body.width());
+        let p = ui.painter();
+        let mut next = None;
+        let schedule = self.model.schedule(c);
+        let b = rect(x, y + 59., w, 44.);
+        let resp = hit(ui, b, "open_ground");
+        p.rect(
+            b,
+            8,
+            if resp.hovered() { TINT } else { WHITE },
+            Stroke::new(1., LINE),
+            StrokeKind::Inside,
+        );
+        left(p, b.left_center() + vec2(12., 0.), "Soil", 14., INK, true);
+        let layers = self.model.layers(c);
+        let default_layers = self.model.layers(Care { layers: None, ..c });
+        let soil = if layers.work_cm != default_layers.work_cm
+            || layers.compost_cm != default_layers.compost_cm
+            || layers.leaves_cm > 0.
+        {
+            "Custom mix"
+        } else {
+            match c.soil {
+                Soil::Intact => "Intact",
+                Soil::Compacted => "Compacted",
+                Soil::Tilled => "Shallow till",
+                Soil::Rebuilt => "Deep + compost",
+            }
+        };
+        label(
+            p,
+            b.right_center() - vec2(32., 0.),
+            soil,
+            13.4,
+            MUTED,
+            false,
+            Align2::RIGHT_CENTER,
+        );
+        center(p, b.right_center() - vec2(15., 1.), "›", 21., GREEN, true);
+        if resp.clicked() {
+            next = Some(Tab::Soil);
+        }
+        let rainy = schedule.iter().all(|s| !s.dry);
+        let dry = schedule.iter().enumerate().all(|(i, s)| s.dry == (i < 3));
+        left(
+            p,
+            pos2(x, y + 128.),
+            if rainy || dry {
+                "Summer rain"
+            } else {
+                "Summer rain · custom"
+            },
+            14.,
+            INK,
+            true,
+        );
+        for (i, name) in ["Enough rain", "Dry years 1–3"].into_iter().enumerate() {
+            let mut seasons = schedule;
+            for (j, s) in seasons.iter_mut().enumerate() {
+                s.dry = i == 1 && j < 3;
+            }
+            self.choice(
+                ui,
+                cell(rect(x, y + 143., w, 34.), i, 2),
+                name,
+                "Set rainfall for the site. By year lets you choose individual dry summers.",
+                with_schedule(c, seasons),
+                seasons == schedule,
+            );
+        }
+        let count = schedule.iter().take_while(|s| s.irrigate).count();
+        let custom = count > 3 || schedule[count..].iter().any(|s| s.irrigate);
+        left(
+            p,
+            pos2(x, y + 203.),
+            if custom {
+                "Watering · custom"
+            } else {
+                "Water from planting"
+            },
+            14.,
+            INK,
+            true,
+        );
+        let years = rect(x + w - 78., y + 189., 78., 29.);
+        let resp = hit(ui, years, "open_water");
+        label(
+            p,
+            years.right_center(),
+            "By year  ›",
+            13.,
+            if resp.hovered() { INK } else { GREEN },
+            true,
+            Align2::RIGHT_CENTER,
+        );
+        if resp.clicked() {
+            next = Some(Tab::Water);
+        }
+        for (i, name) in ["None", "1 yr", "2 yrs", "3 yrs"].into_iter().enumerate() {
+            let mut seasons = schedule;
+            for (j, s) in seasons.iter_mut().enumerate() {
+                s.irrigate = j < i;
+            }
+            self.choice(
+                ui,
+                cell(rect(x, y + 219., w, 34.), i, 4),
+                name,
+                "Set consecutive irrigation years. Existing doses are kept.",
+                with_schedule(c, seasons),
+                seasons == schedule,
+            );
+        }
+        for (i, (page, name)) in [
+            (
+                Tab::Changes,
+                if self.park.prior_care.is_some() {
+                    "Miyawaki on  ›"
+                } else {
+                    "Miyawaki  ›"
+                },
+            ),
+            (Tab::Budget, "Costs & limits  ›"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let b = cell(rect(x, y + 269., w, 32.), i, 2);
+            let resp = hit(ui, b, ("more", page));
+            if resp.hovered() {
+                p.rect_filled(b, 7, PALE);
+            }
+            let prices = self.park.pricing;
+            if page == Tab::Budget
+                && (prices.budget_clp > 0 || prices.annual_m3 > 0.)
+                && self.estimate().over_limit(prices)
+            {
+                center(
+                    p,
+                    b.center(),
+                    "Over limit  ›",
+                    13.,
+                    Color32::from_rgb(157, 76, 28),
+                    true,
+                );
+                resp.clone()
+                    .on_hover_text("Open Costs & limits to see which limit is exceeded.");
+            } else {
+                center(p, b.center(), name, 13., GREEN, true);
+            }
+            if resp.clicked() {
+                next = Some(page);
+            }
+        }
+        if !c.reference() || c.silty || self.park.prior_care.is_some() {
+            let b = rect(x + w - 94., y + 11., 57., 34.);
+            let resp = hit(ui, b, "reset_care")
+                .on_hover_text("Restore catalog growth and original spacing");
+            center(
+                p,
+                b.center(),
+                "Reset",
+                12.6,
+                if resp.hovered() { INK } else { MUTED },
+                true,
+            );
+            if resp.clicked() {
+                self.action = Action::Reset;
+            }
+        }
+        next
+    }
+
+    fn presets(&mut self, ui: &mut Ui) {
+        heading(ui, "Quick tests · three dry summers");
+        let b = row(ui, 29.);
+        for (i, (name, tip, soil, n)) in [
+            (
+                "No care",
+                "Compacted soil without irrigation.",
+                Soil::Compacted,
+                0,
+            ),
+            (
+                "Water",
+                "Compacted soil. Water years 1 and 2.",
+                Soil::Compacted,
+                2,
+            ),
+            (
+                "Full prep",
+                "Deep loosening and compost. Water years 1 and 2.",
+                Soil::Rebuilt,
+                2,
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let choice = self.model.dry_site(self.park.care, soil, n);
+            self.choice(
+                ui,
+                cell(b, i, 3),
+                name,
+                tip,
+                choice,
+                choice == self.park.care,
+            );
+        }
+        note(
+            ui,
+            "Replaces soil and watering settings. Water and Full prep irrigate the first two summers.",
+        );
+    }
+
+    pub fn area(&mut self, ui: &mut Ui, area: f32) {
+        let c = self.park.care;
+        let mut bed = self.area;
+        let b = row(ui, 28.);
+        left(ui.painter(), b.left_center(), "Treated m²", 12.5, INK, true);
+        let drag = ui.place(
+            rect(b.right() - 147., b.top(), 96., 28.),
+            DragValue::new(&mut bed)
+                .speed(1.)
+                .range(0.01..=area)
+                .max_decimals(2),
+        );
+        self.edit(
+            &drag,
+            Care {
+                bed_m2: Some(bed),
+                ..c
+            },
+        );
+        if chip(
+            ui,
+            rect(b.right() - 47., b.top(), 47., 28.),
+            "Auto",
+            c.bed_m2.is_none(),
+            false,
+        )
+        .clicked()
+            && c.bed_m2.is_some()
+        {
+            self.action = Action::Care(Care { bed_m2: None, ..c }, false);
+        }
+        note(
+            ui,
+            "Area sets materials and weeding. Auto uses the estimated planted area or the entire site without patches.",
+        );
+    }
+
+    pub fn soil(&mut self, ui: &mut Ui) {
         let c = self.park.care;
         heading(ui, "Ground profile");
         let s = row(ui, 28.);
@@ -154,7 +408,8 @@ impl<'a> Editor<'a> {
             };
             let mut l = self.model.layers(next);
             l.mulch_cm = self.model.layers(c).mulch_cm;
-            if l.mulch_cm > 0. {
+            l.humus_cm = self.model.layers(c).humus_cm;
+            if l.mulch_cm > 0. || l.humus_cm > 0. {
                 next.layers = Some(l);
             }
             self.choice(
@@ -177,6 +432,10 @@ impl<'a> Editor<'a> {
                 c.silty == (i == 1),
             );
         }
+        self.materials(ui);
+    }
+    fn weather(&mut self, ui: &mut Ui) {
+        let c = self.park.care;
         heading(ui, "Dry summers");
         let schedule = self.model.schedule(c);
         let b = row(ui, 28.);
@@ -194,38 +453,8 @@ impl<'a> Editor<'a> {
                 seasons == schedule,
             );
         }
-        heading(ui, "Irrigate from planting");
-        let b = row(ui, 28.);
-        for (i, name) in ["None", "1 yr", "2 yrs", "3 yrs"].into_iter().enumerate() {
-            let mut seasons = schedule;
-            for (j, s) in seasons.iter_mut().enumerate() {
-                s.irrigate = j < i;
-            }
-            self.choice(
-                ui,
-                cell(b, i, 4),
-                name,
-                "Set consecutive summers. Edit individual doses and years under Water.",
-                with_schedule(c, seasons),
-                seasons == schedule,
-            );
-        }
-        let inputs = self.model.inputs(c, self.woody, self.area);
-        value(ui, "Soil worked", volume(inputs.soil_m3 as f64), INK);
-        value(
-            ui,
-            "Organic inputs",
-            volume(
-                (inputs.compost_m3 + inputs.leaves_m3 + inputs.humus_m3 + inputs.mulch_m3) as f64,
-            ),
-            INK,
-        );
-        note(
-            ui,
-            "Water opens all ten years. Soil sets material depths. Estimates assume survival.",
-        );
     }
-    pub fn soil(&mut self, ui: &mut Ui) {
+    fn materials(&mut self, ui: &mut Ui) {
         let c = self.park.care;
         let mut l = self.model.layers(c);
         let q = self.model.inputs(c, self.woody, self.area);
@@ -316,32 +545,22 @@ impl<'a> Editor<'a> {
                 "Disturbed ground · {} cm work + {} cm compost + {} cm leaf mould. Keep mulch and humus.",
                 layers.work_cm, layers.compost_cm, layers.leaves_cm
             );
-            self.choice(ui, cell(b, i, 3), name, &tip, next, c == next);
+            self.choice(
+                ui,
+                cell(b, i, 3),
+                name,
+                &tip,
+                next,
+                c.soil == Soil::Rebuilt && self.model.layers(c) == layers,
+            );
         }
-        let (spread, h) = self.model.rooting(c);
-        value(
-            ui,
-            "Tree spread increment",
-            format!("{:.1}% of base", spread * 100.),
-            GREEN,
-        );
-        value(
-            ui,
-            "Silt height target",
-            format!("{:.1}% of base", h * 100.),
-            GREEN,
-        );
         note(
             ui,
             if c.soil == Soil::Intact {
-                "Intact ground. Depths affect quantities only. Choose a preparation above to model disturbed ground."
+                "Intact soil. Depths affect quantities only. Choose a preparation to model disturbed ground."
             } else {
-                "Deep work + compost or leaf mould affect tree spread. Humus and mulch count toward materials only."
+                "Deep work with compost or leaf mould can change tree width. Mulch and humus only affect quantities."
             },
-        );
-        note(
-            ui,
-            "Use leaf mould made from collected leaves. Leave forest topsoil in place.",
         );
         let b = row(ui, 28.);
         left(
@@ -364,13 +583,9 @@ impl<'a> Editor<'a> {
                 ..c
             },
         );
-        let p = &self.model.soils[&c.soil];
         note(
             ui,
-            format!(
-                "Starting profile · {:?}. Trial bulk density {} g/cm³ at 15–20 cm. Oxygen supply also depends on moisture.",
-                c.soil, p.bulk_density
-            ),
+            "Use leaf mould from collected leaves. Leave forest topsoil in place.",
         );
     }
     pub fn water(
@@ -381,7 +596,8 @@ impl<'a> Editor<'a> {
     ) {
         let c = self.park.care;
         let mut plan = self.model.schedule(c);
-        heading(ui, "Choose a year   ·   Blue = irrigated");
+        self.weather(ui);
+        heading(ui, "Edit one year   ·   Blue = watered");
         for group in 0..2 {
             let b = row(ui, 25.);
             for j in 0..5 {
@@ -399,6 +615,7 @@ impl<'a> Editor<'a> {
         }
         let i = *index;
         let mut s = plan[i];
+        heading(ui, format!("Year {}", i + 1));
         let b = row(ui, 27.);
         for (j, name) in ["Enough rain", "Dry summer"].into_iter().enumerate() {
             let mut next = plan;
@@ -472,37 +689,59 @@ impl<'a> Editor<'a> {
             },
             BLUE,
         );
-        if extrapolated {
-            note(ui, "Includes extrapolated drought effects.");
+        if !s.dry {
+            note(ui, "Rain covers demand. Water changes the budget only.");
+        } else if self.woody > 0 {
+            let percent = 100.
+                * self.model.relief(
+                    i,
+                    Summer {
+                        irrigate: true,
+                        ..s
+                    },
+                );
+            note(
+                ui,
+                format!(
+                    "This dose covers {percent:.0}% of the assumed deficit. {}",
+                    if extrapolated {
+                        "Includes extrapolation."
+                    } else {
+                        "Uses species proxies."
+                    }
+                ),
+            );
         }
-        let why = if !s.dry {
-            "Rain covers demand. Water adds no growth.".into()
-        } else if !s.irrigate {
-            "Dry without watering. Hover Irrigate to preview.".into()
-        } else {
-            format!(
-                "Dose covers {:.0}% of the modelled deficit. Extra water above the reference adds no growth.",
-                self.model.relief(i, s) * 100.
-            )
-        };
-        note(ui, why);
         note(
             ui,
             format!(
-                "Year {} · {} L × {} weeks for full relief. Height compares this dose with no irrigation in this year alone.",
+                "Year {} compares this dose with none. Full dose in this model is {} L for {} weeks.",
                 i + 1,
                 self.model.litres_per_plant_week,
-                self.model.dry_weeks[i],
+                self.model.dry_weeks[i]
             ),
-        );
-        note(
-            ui,
-            "Select this year or later on the timeline to see the effect. The budget counts all ten years.",
         );
     }
 
     pub fn changes(&mut self, ui: &mut Ui, catalog: &Catalog) {
         let active = self.park.prior_care.is_some();
+        if !active {
+            let b = row(ui, 34.);
+            let resp = hit(ui, b, "apply_method");
+            ui.painter()
+                .rect_filled(b, 8, if resp.hovered() { INK } else { GREEN });
+            center(
+                ui.painter(),
+                b.center(),
+                "Apply Miyawaki method",
+                14.,
+                WHITE,
+                true,
+            );
+            if resp.clicked() {
+                self.action = Action::Toggle;
+            }
+        }
         let old = self.park.prior_care.unwrap_or(self.park.care);
         let new = if active {
             self.park.care
@@ -706,5 +945,8 @@ impl<'a> Editor<'a> {
             ui,
             "Check local species and layers. Drawn beds are separate layout edits. Density changes regenerate stems. No density growth bonus.",
         );
+        if !active {
+            self.presets(ui);
+        }
     }
 }

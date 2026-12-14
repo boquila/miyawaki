@@ -317,7 +317,12 @@ impl Gui {
             } else if !self.walking && self.scale.ruler.take().is_some() {
                 ctx.request_repaint();
             } else if self.care.open {
-                self.care.close();
+                if self.care.tab == care::editor::Tab::Plan {
+                    self.care.close();
+                } else {
+                    self.care.tab = self.care.parent();
+                }
+                ctx.request_repaint();
             } else if self.planner.drawing {
                 self.planner.reset();
             } else if !ctx.egui_wants_keyboard_input() {

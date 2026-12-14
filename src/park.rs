@@ -35,6 +35,8 @@ pub struct Park {
     pub garden: crate::terrain::garden::Garden,
     #[serde(default)]
     pub care: crate::establishment::Care,
+    #[serde(default, skip_serializing_if = "crate::budget::Pricing::empty")]
+    pub pricing: crate::budget::Pricing,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_care: Option<crate::establishment::Care>,
     pub items: Vec<Item>,
@@ -63,6 +65,7 @@ impl Park {
             garden: Default::default(),
             items: vec![],
             care: Default::default(),
+            pricing: Default::default(),
             prior_care: None,
             site: Default::default(),
             patches: Vec::new(),
@@ -71,6 +74,7 @@ impl Park {
     pub fn validate(&self, catalog: &Catalog) -> Result<(), String> {
         crate::planting::validate(self, catalog)?;
         self.care.validate(self.site.area())?;
+        self.pricing.validate()?;
         if let Some(c) = self.prior_care {
             c.validate(self.site.area())?;
         }
@@ -133,6 +137,7 @@ impl Park {
             garden: Default::default(),
             items: vec![],
             care: Default::default(),
+            pricing: Default::default(),
             prior_care: None,
             site: Default::default(),
             patches: Vec::new(),

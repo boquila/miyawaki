@@ -233,16 +233,35 @@ impl Gui {
                 }
             }
         }
-        if view == "care" && app.capture.is_some() {
-            app.park.care = app.care.model.dry_site(
+        if matches!(view.as_str(), "care" | "costs" | "evidence") && app.capture.is_some() {
+            let dry = app.care.model.dry_site(
                 Default::default(),
                 crate::establishment::Soil::Compacted,
                 0,
             );
+            app.care.remember(Some(dry));
+            app.park.care = app
+                .care
+                .model
+                .dry_site(dry, crate::establishment::Soil::Compacted, 2);
             app.apply_care();
             app.care.open = true;
-            app.care.demo = true;
             app.year = 5.;
+            if view == "costs" {
+                app.park.pricing = crate::budget::Pricing {
+                    water: 1000,
+                    round: 15000,
+                    annual_m3: 3.,
+                    budget_clp: 800_000,
+                    ..Default::default()
+                };
+                app.care.tab = care::editor::Tab::Budget;
+            } else if view == "evidence" {
+                app.care.tab = care::editor::Tab::Evidence;
+            }
+        }
+        if view == "carestart" && app.capture.is_some() {
+            app.care.open = true;
         }
         if let Some((example, _, _, _)) =
             scenarios::EXAMPLES.iter().find(|(_, id, _, _)| *id == view)
@@ -261,11 +280,17 @@ impl Gui {
                     crate::establishment::Soil::Compacted,
                     2,
                 );
+                app.care.remember(Some(app.park.care));
                 app.care.tab = care::editor::Tab::Water;
+                if view == "water" {
+                    app.park.care = app.care.model.dry_site(
+                        app.park.care,
+                        crate::establishment::Soil::Compacted,
+                        3,
+                    );
+                }
                 if view == "soil" {
-                    app.park
-                        .enable_method(&app.catalog, &app.care.model)
-                        .unwrap();
+                    app.park.care.soil = crate::establishment::Soil::Rebuilt;
                     app.care.tab = care::editor::Tab::Soil;
                 }
                 app.apply_care();
@@ -393,6 +418,7 @@ impl Gui {
         let old_care = self.park.care;
         self.history.step(&mut self.park, redo);
         if old_care != self.park.care {
+            self.care.remember(Some(old_care));
             self.apply_care();
         }
         if self.park.site != old {
@@ -408,6 +434,7 @@ impl Gui {
     fn replace(&mut self, p: Park) {
         self.edit();
         self.park = p;
+        self.care.remember(None);
         self.scale = Default::default();
         self.apply_care();
         self.change_view(false);
@@ -465,6 +492,7 @@ impl Gui {
                 self.care.reference = c;
                 self.clear_stem();
                 self.care.model = model;
+                self.care.remember(None);
                 self.apply_care();
                 self.plan = Plan::default();
                 self.scene_builder = Default::default();

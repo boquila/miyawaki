@@ -13,9 +13,12 @@ pub(super) struct Panel {
     pub model: Model,
     pub open: bool,
     alternative: Option<(Care, Catalog)>,
+    before: Option<(Care, Catalog)>,
+    before_scene: Option<(Weak<Scene>, Arc<Scene>)>,
+    pub holding: bool,
     ghost: Option<(Weak<Scene>, Arc<Vec<Vertex>>)>,
-    pub demo: bool,
     pub tab: Tab,
+    evidence_origin: Tab,
     pub summer: usize,
     dragging: bool,
     counts: Vec<usize>,
@@ -38,17 +41,82 @@ impl Panel {
             model,
             open: false,
             alternative: None,
+            before: None,
+            before_scene: None,
+            holding: false,
             ghost: None,
-            demo: false,
             tab: Tab::Plan,
+            evidence_origin: Tab::Plan,
             summer: 2,
             dragging: false,
             counts: Vec::new(),
         }
     }
+    pub fn parent(&self) -> Tab {
+        if self.tab == Tab::Evidence {
+            self.evidence_origin
+        } else {
+            Tab::Plan
+        }
+    }
     pub fn close(&mut self) {
         self.open = false;
+        self.tab = Tab::Plan;
+        self.holding = false;
+        self.before_scene = None;
         self.preview(None);
+    }
+    pub fn remember(&mut self, care: Option<Care>) {
+        self.before = care.map(|c| (c, self.model.scenario(&self.reference, c)));
+        self.before_scene = None;
+        self.holding = false;
+    }
+    pub fn visible_change(&self, cat: &Catalog, year: f32) -> bool {
+        self.before.as_ref().is_some_and(|(_, old)| {
+            self.counts
+                .iter()
+                .zip(&old.plants)
+                .zip(&cat.plants)
+                .any(|((&count, s), t)| count > 0 && s.size(year) != t.size(year))
+        })
+    }
+    pub fn previewing(&self) -> bool {
+        self.alternative.is_some()
+    }
+    pub fn showing_ghost(&self) -> bool {
+        self.ghost.as_ref().is_some_and(|(_, m)| !m.is_empty())
+    }
+
+    // Generate the previous treatment on demand with the same inventory and
+    // camera. Never swap the live catalog used for picking, saving or export.
+    pub fn displayed(
+        &mut self,
+        scene: &Arc<Scene>,
+        park: &Park,
+        plan: &Plan,
+        season: Season,
+    ) -> Arc<Scene> {
+        let Some((_, cat)) = self.before.as_ref().filter(|_| self.open && self.holding) else {
+            return scene.clone();
+        };
+        if let Some((key, prior)) = &self.before_scene
+            && key.as_ptr() == Arc::as_ptr(scene)
+        {
+            return prior.clone();
+        }
+        let mut prior = Arc::new(Scene::default());
+        crate::landscape::Builder::default().update(
+            &mut prior,
+            park,
+            cat,
+            plan,
+            scene.scope,
+            season,
+            scene.year,
+            None,
+        );
+        self.before_scene = Some((Arc::downgrade(scene), prior.clone()));
+        prior
     }
     fn preview(&mut self, choice: Option<Care>) {
         if self.alternative.as_ref().map(|a| a.0) != choice {
@@ -108,7 +176,9 @@ impl Panel {
     }
 }
 
+mod costs;
 pub(super) mod editor;
+mod results;
 use editor::{Action, Tab, volume};
 
 struct Inventory {
@@ -220,24 +290,17 @@ impl Gui {
     }
 
     pub(super) fn care_panel(&mut self, ui: &mut Ui, bar: Rect) {
+        if self.care.before.is_none() && self.park.prior_care.is_some() {
+            self.care.remember(self.park.prior_care);
+        }
         let x = bar.left() + 17.;
         let y = bar.top();
         let w = bar.width() - 34.;
         let p = ui.painter().clone();
         p.line_segment([bar.right_top(), bar.right_bottom()], Stroke::new(1., LINE));
-        let at = |dy| pos2(x, y + dy);
-        let right = |dy, text: String, c| {
-            label(
-                &p,
-                at(dy) + vec2(w, 0.),
-                text,
-                12.4,
-                c,
-                true,
-                Align2::RIGHT_CENTER,
-            )
-        };
-        left(&p, at(28.), "Soil & water", 21., INK, true);
+        let page = self.care.tab;
+        let home = page == Tab::Plan;
+        let mut next_page = page;
         if tool(
             ui,
             rect(x + w - 30., y + 13., 30., 30.),
@@ -249,17 +312,62 @@ impl Gui {
             ui.ctx().request_repaint();
             return;
         }
-        if self.care.model.soils.is_empty() {
-            left(&p, at(60.), "Site effects disabled", 14., INK, true);
+        if home {
+            left(&p, pos2(x, y + 28.), "Soil & water", 21., INK, true);
+        } else {
+            let back = rect(x, y + 11., 135., 33.);
+            let resp = hit(ui, back, "care_back");
             left(
                 &p,
-                at(86.),
+                back.left_center(),
+                match self.care.parent() {
+                    Tab::Soil => "←  Soil & materials",
+                    Tab::Water => "←  Water by year",
+                    Tab::Changes => "←  Miyawaki",
+                    _ => "←  Soil & water",
+                },
+                14.,
+                if resp.hovered() { INK } else { GREEN },
+                true,
+            );
+            if resp.clicked() {
+                next_page = self.care.parent();
+            }
+            let title = match page {
+                Tab::Soil => "Soil & materials",
+                Tab::Water => "Water by year",
+                Tab::Changes => "Miyawaki method",
+                Tab::Evidence => "How reliable is this?",
+                Tab::Budget => "Costs & limits",
+                Tab::Plan => unreachable!(),
+            };
+            left(&p, pos2(x, y + 62.), title, 19., INK, true);
+        }
+        if self.care.model.soils.is_empty() {
+            left(
+                &p,
+                pos2(x, y + 92.),
+                "Site effects disabled",
+                14.,
+                INK,
+                true,
+            );
+            left(
+                &p,
+                pos2(x, y + 117.),
                 "Fix data/establishment.json",
                 13.,
                 MUTED,
                 false,
             );
-            left(&p, at(107.), "and press F5 to reload.", 13., MUTED, false);
+            left(
+                &p,
+                pos2(x, y + 139.),
+                "and press F5 to reload.",
+                13.,
+                MUTED,
+                false,
+            );
             return;
         }
         let care = self.park.care;
@@ -267,285 +375,111 @@ impl Gui {
             self.care.dragging = false;
         }
         let inv = Inventory::count(&mut self.care.counts, &self.park, &self.plan, &self.catalog);
-        let Inventory { woody, trees, beds } = inv;
         let area = self.park.site.area();
-        let auto = if beds > 0. { beds.min(area) } else { area };
-        let mut bed = care.bed_m2.unwrap_or(auto);
+        let auto = if inv.beds > 0. {
+            inv.beds.min(area)
+        } else {
+            area
+        };
+        let bed = care.bed_m2.unwrap_or(auto);
         let selected = self
             .selected
             .and_then(|i| self.park.items.get(i))
             .and_then(|item| self.catalog.get(&item.id))
-            .or_else(|| self.selected_stem.map(|s| &self.catalog.plants[s.species]))
-            .filter(|s| s.group != Group::Flower);
-        let footer = bar.bottom() - 172.;
-        let mut edit =
-            editor::Editor::new(&self.care.model, self.care.demo, &self.park, bed, woody);
-        left(&p, at(55.), "Dry site presets", 13., MUTED, true);
-        let reset = hit(ui, rect(x + w - 80., y + 43., 80., 24.), "reference")
-            .on_hover_text("Restore catalog settings and original spacing");
-        right(55., "Reset".into(), GREEN);
-        if reset.clicked() {
-            edit.action = Action::Reset;
+            .or_else(|| self.selected_stem.map(|s| &self.catalog.plants[s.species]));
+        let mut edit = editor::Editor::new(&self.care.model, &self.park, bed, inv.woody);
+        let footer = if home {
+            y + 313.
+        } else if page == Tab::Budget {
+            bar.bottom()
+        } else {
+            bar.bottom() - 201.
+        };
+        if home {
+            if let Some(page) = edit.home(ui, rect(x, y, w, 313.)) {
+                next_page = page;
+            }
+        } else {
+            let sub = rect(x, y + 84., w + 6., footer - y - 94.);
+            let mut child =
+                ui.new_child(UiBuilder::new().id_salt(("care_body", page)).max_rect(sub));
+            child.set_clip_rect(sub);
+            child.spacing_mut().scroll = egui::style::ScrollStyle::thin();
+            child.spacing_mut().item_spacing = vec2(4., 6.);
+            child.style_mut().visuals.widgets.inactive.weak_bg_fill = PALE;
+            child.style_mut().visuals.widgets.hovered.weak_bg_fill = TINT;
+            let mut index = self.care.summer;
+            ScrollArea::vertical()
+                .id_salt(("care_scroll", page, self.park.prior_care.is_some()))
+                .auto_shrink([false, false])
+                .show(&mut child, |ui| {
+                    ui.set_width(ui.available_width() - 5.);
+                    match page {
+                        Tab::Soil => {
+                            edit.soil(ui);
+                            edit.area(ui, area);
+                        }
+                        Tab::Water => edit.water(ui, &mut index, |i| {
+                            inv.water_gain(&self.care, selected, care, i)
+                        }),
+                        Tab::Changes => edit.changes(ui, &self.catalog),
+                        Tab::Budget => edit.costs(ui),
+                        Tab::Evidence => {
+                            results::evidence(ui, &self.care, &inv, selected, care, self.year)
+                        }
+                        Tab::Plan => unreachable!(),
+                    }
+                });
+            self.care.summer = index;
         }
-        for (i, (name, tip, soil, summers)) in [
-            (
-                "No care",
-                "Compacted ground, three dry summers, no added water",
-                Soil::Compacted,
-                0,
-            ),
-            (
-                "Water",
-                "Compacted ground, irrigate the first two of three dry summers",
-                Soil::Compacted,
-                2,
-            ),
-            (
-                "Full prep",
-                "Deep loosening with compost and two irrigated summers",
-                Soil::Rebuilt,
-                2,
-            ),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let c = edit.model.dry_site(care, soil, summers);
-            let col = (w + 4.) / 3.;
-            edit.choice(
-                ui,
-                rect(x + col * i as f32, y + 70., col - 4., 30.),
-                name,
-                tip,
-                c,
-                c == care,
-            );
+        let (action, hovered) = (edit.action, edit.hovered);
+        if action == Action::Export {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("Cost estimate", &["csv"])
+                .set_file_name("care-costs.csv")
+                .save_file()
+            {
+                let result =
+                    std::fs::write(path, edit.estimate().csv(self.park.pricing, bed, inv.woody));
+                self.notify(
+                    ui.ctx(),
+                    result
+                        .err()
+                        .map_or_else(|| "Estimate saved".to_owned(), |e| e.to_string()),
+                );
+            }
+            return;
         }
-        let toggle = rect(x, y + 111., w, 37.);
-        let resp = hit(ui, toggle, "method_switch")
-            .on_hover_text("Switch off to restore previous settings and spacing.");
-        let active = self.park.prior_care.is_some();
-        let custom = self.park.prior_care.is_some_and(|prior| {
-            self.care.model.method(prior) != care
-                || self.park.patches.iter().any(|patch| {
-                    patch.prior_spacing.is_some()
-                        && (patch.recipe.density != self.care.model.miyawaki.density
-                            || patch.recipe.cluster_m != 0.)
-                })
-        });
-        p.rect_filled(
-            toggle,
-            8,
-            if active {
-                TINT
-            } else if resp.hovered() {
-                LINE
-            } else {
-                PALE
-            },
-        );
-        left(
-            &p,
-            toggle.left_center() + vec2(10., -1.),
-            if custom {
-                "Miyawaki · custom"
-            } else {
-                "Miyawaki method"
-            },
-            14.,
-            if active { GREEN } else { INK },
-            true,
-        );
-        let q = toggle.right_center() - vec2(28., 0.);
-        p.rect_filled(
-            Rect::from_center_size(q, vec2(34., 19.)),
-            10,
-            if active {
-                GREEN
-            } else {
-                Color32::from_rgb(157, 175, 169)
-            },
-        );
-        p.circle_filled(q + vec2(if active { 7.5 } else { -7.5 }, 0.), 7., WHITE);
-        if resp.clicked() {
-            edit.action = Action::Toggle;
-        }
-        let width = (w - 2.) / 4.;
-        for (i, (label, t)) in [
-            ("Plan", Tab::Plan),
-            ("Soil", Tab::Soil),
-            ("Water", Tab::Water),
-            ("Changes", Tab::Changes),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let b = rect(x + width * i as f32, y + 154., width, 32.);
-            let r = hit(ui, b, ("care_tab", i));
-            if r.clicked() {
-                self.care.tab = t;
+        self.care.preview(hovered);
+        let result = rect(x, footer, w, bar.bottom() - footer);
+        if page != Tab::Budget {
+            let report = results::Report {
+                panel: &self.care,
+                inv: &inv,
+                selected,
+                catalog: &self.catalog,
+                care,
+                year: self.year,
+                bed,
+            };
+            let (why, scrub) = report.draw(ui, result);
+            if let Some(age) = scrub {
+                self.playing = false;
+                self.set_year(age);
                 ui.ctx().request_repaint();
             }
-            let on = self.care.tab == t;
-            center(
-                &p,
-                b.center(),
-                label,
-                12.7,
-                if on || r.hovered() { GREEN } else { MUTED },
-                true,
-            );
-            p.line_segment(
-                [b.left_bottom(), b.right_bottom()],
-                Stroke::new(if on { 2.5 } else { 1. }, if on { GREEN } else { LINE }),
-            );
-        }
-        let sub = rect(x, y + 192., w + 6., footer - y - 202.);
-        let mut child = ui.new_child(UiBuilder::new().id_salt("care_body").max_rect(sub));
-        child.set_clip_rect(sub);
-        child.spacing_mut().scroll = egui::style::ScrollStyle::thin();
-        child.spacing_mut().item_spacing = vec2(4., 6.);
-        child.style_mut().visuals.widgets.inactive.weak_bg_fill = PALE;
-        child.style_mut().visuals.widgets.hovered.weak_bg_fill = TINT;
-        let mut index = self.care.summer;
-        ScrollArea::vertical()
-            .id_salt(("care_scroll", self.care.tab, active))
-            .scroll_bar_visibility(scroll_area::ScrollBarVisibility::AlwaysVisible)
-            .auto_shrink([false, false])
-            .show(&mut child, |ui| {
-                ui.set_width(ui.available_width() - 5.);
-                match self.care.tab {
-                    Tab::Plan => edit.overview(ui),
-                    Tab::Soil => edit.soil(ui),
-                    Tab::Water => {
-                        edit.water(ui, &mut index, |i| {
-                            inv.water_gain(&self.care, selected, care, i)
-                        });
-                    }
-                    Tab::Changes => edit.changes(ui, &self.catalog),
-                }
-            });
-        self.care.summer = index;
-        let (action, hovered) = (edit.action, edit.hovered);
-        self.care.preview(hovered);
-        let (next, alt) = self
-            .care
-            .alternative
-            .as_ref()
-            .map_or((care, &self.catalog), |(c, a)| (*c, a));
-        let comparing = next != care;
-        let col = if comparing { BLUE } else { GREEN };
-        let counts = &self.care.counts;
-        let (h, d) = inv.measure(counts, selected, &self.catalog, self.year);
-        let (hh, dd) = inv.measure(counts, selected, alt, self.year);
-        let y = footer - 342.;
-        let at = |dy| pos2(x, y + dy);
-        let box_r = rect(x, y + 342., w, 89.);
-        p.rect_filled(box_r, 9, if comparing { SKY } else { TINT });
-        let title = selected.map_or(if trees { "Mean tree" } else { "Mean shrub" }, |s| &s.name);
-        left(
-            &p.with_clip_rect(box_r.shrink(5.)),
-            at(358.) + vec2(10., 0.),
-            if woody == 0 {
-                "Plant trees or shrubs to compare".into()
-            } else {
-                format!("{title}   ·   Year {:.1}", self.year)
-            },
-            13.,
-            col,
-            true,
-        );
-        for (i, (name, a, b)) in [("Height", h, hh), ("Spread", d, dd)]
-            .into_iter()
-            .enumerate()
-        {
-            let q = at(382. + 21. * i as f32);
-            left(&p, q + vec2(10., 0.), name, 12.8, INK, false);
-            let text = if woody == 0 {
-                "—".into()
-            } else if comparing {
-                format!("{a:.2} → {b:.2} m")
-            } else {
-                format!("{a:.2} m")
-            };
-            label(
-                &p,
-                q + vec2(w - 10., 0.),
-                text,
-                14.,
-                col,
-                true,
-                Align2::RIGHT_CENTER,
-            );
-        }
-        left(
-            &p,
-            at(449.),
-            if comparing
-                && !(0..counts.len()).any(|i| {
-                    counts[i] > 0
-                        && self.catalog.plants[i].size(self.year) != alt.plants[i].size(self.year)
-                })
-            {
-                "No size change at this age"
-            } else if comparing {
-                "Blue ghost · click to apply"
-            } else {
-                "Hover an option to preview"
-            },
-            12.6,
-            col,
-            true,
-        );
-        let inputs = self.care.model.inputs(next, woody, bed);
-        left(
-            &p,
-            at(474.),
-            format!(
-                "{} woody · {} wk · {} water",
-                planner::quantity(woody),
-                inputs.weeks,
-                volume(inputs.water_l / 1000.)
-            ),
-            12.,
-            INK,
-            true,
-        );
-        let area_label = if care.bed_m2.is_some() {
-            "Custom m²"
-        } else if beds > 0. {
-            "Est. bed m²"
-        } else {
-            "Site m²"
-        };
-        left(&p, at(498.), area_label, 12.5, INK, true);
-        let input = DragValue::new(&mut bed)
-            .speed(1.)
-            .range(0.01..=area)
-            .max_decimals(2);
-        let drag = ui.place(rect(x + w - 151., y + 485., 103., 26.), input)
-            .on_hover_text("Treated area for material quantities only. Auto estimates patch area from counts / density or uses the gross site.");
-        let auto_button = hit(ui, rect(x + w - 45., y + 485., 45., 26.), "auto_area");
-        label(
-            &p,
-            at(498.) + vec2(w, 0.),
-            "Auto",
-            12.5,
-            GREEN,
-            true,
-            Align2::RIGHT_CENTER,
-        );
-        if drag.changed() || (auto_button.clicked() && care.bed_m2.is_some()) {
-            if !self.care.dragging {
-                self.edit();
+            if why {
+                next_page = if page == Tab::Evidence {
+                    self.care.parent()
+                } else {
+                    self.care.evidence_origin = page;
+                    Tab::Evidence
+                };
             }
-            self.care.dragging = drag.dragged();
-            self.park.care.bed_m2 = if auto_button.clicked() {
-                None
-            } else {
-                Some(bed)
-            };
-            self.dirty = true;
+        }
+        if next_page != page {
+            self.care.tab = next_page;
+            self.care.preview(None);
             ui.ctx().request_repaint();
         }
         if action != Action::None {
@@ -555,12 +489,21 @@ impl Gui {
     }
 
     fn care_action(&mut self, ctx: &Context, action: Action) {
+        if let Action::Pricing(p, dragging) = action {
+            if !self.care.dragging {
+                self.history.record(&self.park);
+            }
+            self.care.dragging = dragging;
+            self.park.pricing = p;
+            return;
+        }
         if let Action::Care(c, dragging) = action {
             if let Err(e) = c.validate(self.park.site.area()) {
                 self.notify(ctx, e);
                 return;
             }
             if !self.care.dragging {
+                self.care.remember(Some(self.park.care));
                 self.edit();
             }
             self.care.dragging = dragging;
@@ -584,7 +527,7 @@ impl Gui {
         }
         let mut next = self.park.clone();
         match action {
-            Action::None => return,
+            Action::None | Action::Export | Action::Pricing(..) => return,
             Action::Care(..) => unreachable!(),
             Action::Reset => {
                 next.finish_method(true);
@@ -640,6 +583,9 @@ impl Gui {
             return;
         }
         if next != self.park {
+            if next.care != self.park.care {
+                self.care.remember(Some(self.park.care));
+            }
             self.edit();
             let layout = next.patches != self.park.patches;
             self.park = next;

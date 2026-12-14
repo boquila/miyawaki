@@ -349,13 +349,13 @@ fn preview_then_apply_water_without_moving_or_replanting() {
     t.gui.set_year(5.);
     t.click(399., 738.);
     assert!(t.gui.care.open);
-    t.click(51., 151.);
+    t.click(192., 226.);
     let dry = t.gui.park.clone();
     assert!(dry.care.dry && dry.care.summers == 0);
     let height = t.gui.catalog.get("arrayan").unwrap().size(5.).0;
     let undo = t.gui.history.undo.len();
     let ghost = |g: &mut Gui| g.care.overlay(&g.scene, &g.park, &g.catalog);
-    t.frame(vec![Event::PointerMoved(pos2(141., 151.))]);
+    t.frame(vec![Event::PointerMoved(pos2(165., 302.))]);
     let first = ghost(&mut t.gui).unwrap();
     assert_eq!(first.len(), t.gui.scene.items[0].len());
     assert!(
@@ -369,7 +369,7 @@ fn preview_then_apply_water_without_moving_or_replanting() {
     assert!(ghost(&mut t.gui).is_none());
     assert_eq!(t.gui.history.undo.len(), undo);
     assert_eq!(t.gui.park, dry);
-    t.click(141., 151.);
+    t.click(165., 302.);
     assert_eq!(t.gui.park.care.summers, 2);
     assert!(t.gui.catalog.get("arrayan").unwrap().size(5.).0 > height);
     t.gui.step(false);
@@ -386,9 +386,11 @@ fn preview_then_apply_water_without_moving_or_replanting() {
         restored.catalog.get("arrayan").unwrap().size(5.),
         t.gui.catalog.get("arrayan").unwrap().size(5.)
     );
-    t.click(223., 151.);
+    t.click(150., 146.);
+    t.click(195., 223.);
     assert_eq!(t.gui.park.care.soil, crate::establishment::Soil::Rebuilt);
-    t.click(233., 120.);
+    t.click(90., 94.);
+    t.click(192., 94.);
     assert_eq!(t.gui.park, p);
 }
 
@@ -449,8 +451,8 @@ fn patch_preview_uses_the_same_generated_stems() {
     t.frame(vec![]);
     let plants = t.gui.plan.plants.clone();
     t.click(399., 738.);
-    t.click(51., 151.);
-    t.frame(vec![Event::PointerMoved(pos2(141., 151.))]);
+    t.click(192., 226.);
+    t.frame(vec![Event::PointerMoved(pos2(165., 302.))]);
     let g = &mut t.gui;
     assert!(Arc::ptr_eq(&plants, &g.plan.plants));
     let ghost = g.care.overlay(&g.scene, &g.park, &g.catalog).unwrap();
@@ -537,36 +539,38 @@ fn annual_water_clicks_and_depth_drags_are_undoable() {
     p.add("arrayan", 1., 2., 0.);
     t.gui.replace(p);
     t.click(399., 738.);
-    t.click(141., 151.);
-    t.click(166., 236.);
+    t.click(192., 226.);
+    t.click(165., 302.);
+    t.click(225., 269.);
     let before = t.gui.park.clone();
     let sizes = |g: &Gui| g.catalog.get("arrayan").unwrap().height_m;
     let h = sizes(&t.gui);
-    t.click(228., 326.);
+    t.click(228., 277.);
     assert_eq!(t.gui.care.summer, 9);
-    t.click(136., 295.);
+    t.click(136., 247.);
     assert_eq!(t.gui.care.summer, 2);
-    t.click(192., 391.);
+    t.click(192., 368.);
     let watered = sizes(&t.gui);
     assert_eq!(watered[2], h[2]);
     assert!(watered[3] > h[3]);
     assert_eq!(t.gui.park.care.summers, 3);
-    t.click(58., 358.);
-    t.click(58., 391.);
+    t.click(58., 334.);
+    t.click(58., 368.);
     assert_eq!(sizes(&t.gui), watered);
     t.gui.step(false);
     t.gui.step(false);
     t.gui.step(false);
     assert_eq!(t.gui.park, before);
-    t.click(106., 236.);
-    t.click(136., 472.);
+    t.click(90., 94.);
+    t.click(155., 145.);
+    t.click(136., 490.);
     let leaf = t.gui.park.clone();
     assert_eq!(leaf.care.layers.unwrap().leaves_cm, 5.);
-    t.pointer(156., 367., true);
+    t.pointer(156., 388., true);
     for x in [157., 164., 186., 197.] {
-        t.frame(vec![Event::PointerMoved(pos2(x, 367.))]);
+        t.frame(vec![Event::PointerMoved(pos2(x, 388.))]);
     }
-    t.pointer(197., 367., false);
+    t.pointer(197., 388., false);
     assert!(t.gui.park.care.layers.unwrap().leaves_cm > 5.);
     t.gui.step(false);
     assert_eq!(t.gui.park, leaf);
@@ -580,7 +584,8 @@ fn method_is_reversible_through_customisation_save_and_history() {
     let full = t.gui.park.clone();
     let n = t.gui.plan.plants.len();
     t.click(399., 738.);
-    t.click(111., 195.);
+    t.click(72., 350.);
+    t.click(190., 189.);
     let old = t.gui.park.clone();
     assert!(old.prior_care.is_none());
     assert!(
@@ -589,14 +594,16 @@ fn method_is_reversible_through_customisation_save_and_history() {
             .all(|p| p.recipe.density == 0.45 && p.recipe.cluster_m == 1.5)
     );
     assert!(t.gui.plan.plants.len() < n);
-    t.click(111., 195.);
+    t.click(72., 350.);
+    t.click(110., 167.);
     assert_eq!(t.gui.park, full);
     assert_eq!(t.gui.care.tab, care::editor::Tab::Changes);
-    t.click(164., 562.);
+    t.click(164., 453.);
     assert!(t.gui.park.patches.iter().all(|p| p.recipe.density == 2.));
     assert!(t.gui.plan.plants.len() < n);
-    t.click(106., 236.);
-    t.click(49., 472.);
+    t.click(90., 94.);
+    t.click(155., 145.);
+    t.click(49., 490.);
     assert_eq!(t.gui.park.care.layers.unwrap().work_cm, 30.);
     let custom = t.gui.park.clone();
     let mut store = Memory::default();
@@ -605,14 +612,17 @@ fn method_is_reversible_through_customisation_save_and_history() {
     assert_eq!(restored.park, custom);
     restored.park.finish_method(true);
     assert_eq!(restored.park, old);
-    t.click(111., 195.);
+    t.click(90., 94.);
+    t.click(72., 350.);
+    t.click(190., 189.);
     assert_eq!(t.gui.park, old);
     t.gui.step(false);
     assert_eq!(t.gui.park, custom);
     t.gui.step(true);
     assert_eq!(t.gui.park, old);
-    t.click(111., 195.);
-    t.click(70., 295.);
+    t.click(72., 350.);
+    t.click(110., 167.);
+    t.click(70., 189.);
     assert!(t.gui.park.prior_care.is_none());
     assert_eq!(t.gui.park.care, full.care);
     assert!(t.gui.park.patches.iter().all(|p| p.prior_spacing.is_none()));
@@ -625,10 +635,11 @@ fn manual_garden_can_start_a_grove_from_the_method_panel() {
     t.frame(vec![]);
     let previous = t.gui.park.clone();
     t.click(399., 738.);
-    t.click(111., 195.);
+    t.click(72., 350.);
+    t.click(110., 167.);
     assert_eq!(t.gui.park.items, previous.items);
     assert!(t.gui.park.patches.is_empty());
-    t.click(110., 562.);
+    t.click(110., 453.);
     assert!(t.gui.planner.active && t.gui.planner.drawing && !t.gui.care.open);
     assert_eq!(t.gui.planner.recipe.name, "Miyawaki grove");
     for (x, y) in [(550., 300.), (700., 300.), (700., 460.), (550., 460.)] {
@@ -787,4 +798,89 @@ fn swap_one_patch_stem_without_changing_the_recipe_or_neighbors() {
     assert!(t.gui.planner.active);
     t.gui.step(false);
     assert_eq!(t.gui.park, park);
+}
+
+#[test]
+fn garden_comparison_holds_previous_geometry_and_keeps_the_applied_plan() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("arrayan", 0., 0., 0.);
+    t.gui.replace(park.clone());
+    t.gui.set_year(5.);
+    t.click(399., 738.);
+    assert_eq!(t.gui.park, park);
+    assert_eq!(t.gui.care.tab, care::editor::Tab::Plan);
+    t.click(165., 302.);
+    assert!(!t.gui.care.visible_change(&t.gui.catalog, t.gui.year));
+    t.click(195., 226.);
+    let dry = t.gui.scene.clone();
+    t.click(227., 302.);
+    let after = t.gui.park.clone();
+    let scene = t.gui.scene.clone();
+    assert_ne!(dry.mesh.vertices, scene.mesh.vertices);
+    t.pointer(650., 640., true);
+    let g = &mut t.gui;
+    assert!(g.care.holding);
+    let picture = g.care.displayed(&g.scene, &g.park, &g.plan, g.season);
+    assert!(picture.mesh.vertices == dry.mesh.vertices);
+    assert!(Arc::ptr_eq(
+        &picture,
+        &g.care.displayed(&g.scene, &g.park, &g.plan, g.season)
+    ));
+    t.pointer(650., 640., false);
+    assert!(!t.gui.care.holding);
+    assert_eq!(t.gui.park, after);
+    assert!(Arc::ptr_eq(&scene, &t.gui.scene));
+    t.click(92., 600.);
+    assert_eq!(t.gui.year, 3.);
+    t.click(224., 718.);
+    assert_eq!(t.gui.care.tab, care::editor::Tab::Evidence);
+    t.key(Key::Escape, true);
+    t.key(Key::Escape, false);
+    assert!(t.gui.care.open);
+    assert_eq!(t.gui.care.tab, care::editor::Tab::Plan);
+    t.click(220., 270.);
+    assert_eq!(t.gui.care.tab, care::editor::Tab::Water);
+    t.click(224., 718.);
+    assert_eq!(t.gui.care.tab, care::editor::Tab::Evidence);
+    t.click(90., 94.);
+    assert_eq!(t.gui.care.tab, care::editor::Tab::Water);
+    assert_eq!(t.gui.park, after);
+}
+
+#[test]
+fn cost_limits_survive_project_save_and_do_not_change_growth() {
+    let mut t = Harness::new();
+    t.gui.scenario(scenarios::Example::Native).unwrap();
+    t.click(399., 738.);
+    t.click(195., 226.);
+    t.click(165., 302.);
+    t.click(190., 350.);
+    assert_eq!(t.gui.care.tab, care::editor::Tab::Budget);
+    t.frame(vec![]);
+    let size = t.gui.catalog.get("arrayan").unwrap().size(6.);
+    let original = t.gui.park.clone();
+    let undo = t.gui.history.undo.len();
+    t.pointer(177., 365., true);
+    for x in [188., 199., 211.] {
+        t.frame(vec![Event::PointerMoved(pos2(x, 365.))]);
+    }
+    t.pointer(211., 365., false);
+    assert!(
+        t.gui.park.pricing.budget_clp > 0,
+        "{:?}",
+        t.gui.park.pricing
+    );
+    assert_eq!(t.gui.history.undo.len(), undo + 1);
+    assert_eq!(t.gui.catalog.get("arrayan").unwrap().size(6.), size);
+    let json = serde_json::to_string(&Design {
+        park: t.gui.park.clone(),
+        year: Some(6.),
+        season: Season::Spring,
+    })
+    .unwrap();
+    let restored = serde_json::from_str::<Design>(&json).unwrap().park;
+    assert_eq!(restored, t.gui.park);
+    t.gui.step(false);
+    assert_eq!(t.gui.park, original);
 }

@@ -224,10 +224,19 @@ impl Gui {
                 preview.item(&item, &self.catalog, self.year);
             }
         }
+        let comparison = self.care.open && self.care.visible_change(&self.catalog, self.year);
+        let hold = Rect::from_center_size(r.center_bottom() - vec2(0., 32.), vec2(192., 37.));
+        self.care.holding = comparison
+            && hit(ui, hold, "hold_before")
+                .on_hover_text("Compare the previous care settings on this planting")
+                .is_pointer_button_down_on();
+        let displayed = self
+            .care
+            .displayed(&self.scene, &self.park, &self.plan, self.season);
         self.renderer.paint(
             &p,
             r,
-            self.scene.clone(),
+            displayed,
             crate::render::View {
                 camera,
                 grid: self.grid,
@@ -288,7 +297,41 @@ impl Gui {
         if self.planner.active && !self.care.open {
             self.draw_patches(ui, r, cursor);
         }
-        self.overlay(ui, r, camera);
+        self.overlay(ui, r, camera, comparison);
+        if self.care.open {
+            let preview = self.care.previewing();
+            if preview || comparison {
+                let b = if preview {
+                    hold.expand2(vec2(32., 0.))
+                } else {
+                    hold
+                };
+                panel(&p, b);
+                let text = if preview {
+                    if self.care.showing_ghost() {
+                        "Blue preview  ·  Click to apply"
+                    } else {
+                        "Preview  ·  No visible change"
+                    }
+                } else if self.care.holding {
+                    "Before  ·  Release for now"
+                } else {
+                    "Hold to see before"
+                };
+                center(
+                    &p,
+                    b.center(),
+                    text,
+                    13.8,
+                    if preview {
+                        Color32::from_rgb(0, 104, 151)
+                    } else {
+                        GREEN
+                    },
+                    true,
+                );
+            }
+        }
         if !measuring
             && self.scale.ruler.is_none()
             && !self.planner.drawing
@@ -401,7 +444,7 @@ impl Gui {
             (self.god.focus.z + delta.z).clamp(-self.park.site.z(), self.park.site.z());
     }
 
-    fn overlay(&mut self, ui: &Ui, r: Rect, camera: Camera) {
+    fn overlay(&mut self, ui: &Ui, r: Rect, camera: Camera, comparison: bool) {
         let p = ui.painter();
         self.season_bar(ui, r);
         self.scale_buttons(ui, r);
@@ -538,8 +581,11 @@ impl Gui {
             }
             ui.ctx().request_repaint();
         }
-        let hint = if self.care.open && self.planner.active {
-            "Hover a treatment to compare the whole planting"
+        if self.care.open && (comparison || self.care.previewing()) {
+            return;
+        }
+        let hint = if self.care.open && !self.walking {
+            "Click a tree or shrub to see its estimate"
         } else if self.walking {
             "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
         } else if self.scale.dimensions && !self.planner.drawing {

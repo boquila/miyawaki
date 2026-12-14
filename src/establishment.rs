@@ -114,12 +114,12 @@ struct Response {
 #[serde(deny_unknown_fields)]
 pub struct Model {
     pub soils: HashMap<Soil, Profile>,
-    soil_years: usize,
+    pub(crate) soil_years: usize,
     compacted_silt_height_ratio: f32,
     pub litres_per_plant_week: f32,
     pub dry_weeks: [u8; LAST_YEAR],
     pub miyawaki: Method,
-    dry_increment_ratio: f32,
+    pub(crate) dry_increment_ratio: f32,
     species: HashMap<String, Response>,
 }
 
@@ -297,8 +297,11 @@ impl Model {
         }
     }
 
-    fn retention(&self, id: &str, i: usize) -> Option<f32> {
+    pub(crate) fn retention(&self, id: &str, i: usize) -> Option<f32> {
         *self.species.get(id)?.dry.get(i)?
+    }
+    pub(crate) fn water_source(&self, id: &str) -> Option<&str> {
+        self.species.get(id).map(|r| r.source.as_str())
     }
     /// Change in end-of-year height for this dose versus no irrigation.
     /// Use the original nursery curve, even if the timeline is at a different age.
