@@ -558,6 +558,7 @@ mod tests {
             points: p.site.corners(),
             seed: 7,
             prior_spacing: None,
+            swaps: Default::default(),
             recipe: Recipe {
                 name: "Local".into(),
                 density: 0.6,

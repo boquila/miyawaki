@@ -225,6 +225,7 @@ impl Gui {
                     self.moving = None;
                     self.planner.reset();
                     self.scale.ruler = None;
+                    self.swap = None;
                     self.care.open = true;
                     self.playing = false;
                 }
@@ -251,6 +252,7 @@ impl Gui {
                     if ui.checkbox(&mut path, "Show paths").changed() {
                         self.edit();
                         self.park.path = path;
+                        self.clear_stem();
                     }
                     ui.separator();
                     ui.horizontal(|ui| {
@@ -289,7 +291,7 @@ impl Gui {
                 ui.spacing_mut().item_spacing.y=10.;
                 ui.heading("Design");
                 ui.label("Choose a library card, then click the ground to place it. Repeat to plant more. Right-click or press Esc to finish.");
-                ui.label("Click a model to inspect it. Drag the selected model to move it. R rotates, Delete removes. Ctrl+Z undoes an edit.");
+                ui.label("Select a plant and click Swap plant to replace it. Drag a manual placement to move it. R rotates, Delete removes. Ctrl+Z undoes an edit.");
                 ui.label("Drag to orbit, right-drag to pan and scroll to zoom. Use the park name to start over or toggle the path.");
                 ui.heading("Walk");
                 ui.label("Move with WASD or the arrow keys. Drag to look around. Press Esc to return to God view.");
@@ -309,6 +311,9 @@ impl Gui {
             if self.settings || self.help {
                 self.settings = false;
                 self.help = false;
+            } else if self.swap.take().is_some() {
+                ctx.request_repaint();
+                return;
             } else if !self.walking && self.scale.ruler.take().is_some() {
                 ctx.request_repaint();
             } else if self.care.open {
@@ -319,7 +324,7 @@ impl Gui {
                 self.change_view(false);
             }
         }
-        if ctx.egui_wants_keyboard_input() || self.settings || self.help {
+        if ctx.egui_wants_keyboard_input() || self.settings || self.help || self.swap.is_some() {
             return;
         }
         let key = |k| ctx.input(|i| i.key_pressed(k));

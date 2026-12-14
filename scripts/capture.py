@@ -18,6 +18,7 @@ GALLERY = {
     "care": ("care", "Spring", False),
     "dimensions": ("dimensions", "Spring", False),
     "people": ("people", "Spring", False),
+    "swap": ("swap", "Spring", False),
     "walk": ("walk", "Spring", False),
     "compare": ("compare", "Spring", False),
     "study": ("study", "Spring", False),

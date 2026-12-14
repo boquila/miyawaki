@@ -4,7 +4,10 @@
 use crate::terrain::path_profile;
 use crate::{catalog::Catalog, park::Park, terrain::garden::Garden};
 use serde::{Deserialize, Serialize};
-use std::io::{self, Write};
+use std::{
+    collections::HashMap,
+    io::{self, Write},
+};
 
 pub type Point = [f32; 2];
 
@@ -118,6 +121,9 @@ pub fn templates(c: &Catalog) -> Result<Vec<Recipe>, String> {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Patch {
+    /// Per-stem choices follow the stable seed, independent of camera sampling.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub swaps: Vec<(u32, String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_spacing: Option<[f32; 2]>,
     pub points: Vec<Point>,
@@ -204,6 +210,11 @@ pub fn validate(p: &Park, c: &Catalog) -> Result<(), String> {
     let mut work = 0;
     for patch in &p.patches {
         patch.recipe.validate(c)?;
+        for (_, id) in &patch.swaps {
+            if c.get(id).is_none() {
+                return Err(format!("Missing replacement species '{id}' in catalog"));
+            }
+        }
         if let Some([density, cluster]) = patch.prior_spacing
             && (p.prior_care.is_none()
                 || !(0.0..=4.).contains(&density)
@@ -298,6 +309,7 @@ impl Plan {
             let [n, nz] = bounds[i].grid(r.density);
             let [x, z] = bounds[i].lo;
             let dz = (bounds[i].hi[1] - z) / nz as f32;
+            let start = plants.len();
             for row in 0..nz {
                 // Distribute the remainder between rows instead of rounding both axes.
                 let first = row * n / nz;
@@ -336,6 +348,21 @@ impl Plan {
                         patch: i,
                         seed,
                     });
+                }
+            }
+            // Keep the normal generation loop free of per-plant override lookups.
+            if !b.swaps.is_empty() {
+                let replacements: HashMap<_, _> = b
+                    .swaps
+                    .iter()
+                    .map(|(seed, id)| (*seed, c.plants.iter().position(|s| s.id == *id).unwrap()))
+                    .collect();
+                for plant in &mut plants[start..] {
+                    if let Some(&species) = replacements.get(&plant.seed) {
+                        self.counts[i][plant.species] -= 1;
+                        plant.species = species;
+                        self.counts[i][plant.species] += 1;
+                    }
                 }
             }
         }
@@ -423,6 +450,7 @@ mod tests {
         };
         p.patches.push(Patch {
             prior_spacing: None,
+            swaps: Default::default(),
             points: p.site.corners(),
             recipe: templates(c).unwrap()[1].clone(),
             seed: 31,
@@ -507,6 +535,7 @@ mod tests {
         assert!(simple(&mask));
         p.patches.push(Patch {
             prior_spacing: None,
+            swaps: Default::default(),
             points: mask.clone(),
             recipe: templates(&c).unwrap().pop().unwrap(),
             seed: 4,

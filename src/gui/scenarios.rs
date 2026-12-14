@@ -205,6 +205,7 @@ fn pocket(community: &Recipe) -> Park {
             recipe,
             seed: (i + 2) as u32 * 32771,
             prior_spacing: None,
+            swaps: Default::default(),
         });
     }
     for (x, z, id) in [

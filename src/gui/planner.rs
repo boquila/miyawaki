@@ -156,6 +156,7 @@ impl Gui {
             ctx,
             Patch {
                 prior_spacing: None,
+                swaps: Default::default(),
                 points,
                 recipe: self.planner.recipe.clone(),
                 seed,
@@ -273,6 +274,7 @@ impl Gui {
                 }
                 let copy = matches!(j, Drag::Move { copy: true, .. });
                 if copy {
+                    patch.swaps.clear();
                     patch.seed = patch
                         .seed
                         .wrapping_add(self.park.patches.len() as u32 * 7919);

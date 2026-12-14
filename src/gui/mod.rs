@@ -10,6 +10,7 @@ mod scenarios;
 mod seasons;
 mod study;
 mod style;
+mod swap;
 #[cfg(test)]
 mod tests;
 mod viewport;
@@ -52,6 +53,8 @@ pub struct Gui {
     brush: Option<String>,
     rotation: f32,
     selected: Option<usize>,
+    selected_stem: Option<crate::planting::Plant>,
+    swap: Option<swap::Picker>,
     moving: Option<glam::Vec3>,
     scene: Arc<Scene>,
     scene_builder: crate::landscape::Builder,
@@ -179,6 +182,8 @@ impl Gui {
             brush: None,
             rotation: 0.,
             selected: None,
+            selected_stem: None,
+            swap: None,
             moving: None,
             scene: Default::default(),
             scene_builder: Default::default(),
@@ -279,6 +284,10 @@ impl Gui {
         if view == "inspect" {
             app.selected = app.park.items.iter().rposition(|i| i.id == "arrayan");
         }
+        if view == "swap" && app.capture.is_some() {
+            app.selected = app.park.items.iter().rposition(|i| i.id == "quillay");
+            app.swap = Some(swap::Picker::default());
+        }
         if view == "compare" || view == "flowers" {
             app.compare();
             if view == "flowers" {
@@ -348,8 +357,13 @@ impl Gui {
     fn cancel(&mut self) {
         self.brush = None;
         self.selected = None;
+        self.clear_stem();
         self.moving = None;
         self.rotation = 0.;
+    }
+    fn clear_stem(&mut self) {
+        self.selected_stem = None;
+        self.swap = None;
     }
     fn change_view(&mut self, walk: bool) {
         self.cancel();
@@ -449,6 +463,7 @@ impl Gui {
             Err(e) => self.notify(ctx, e),
             Ok((c, templates, model)) => {
                 self.care.reference = c;
+                self.clear_stem();
                 self.care.model = model;
                 self.apply_care();
                 self.plan = Plan::default();

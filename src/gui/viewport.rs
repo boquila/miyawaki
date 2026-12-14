@@ -66,7 +66,9 @@ impl Gui {
             }
         }
         if (self.walking && response.clicked()
-            || ui.input(|i| i.key_pressed(Key::I)) && !ui.ctx().egui_wants_keyboard_input())
+            || ui.input(|i| i.key_pressed(Key::I))
+                && !ui.ctx().egui_wants_keyboard_input()
+                && self.swap.is_none())
             && !self.settings
             && !self.help
             && !self.planner.drawing
@@ -94,6 +96,13 @@ impl Gui {
                     self.playing = false;
                     ui.ctx().request_repaint();
                 }
+            } else if let Some(stem) = self.selected_stem {
+                self.study = Some(study::Study::new(
+                    &self.catalog.plants[stem.species].id,
+                    stem.seed,
+                ));
+                self.playing = false;
+                ui.ctx().request_repaint();
             }
         }
         if self.walking {
@@ -132,14 +141,11 @@ impl Gui {
                             self.god.pick_tolerance(r),
                             self.god.ray(r, pos),
                         );
+                        self.swap = None;
                         self.selected = pick.filter(|&i| i < self.park.items.len());
-                        if let Some(i) = pick.and_then(|k| k.checked_sub(self.park.items.len())) {
-                            let patch = self.scene.generated[i].patch;
-                            self.care.close();
-                            self.open_planner();
-                            self.planner.fit = false;
-                            self.choose_patch(Some(patch));
-                        }
+                        self.selected_stem = pick
+                            .and_then(|k| k.checked_sub(self.park.items.len()))
+                            .map(|i| self.scene.generated[i]);
                     }
                 }
             }
@@ -265,11 +271,17 @@ impl Gui {
                         ui.ctx().set_cursor_icon(CursorIcon::NotAllowed);
                     }
                 }
-            } else if let Some(i) = self.selected {
-                let item = &self.park.items[i];
-                self.ring(&p, r, item.center(), item.size(&self.catalog, self.year).1);
+            } else if let Some(center) = self
+                .selected
+                .map(|i| self.park.items[i].center())
+                .or_else(|| self.selected_stem.map(|s| vec3(s.at[0], 0., s.at[1])))
+            {
+                let spread = self
+                    .selection_species()
+                    .map_or(1.86, |s| s.size(self.year).1);
+                self.ring(&p, r, center, spread);
                 if self.scale.ruler.is_none() && !measuring && !self.care.open {
-                    self.inspector(ui, r, i);
+                    self.inspector(ui, r, self.god.screen(r, center));
                 }
             }
         }
@@ -304,6 +316,11 @@ impl Gui {
                 camera.pick_tolerance(r),
                 camera.ray(r, pos),
             ) && self.selected != Some(idx)
+                && !self.selected_stem.is_some_and(|s| {
+                    idx.checked_sub(self.park.items.len())
+                        .and_then(|i| self.scene.generated.get(i))
+                        == Some(&s)
+                })
                 && let Some(species) = self
                     .park
                     .items
@@ -535,6 +552,8 @@ impl Gui {
             "Click   Plant patch      ·      Esc   Finish"
         } else if self.brush.is_some() {
             "Click   Place      ·      R   Rotate      ·      Esc   Finish"
+        } else if self.selected_stem.is_some() {
+            "Swap a single plant    ·    Edit patch to change the mix"
         } else if self.selected.is_some() {
             "Drag selection   Move      ·      R   Rotate      ·      Del   Remove"
         } else {
@@ -554,10 +573,14 @@ impl Gui {
         }
     }
 
-    fn inspector(&mut self, ui: &Ui, r: Rect, i: usize) {
-        let item = &self.park.items[i];
-        let species = self.catalog.get(&item.id);
-        let target = self.god.screen(r, item.center());
+    pub(super) fn selection_species(&self) -> Option<&Species> {
+        self.selected
+            .and_then(|i| self.catalog.get(&self.park.items[i].id))
+            .or_else(|| self.selected_stem.map(|s| &self.catalog.plants[s.species]))
+    }
+
+    fn inspector(&mut self, ui: &mut Ui, r: Rect, target: Pos2) {
+        let species = self.selection_species();
         let x = if target.x < r.center().x {
             r.right() - 326.
         } else {
@@ -572,6 +595,10 @@ impl Gui {
             ui.scope_id().with("inspector"),
             Sense::click_and_drag(),
         );
+        if self.swap.is_some() {
+            self.swap_picker(ui, bounds);
+            return;
+        }
         left(
             p,
             pos2(x + 16., y + 24.),
@@ -588,7 +615,7 @@ impl Gui {
             MUTED,
             false,
         );
-        let (h, w) = item.size(&self.catalog, self.year);
+        let (h, w) = species.map_or((0.92, 1.86), |s| s.size(self.year));
         for (j, (title, val)) in [
             ("Height", h),
             (if species.is_some() { "Spread" } else { "Width" }, w),
@@ -667,11 +694,28 @@ impl Gui {
                 GREEN,
                 true,
             );
-            let button = rect(x + 14., y + 229., 217., 30.);
+            let button = rect(x + 14., y + 229., 99., 30.);
             let resp = hit(ui, button, "compare_selected");
             p.rect_filled(button, 7, if resp.hovered() { LINE } else { TINT });
-            center(p, button.center(), "Compare plant traits", 13., GREEN, true);
+            center(p, button.center(), "Compare", 13., GREEN, true);
             compare = resp.clicked();
+            let swap = rect(x + 119., y + 229., 112., 30.);
+            let resp = hit(ui, swap, "swap_selected")
+                .on_hover_text("Change just this plant and keep its location");
+            p.rect_filled(swap, 7, if resp.hovered() { INK } else { GREEN });
+            center(
+                p,
+                swap.center() - vec2(9., 0.),
+                "Swap plant",
+                13.,
+                WHITE,
+                true,
+            );
+            icon(p, swap.right_center() - vec2(16., 0.), Icon::Down, WHITE);
+            if resp.clicked() {
+                self.swap = Some(swap::Picker::default());
+                ui.ctx().request_repaint();
+            }
         }
         if compare {
             self.compare();
@@ -686,6 +730,26 @@ impl Gui {
             false,
         ) {
             self.cancel();
+            return;
+        }
+        if let Some(stem) = self.selected_stem {
+            let b = rect(x + 14., bottom, 217., 32.);
+            let response = hit(ui, b, "edit_stem_patch");
+            p.rect_filled(b, 7, if response.hovered() { LINE } else { PALE });
+            center(
+                p,
+                b.center(),
+                format!("Edit patch {}", stem.patch + 1),
+                13.,
+                GREEN,
+                true,
+            );
+            if response.clicked() {
+                self.open_planner();
+                self.planner.fit = false;
+                self.choose_patch(Some(stem.patch));
+            }
+            return;
         }
         if tool(
             ui,
@@ -703,7 +767,7 @@ impl Gui {
             "Place another",
             false,
         ) {
-            let item = &self.park.items[i];
+            let item = &self.park.items[self.selected.unwrap()];
             self.rotation = item.yaw;
             self.brush = Some(item.id.clone());
             self.selected = None;

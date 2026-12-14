@@ -434,6 +434,7 @@ fn patch_preview_uses_the_same_generated_stems() {
     let mut p = Park::empty();
     p.patches.push(Patch {
         prior_spacing: None,
+        swaps: Default::default(),
         points: p.site.corners(),
         recipe: Recipe {
             name: "Trial".into(),
@@ -642,4 +643,148 @@ fn manual_garden_can_start_a_grove_from_the_method_panel() {
     assert_eq!(t.gui.park.patches.len(), 1);
     assert_eq!(t.gui.park.patches[0].prior_spacing, None);
     assert_eq!(t.gui.park.items, previous.items);
+}
+
+#[test]
+fn swap_single_plant_in_place_and_cancel_without_an_edit() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("quillay", 0., 0., 1.24);
+    park.add("quillay", 4., 0., 0.);
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    let edits = t.gui.history.undo.len();
+    t.click(650., 360.);
+    assert_eq!(t.gui.selected, Some(0));
+    t.click(469., 418.);
+    assert!(t.gui.swap.is_some());
+    t.click(402., 276.);
+    let mut changed = park.clone();
+    changed.items[0].id = "arrayan".into();
+    assert_eq!(t.gui.park, changed);
+    assert_eq!(t.gui.selected, Some(0));
+    assert!(t.gui.swap.is_none() && t.gui.brush.is_none());
+    t.click(469., 418.);
+    t.frame(vec![Event::Text("peumo".into())]);
+    t.key(Key::Escape, true);
+    t.key(Key::Escape, false);
+    assert!(t.gui.swap.is_none());
+    assert_eq!(t.gui.selected, Some(0));
+    assert_eq!(t.gui.park, changed);
+    assert_eq!(t.gui.history.undo.len(), edits + 1);
+    t.gui.step(false);
+    assert_eq!(t.gui.park, park);
+    t.gui.step(true);
+    assert_eq!(t.gui.park, changed);
+}
+
+#[test]
+fn swap_by_typing_latin_name_or_unaccented_spanish() {
+    let mut t = Harness::new();
+    let mut p = Park::empty();
+    p.add("quillay", 0., 0., 0.);
+    t.gui.replace(p);
+    t.frame(vec![]);
+    t.click(650., 360.);
+    t.click(469., 418.);
+    t.frame(vec![Event::Text("missing species".into())]);
+    t.key(Key::Enter, true);
+    t.key(Key::Enter, false);
+    assert!(t.gui.swap.is_some());
+    assert_eq!(t.gui.park.items[0].id, "quillay");
+    t.click(502., 231.);
+    t.key(Key::ArrowDown, true);
+    t.key(Key::ArrowDown, false);
+    t.key(Key::Enter, true);
+    t.key(Key::Enter, false);
+    assert_eq!(t.gui.park.items[0].id, "peumo");
+    for (name, id) in [
+        ("fuchsia magellanica", "chilco"),
+        ("ARRAYAN", "arrayan"),
+        ("gUnNera", "nalca"),
+    ] {
+        t.click(469., 418.);
+        assert!(t.gui.swap.is_some());
+        t.frame(vec![Event::Text(name.into())]);
+        t.key(Key::Enter, true);
+        t.key(Key::Enter, false);
+        assert!(t.gui.swap.is_none());
+        assert_eq!(t.gui.park.items[0].id, id);
+    }
+}
+
+#[test]
+fn swap_one_patch_stem_without_changing_the_recipe_or_neighbors() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.patches.push(Patch {
+        prior_spacing: None,
+        swaps: Default::default(),
+        seed: 123,
+        points: crate::planting::rectangle([-5., -4.], [5., 4.]),
+        recipe: Recipe {
+            name: "Grove".into(),
+            mix: vec![("quillay".into(), 1)],
+            density: 0.1,
+            cluster_m: 0.,
+        },
+    });
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    t.gui.set_year(0.);
+    t.frame(vec![]);
+    let before = t.gui.plan.plants.clone();
+    let stem = before[0];
+    let r = rect(276., 66., 748., 606.);
+    let pos = t.gui.god.screen(r, glam::vec3(stem.at[0], 0., stem.at[1]));
+    t.click(pos.x, pos.y - 3.);
+    assert_eq!(t.gui.selected_stem, Some(stem));
+    let (x, y) = if pos.x < r.center().x {
+        (698., 135.)
+    } else {
+        (296., 174.)
+    };
+    t.click(x + 173., y + 244.);
+    t.click(x + 112., y + 102.);
+    t.frame(vec![]);
+    let g = &mut t.gui;
+    assert_eq!(g.park.items.len(), 0);
+    assert_eq!(g.park.patches[0].recipe, park.patches[0].recipe);
+    let new = g.plan.plants[0];
+    assert_eq!(
+        new,
+        crate::planting::Plant {
+            species: new.species,
+            ..stem
+        }
+    );
+    assert_eq!(&g.catalog.plants[new.species].id, "arrayan");
+    assert_eq!(g.plan.counts[0][new.species], 1);
+    assert_eq!(g.plan.counts[0][stem.species], before.len() - 1);
+    assert_eq!(&g.plan.plants[1..], &before[1..]);
+    let saved = serde_json::to_string(&Design {
+        park: g.park.clone(),
+        year: Some(g.year),
+        season: g.season,
+    })
+    .unwrap();
+    let restored = serde_json::from_str::<Design>(&saved).unwrap().park;
+    assert_eq!(restored, g.park);
+    let mut store = Memory::default();
+    eframe::App::save(g, &mut store);
+    let reopened = Gui::new(&Context::default(), Some(&store));
+    assert_eq!(reopened.park, g.park);
+    let mut plan = Plan::default();
+    plan.sync(&restored, &g.catalog);
+    assert_eq!(plan.plants, g.plan.plants);
+    let mut csv = Vec::new();
+    plan.csv(&restored, &g.catalog, &mut csv, true).unwrap();
+    assert_eq!(
+        String::from_utf8(csv).unwrap().matches(",arrayan,").count(),
+        1
+    );
+    t.click(x + 114., y + 282.);
+    assert!(t.gui.planner.active);
+    t.gui.step(false);
+    assert_eq!(t.gui.park, park);
 }

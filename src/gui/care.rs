@@ -275,6 +275,7 @@ impl Gui {
             .selected
             .and_then(|i| self.park.items.get(i))
             .and_then(|item| self.catalog.get(&item.id))
+            .or_else(|| self.selected_stem.map(|s| &self.catalog.plants[s.species]))
             .filter(|s| s.group != Group::Flower);
         let footer = bar.bottom() - 172.;
         let mut edit =
@@ -643,6 +644,7 @@ impl Gui {
             let layout = next.patches != self.park.patches;
             self.park = next;
             if layout {
+                self.clear_stem();
                 self.choose_patch(None);
             }
             self.apply_care();

@@ -28,6 +28,10 @@ impl Gui {
         let focus = self
             .selected
             .map(|i| self.park.items[i].id.as_str())
+            .or_else(|| {
+                self.selected_stem
+                    .map(|s| self.catalog.plants[s.species].id.as_str())
+            })
             .or(self.brush.as_deref())
             .and_then(|id| self.catalog.get(id))
             .or_else(|| {

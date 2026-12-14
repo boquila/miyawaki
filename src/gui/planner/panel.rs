@@ -245,6 +245,7 @@ impl Gui {
             if action(ui, rect(x + w - 68., y + 132., 68., 27.), "Remix", false) {
                 let mut patch = self.park.patches[i].clone();
                 patch.seed = patch.seed.wrapping_add(568093);
+                patch.swaps.clear();
                 self.commit_patch(&ctx, patch, Some(i));
             }
         } else {

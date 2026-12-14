@@ -1,7 +1,7 @@
 use super::*;
 
 // Spanish names and mix labels are also searchable from an ASCII keyboard.
-fn search_key(text: &str) -> String {
+pub(super) fn search_key(text: &str) -> String {
     text.trim()
         .to_lowercase()
         .chars()

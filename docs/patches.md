@@ -13,6 +13,8 @@ Choose **Patch planner → 20 ha example** to explore the five-patch [Reserva Ce
 5. Scroll to zoom, right-drag to pan and drag away from the handles to orbit. The fit button returns to the north-up plan. The scale bar measures horizontal distance. Grid spacing adapts to zoom.
 6. Double-click the plan to see that location in 3D. On large sites **Walk** starts at the overhead focus. Click a plant while walking or hover it and press **I** to inspect the full specimen. Esc returns you to the previous view.
 
+In God view, click a generated plant and choose **Swap plant** to change one individual. The design saves the choice by stem seed in the patch's `swaps` list. Quantities and CSV exports include the change. The mix weights stay the same. Resizing a patch or changing density can move or hide a stem. **Remix** generates new seeds and clears individual swaps. A copied patch also starts with fresh seeds.
+
 ![A closer look inside the first woodland](../assets/screenshots/grove.png)
 
 ## Choose a mix
