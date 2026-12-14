@@ -35,6 +35,7 @@ impl Season {
 pub struct Mesh {
     pub season: Season,
     pub close: bool,
+    pub(crate) woodland: bool,
     pub vertices: Vec<Vertex>,
     rotation: Quat,
 }
@@ -131,6 +132,8 @@ pub struct Scene {
     pub shadow_extent: f32,
     pub shadow_center: Vec3,
     pub ground_end: usize,
+    pub(crate) walk: crate::landscape::walk::Walk,
+    pub(crate) manual_proxy: Vec<bool>,
     pub items: Vec<Range<usize>>,
     pub year: f32,
 }
@@ -232,7 +235,8 @@ impl Scene {
         }
         let mut nearest = Vec::new();
         let mut simplified = vec![false; park.items.len()];
-        if scope.laptop && park.items.len() > 32 {
+        let large_walk = scope.walk && park.site.scale() > 1.;
+        if large_walk || (scope.laptop && park.items.len() > 32) {
             // Spend most of the budget on tree silhouettes. Limit work even
             // when the designer adds many individual beds in the same place.
             let mut candidates: Vec<_> = park
@@ -246,14 +250,20 @@ impl Scene {
                 })
                 .collect();
             candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-            let mut remaining = [24usize, 12, 24];
+            let mut remaining = if large_walk && !scope.laptop {
+                [42usize, 16, 32]
+            } else {
+                [24, 12, 24]
+            };
             for (d, i, group) in candidates {
                 let (layer, reach) = match group {
                     crate::catalog::Group::Tree => (0, 20.),
                     crate::catalog::Group::Shrub => (1, 6.),
                     crate::catalog::Group::Flower => (2, 5.),
                 };
-                let in_range = if scope.near {
+                let in_range = if large_walk {
+                    d < crate::landscape::walk::full_radius(scope).powi(2)
+                } else if scope.near {
                     d <= reach * reach
                 } else {
                     layer == 0 && scope.radius <= 64.
@@ -265,7 +275,7 @@ impl Scene {
                 }
             }
         }
-        if scope.near && !scope.laptop {
+        if scope.near && !scope.laptop && !large_walk {
             for (i, item) in park.items.iter().enumerate() {
                 let d = item.center().distance_squared(scope.center);
                 if d <= 81. && item.id != BENCH {
@@ -290,6 +300,8 @@ impl Scene {
             scope,
             generated: Default::default(),
             ground_end,
+            walk: Default::default(),
+            manual_proxy: Vec::new(),
             items: vec![],
             year,
         };
@@ -299,12 +311,25 @@ impl Scene {
             let first = scene.items.len();
             scene.append_batches(&mut scratch.manual, items, 1, |mesh, i, item| {
                 let start = mesh.vertices.len();
+                mesh.woodland = large_walk;
                 mesh.close = nearest.iter().any(|&(_, j)| first + i == j);
                 if simplified[first + i]
                     && let Some(s) = cat.get(&item.id)
                 {
                     let dist = item.center().distance_squared(scope.center);
-                    models::proxy(mesh, item.center(), s, year, item.seed, dist < 34. * 34.);
+                    let middle = if large_walk {
+                        crate::landscape::walk::middle_radius(scope)
+                    } else {
+                        34.
+                    };
+                    models::proxy(
+                        mesh,
+                        item.center(),
+                        s,
+                        year,
+                        item.seed,
+                        dist < middle * middle,
+                    );
                 } else {
                     mesh.item(item, cat, year);
                 }
@@ -313,6 +338,7 @@ impl Scene {
                     .shape(&mut mesh.vertices[start..], [item.x, item.z]);
             });
         }
+        scene.manual_proxy = simplified;
         scene
     }
 
@@ -354,10 +380,16 @@ impl Scene {
                 }
             }
             let center = base + Vec3::Y * h * 0.5;
-            if (o - center).cross(d).length_squared() > 0.44 * (w * w + h * h) {
+            let reach_sq = 0.44 * (w * w + h * h);
+            let along = (center - o).dot(d);
+            if (o - center).cross(d).length_squared() > reach_sq
+                || (along < 0. && along * along > reach_sq)
+                || (along > nearest && (along - nearest).powi(2) > reach_sq)
+            {
                 continue;
             }
-            for tri in self.mesh.vertices[range.clone()].as_chunks::<3>().0 {
+            let picked = self.walk.pick_range(i, glam::vec2(o.x, o.z), range.clone());
+            for tri in self.mesh.vertices[picked].as_chunks::<3>().0 {
                 let a = position(&tri[0]);
                 let b = position(&tri[1]) - a;
                 let c = position(&tri[2]) - a;

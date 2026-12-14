@@ -85,19 +85,14 @@ impl Gui {
 
     pub(super) fn scale_buttons(&mut self, ui: &Ui, r: Rect) {
         let bar = if self.walking {
-            rect(r.left() + 20., r.top() + 20., 104., 36.)
+            rect(r.left() + 20., r.top() + 20., 212., 36.)
         } else {
             rect(r.left() + 20., r.top() + 62., 212., 36.)
         };
         let p = ui.painter();
         panel(p, bar);
         for people in [false, true] {
-            if !people && self.walking {
-                continue;
-            }
-            let b = if self.walking {
-                bar.shrink(3.)
-            } else if people {
+            let b = if people {
                 rect(bar.left() + 118., bar.top() + 3., 91., 30.)
             } else {
                 rect(bar.left() + 3., bar.top() + 3., 113., 30.)
@@ -108,7 +103,11 @@ impl Gui {
                     "Place a {ADULT:.2} m adult and a {CHILD:.2} m child near the view centre. Toggle again to reposition."
                 )
             } else {
-                "Site, patch and selected object dimensions. Alt-click two ground points to measure.".into()
+                if self.walking {
+                    "Hover over a plant to see its estimated height at the current age."
+                } else {
+                    "Hover to see height. Select a plant to keep measuring as it grows. Alt-click two ground points to measure distance."
+                }.into()
             };
             let response = hit(ui, b, title).on_hover_text(tip);
             let active = if people {
@@ -143,6 +142,89 @@ impl Gui {
                 ui.ctx().request_repaint();
             }
         }
+    }
+
+    pub(super) fn height_target(
+        &self,
+        camera: Camera,
+        r: Rect,
+        cursor: Option<Pos2>,
+    ) -> Option<(Vec3, &Species)> {
+        if let Some(pos) = cursor
+            && let Some(i) = self.scene.pick(
+                &self.park,
+                &self.catalog,
+                camera.pick_tolerance(r),
+                camera.ray(r, pos),
+            )
+        {
+            if let Some(item) = self.park.items.get(i) {
+                if let Some(s) = self.catalog.get(&item.id) {
+                    return Some((item.center(), s));
+                }
+            } else {
+                let stem = self.scene.generated[i - self.park.items.len()];
+                return Some((
+                    vec3(stem.at[0], 0., stem.at[1]),
+                    &self.catalog.plants[stem.species],
+                ));
+            }
+        }
+        self.selection_center().zip(self.selection_species())
+    }
+
+    pub(super) fn height_guide(&self, p: &Painter, camera: Camera, r: Rect, cursor: Option<Pos2>) {
+        let Some((at, species)) = self.height_target(camera, r, cursor) else {
+            return;
+        };
+        let (height, _) = species.size(self.scene.year);
+        let point = |v| camera.screen(r, v);
+        let foot = point(at);
+        let tip = point(at + Vec3::Y * height);
+        if !foot.is_finite()
+            || !tip.is_finite()
+            || !Rect::from_two_pos(foot, tip).expand(18.).intersects(r)
+        {
+            return;
+        }
+        let text = format!("{}  ·  {:.2} m tall", species.name, height);
+        let size = p
+            .layout_no_wrap(
+                text.clone(),
+                FontId::new(13., FontFamily::Name("strong".into())),
+                WHITE,
+            )
+            .size()
+            + vec2(22., 12.);
+        let mut bounds = r.shrink2(size * 0.5 + vec2(12., 14.));
+        bounds.min.y += if self.walking { 54. } else { 96. };
+        bounds.max.y -= 46.;
+        if !self.walking {
+            bounds.max.x -= 62.;
+            if let Some(selected) = self.selection_center() {
+                if point(selected).x < r.center().x {
+                    bounds.max.x -= 262.;
+                } else {
+                    bounds.min.x += 266.;
+                }
+            }
+        }
+        if bounds.is_negative() {
+            return;
+        }
+        let label = (tip - vec2(0., size.y * 0.5 + 12.)).clamp(bounds.min, bounds.max);
+        let line = Stroke::new(1.7, GREEN);
+        let a = foot.clamp(r.min, r.max);
+        let b = tip.clamp(r.min, r.max);
+        for stroke in [Stroke::new(4., WHITE), line] {
+            p.line_segment([a, b], stroke);
+            for end in [a, b] {
+                p.line_segment([end - vec2(5., 0.), end + vec2(5., 0.)], stroke);
+            }
+        }
+        p.circle(b, 3.8, GREEN, Stroke::new(1.4, WHITE));
+        p.rect_filled(Rect::from_center_size(label, size), 8, GREEN);
+        center(p, label - vec2(0., 0.5), text, 13., WHITE, true);
     }
 
     pub(super) fn ruler_point(&self, r: Rect, pos: Pos2) -> Vec3 {
@@ -221,10 +303,14 @@ impl Gui {
                     format!("{d:.2} m"),
                 );
             }
-            let right = screen(right_edge);
-            let top = screen(right_edge + Vec3::Y * h);
-            if right.distance(top) > 42. {
-                measure(p, right, top, 30., format!("H {h:.2} m"));
+            if self.selection_species().is_none() {
+                measure(
+                    p,
+                    screen(right_edge),
+                    screen(right_edge + Vec3::Y * h),
+                    30.,
+                    format!("H {h:.2} m"),
+                );
             }
             let dx = if at.x < 0. { -sx } else { sx };
             let dz = if at.z < 0. { -sz } else { sz };

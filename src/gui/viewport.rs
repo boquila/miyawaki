@@ -10,6 +10,9 @@ impl Gui {
         self.plan.sync(&self.park, &self.catalog);
         let mut scope =
             crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
+        if camera.walk {
+            scope.center = self.scene_builder.walk_center(camera.focus);
+        }
         scope.people = self.scale.people;
         scope.laptop = self.graphics.laptop()
             && self.export.is_none()
@@ -333,6 +336,22 @@ impl Gui {
         if was_ground && self.ground.active && !self.care.open {
             self.ground_map(ui, r, &response);
         }
+        if self.scale.dimensions
+            && !measuring
+            && self.scale.ruler.is_none()
+            && self.brush.is_none()
+            && !self.ground.active
+            && !self.planner.drawing
+            && !self.care.open
+        {
+            let hover = cursor.filter(|_| {
+                !response.dragged()
+                    && !ui.input(|i| i.pointer.any_down())
+                    && !self.playing
+                    && !moving
+            });
+            self.height_guide(&p, camera, r, hover);
+        }
         self.overlay(ui, r, camera, comparison);
         if self.care.open {
             let preview = self.care.previewing();
@@ -369,6 +388,7 @@ impl Gui {
             }
         }
         if !measuring
+            && !self.scale.dimensions
             && self.scale.ruler.is_none()
             && !self.ground.active
             && !self.planner.drawing
@@ -771,7 +791,9 @@ impl Gui {
         if self.ground.active && !self.care.open {
             return;
         }
-        let hint = if self.walking {
+        let hint = if self.walking && self.scale.dimensions {
+            "Hover for height   ·   Click to study   ·   Esc to exit"
+        } else if self.walking {
             "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
         } else if self.swap.is_some() {
             "Choose a replacement on the left   ·   Esc cancels"
@@ -794,7 +816,7 @@ impl Gui {
         } else if self.selected.is_some() {
             "Drag to move    ·    Ctrl-drag to copy    ·    R to rotate"
         } else if self.scale.dimensions {
-            "Alt-click two points to measure   ·   Esc clears the ruler"
+            "Hover for height   ·   Click to pin   ·   Alt-click to measure distance"
         } else if self.park.items.is_empty()
             && self.park.patches.is_empty()
             && self.park.surfaces.is_empty()

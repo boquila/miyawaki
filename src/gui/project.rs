@@ -150,7 +150,7 @@ impl Draft {
         if self.new {
             ui.checkbox(&mut self.path, "Include a walking path");
         } else {
-            ui.small("Edit paths and ponds from the asset library.");
+            ui.small("Use the Paths & ponds tab above the park.");
         }
     }
 }

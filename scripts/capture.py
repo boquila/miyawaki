@@ -52,7 +52,7 @@ GALLERY = {
     "winter-walk": ("walk", "Winter", True),
     **{s.lower(): ("10", s, True) for s in ("Spring", "Summer", "Autumn", "Winter")},
 }
-SMOKE = ("park", "winter-walk", "arrayan", "site", "care", "dimensions", "people",
+SMOKE = ("park", "winter-walk", "arrayanes-walk", "arrayan", "site", "care", "dimensions", "people",
          "gallery", "water", "method", "new", "swap", "plan", "paths", "help", "neighbors")
 PREVIEWS = ("native", "people", "lagoon", "plaza", "pocket", "reserve", "arrayanes")
 

@@ -2,6 +2,8 @@
 uniform mat4 inverse_vp;
 uniform sampler2DShadow depth_tex;
 uniform bool walk;
+uniform vec3 eye;
+uniform float coverage;
 uniform bool laptop;
 uniform bool grid;
 uniform vec2 site;
@@ -81,6 +83,13 @@ void main(){
         frag=vec4(vec3(.03,.78,1.)*(.76+.55*color.g)*alpha,alpha);
         return;
     }
+    if(pass==3 && walk){
+        // Complementary ordered coverage keeps depth writes and silhouettes
+        // intact. The pattern stays fixed while the camera is stationary.
+        float sampleId=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+        if(coverage<0. ? sampleId < -coverage : sampleId >= coverage) discard;
+        if(distance(world.xz,eye.xz)>76. && sampleId<smoothstep(76.,95.,distance(world.xz,eye.xz))) discard;
+    }
     vec3 c=color;
     if(pass==2 && world.y>=-.0005 && world.y<.018){
         vec2 p=world.xz;
@@ -108,11 +117,14 @@ void main(){
     }else for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
         light+=texture(depth_tex,shadow_uv+vec3(vec2(i,j)*radius/2048.,-.00063))/9.;
     }
-    if(any(greaterThan(abs(shadow_uv.xy-.5),vec2(.499)))) light=1.;
+    vec2 edge=abs(shadow_uv.xy-.5);
+    if(walk) light=mix(light,1.,smoothstep(.41,.49,max(edge.x,edge.y)));
+    else if(any(greaterThan(edge,vec2(.499)))) light=1.;
     c*=mix(season==3?vec3(.69,.77,.86):vec3(.62,.71,.78),vec3(1.),light);
     if(season==2) c*=vec3(1.06,1.,.94);
     if(season==3) c=mix(c*vec3(.96,1.,1.04),vec3(.66,.79,.88),.045);
     if(pass==3) c*=mix(.84,1.,smoothstep(0.,.26,world.y));
+    if(pass==3 && walk) c=mix(c,vec3(.64,.74,.72),.46*smoothstep(22.,90.,distance(world.xz,eye.xz)));
     if(pass==4) c=mix(c,vec3(.94,1.,.59),.28);
     if(pass==5){
         if(mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),3.)<1.) discard;

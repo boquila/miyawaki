@@ -66,6 +66,9 @@ impl Tree<'_> {
     fn fork(&self, m: &mut Mesh, a: V, b: V, side: V, girth: f32) {
         let color = self.s.bark;
         limb(m, a, b, girth, girth * 0.34, 3, color);
+        if m.woodland {
+            return;
+        }
         for sign in [-1., 1.] {
             let fork = a.lerp(b, 0.47 + sign * 0.14);
             let end = b + side * 0.097 * sign - (b - a) * 0.16 + V::Y * self.h * 0.018;

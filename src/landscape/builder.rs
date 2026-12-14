@@ -30,9 +30,11 @@ impl Inputs {
             self.stand.frame(&self.catalog, year),
             scratch,
         );
-        self.layout
-            .get_or_init(|| Layout::new(&self.plan, &self.catalog, self.scope))
-            .draw(&mut scene, &self.catalog, year, scratch);
+        let layout = self
+            .layout
+            .get_or_init(|| Layout::new(&self.plan, &self.catalog, self.scope, &self.park));
+        layout.draw(&mut scene, &self.catalog, year, scratch);
+        super::walk::Walk::build(&mut scene, &self.park, &self.catalog, layout);
         scene
     }
 }
@@ -55,6 +57,17 @@ fn present(current: &mut Arc<Scene>, scene: Scene, scratch: &mut Scratch) {
 }
 
 impl Builder {
+    // Keep the requested centre (including a pending worker) while the eye
+    // stays in its buffer. Crossing a grid line cannot thrash two scenes.
+    pub(crate) fn walk_center(&self, eye: glam::Vec3) -> glam::Vec3 {
+        let eye = eye.with_y(0.);
+        self.inputs
+            .as_ref()
+            .map(|s| s.scope)
+            .filter(|s| s.walk && s.center.distance_squared(eye) <= 2.25 * 2.25)
+            .map_or(eye, |s| s.center)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn update(
         &mut self,
@@ -120,7 +133,7 @@ impl Builder {
         if !edited && current.scope == scope && current.year == year {
             return;
         }
-        if edited || current.scope != scope {
+        if edited || current.scope.walk != scope.walk || current.scope.laptop != scope.laptop {
             // Discard old batch capacities when the job distribution changes.
             self.scratch = Scratch::default();
         }
@@ -130,8 +143,12 @@ impl Builder {
             let source = input.clone();
             let ctx = ctx.clone();
             let mut scratch = std::mem::take(&mut self.scratch);
+            let previous = (scope.walk && current.year == year).then(|| current.clone());
             rayon::spawn(move || {
-                let scene = source.build(year, &mut scratch);
+                let mut scene = source.build(year, &mut scratch);
+                if let Some(last) = previous {
+                    super::walk::Walk::reuse(&mut scene, &last);
+                }
                 if send.send((source, scene, scratch)).is_ok() {
                     ctx.request_repaint();
                 }

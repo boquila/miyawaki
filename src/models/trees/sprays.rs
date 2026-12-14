@@ -16,6 +16,9 @@ impl Tree<'_> {
     }
 
     pub(super) fn flush(&self, m: &mut Mesh, start: V, tip: V, phase: f32) {
+        if m.woodland {
+            return;
+        }
         if self.leafiness <= 0. {
             return;
         }

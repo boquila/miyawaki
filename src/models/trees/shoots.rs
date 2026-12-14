@@ -177,7 +177,7 @@ impl Tree<'_> {
             // Short axillary shoots on the current and preceding growth units.
             // Retire these as the long lateral axes take over.
 
-            let short_count = if self.s.growth.shoot.is_some() {
+            let short_count = if m.woodland || self.s.growth.shoot.is_some() {
                 0
             } else {
                 (self.year * 5.).ceil() as usize + 1
@@ -279,6 +279,9 @@ impl Tree<'_> {
     }
 
     fn side_shoots(&self, m: &mut Mesh, base: V, end: V, key: u32, age: f32) {
+        if m.woodland {
+            return;
+        }
         let Some(profile) = self.s.growth.shoot else {
             return;
         };
@@ -333,6 +336,9 @@ impl Tree<'_> {
         let count = age.ceil() as usize;
         // The last segment is the sole elongating internode on this axis.
         for j in 0..count {
+            if m.woodland && j > 2 && j + 1 < count {
+                continue;
+            }
             let date = (b.born + (j + 1) as f32).min(self.year);
             let end = self.extension(b, date);
             let taper = |t: f32| girth * (1. - 0.83 * t / age);
@@ -411,6 +417,9 @@ impl Tree<'_> {
             let mut end = joint;
             let mut elbow = joint;
             for k in 0..since.ceil() as usize {
+                if m.woodland && k > 0 && k + 1 < since.ceil() as usize {
+                    continue;
+                }
                 let time = ((k + 1) as f32).min(since);
                 let date = born + time;
                 let (h, dia) = self.s.size(date);

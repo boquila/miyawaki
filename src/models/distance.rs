@@ -118,6 +118,19 @@ impl Proxy<'_> {
                 }
                 return;
             }
+            if m.woodland && tree && !cone {
+                let mut leaves = Random::new(seed);
+                let height = (1. - shoulder).min(if umbrella { 0.24 } else { 0.37 });
+                let extent = self.r * (0.50 + 0.50 * retain);
+                crown::<3>(
+                    m,
+                    &mut leaves,
+                    base + y * (1. - height),
+                    vec3(extent, y.y * height, extent),
+                    mix(self.leaf, self.accent, 0.2),
+                );
+                return;
+            }
             let top = base + y;
             let bottom = base
                 + y * if tree && umbrella {
@@ -162,7 +175,18 @@ impl Proxy<'_> {
             let target = base
                 + u * self.r * spread * wood.range(0.52, 0.61)
                 + y * (level + (1. - extent - level) * t);
-            let origin = base + y * (fork + if cone { t * 0.62 } else { 0. });
+            let origin = if m.woodland && tree && s.architecture == Architecture::MultiStem {
+                // Three leaders carry the crown, with side branches emerging
+                // above the root collar instead of seven poles from one point.
+                let dir = radial(self.phase + (j % 3) as f32 * TAU / 3.);
+                let joint = base + dir * self.r * 0.18 + y * (0.19 + 0.04 * (j % 3) as f32);
+                if j < 3 {
+                    limb(m, base, joint, girth * 0.78, girth * 0.56, 4, s.bark);
+                }
+                joint
+            } else {
+                base + y * (fork + if cone { t * 0.62 } else { 0. })
+            };
             // A few permanent nursery branches and the leader establish the
             // envelope. Fill gaps smoothly as later scaffold branches grow.
             let growth = if j < 3 || j == count - 1 {
@@ -203,6 +227,17 @@ impl Proxy<'_> {
                     ),
                     tint,
                 );
+                if m.woodland && tree {
+                    for k in 0..4 {
+                        let dir = radial(self.phase + k as f32 * GOLDEN + j as f32);
+                        let side = UP.cross(dir) * width * 0.31;
+                        let start = tip + dir * width * 0.46;
+                        let end = tip + dir * width * 1.07 + y * leaves.range(-0.15, 0.13);
+                        let fold = start + y * extent * 0.57;
+                        m.tri(start - side, end, fold, tint);
+                        m.tri(fold, end, start + side, shade(tint, 1.14));
+                    }
+                }
                 if s.form == Form::Weeping {
                     for k in 0..5 {
                         let edge = radial(self.phase + k as f32 * TAU / 5.) * width;

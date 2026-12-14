@@ -319,7 +319,7 @@ impl Gui {
             x,
             y + 153.,
             w,
-            r.height() - if comparing { 170. } else { 255. },
+            r.height() - if comparing { 170. } else { 215. },
         );
         let mut child = ui.new_child(UiBuilder::new().max_rect(list));
         child.set_clip_rect(list);
@@ -475,44 +475,11 @@ impl Gui {
             }
             return;
         }
-        let footer = rect(x, r.bottom() - 46., w * 0.455, 32.);
-        let paths = rect(
-            footer.right() + 6.,
-            footer.top(),
-            w - footer.width() - 6.,
-            32.,
-        );
-        let response = hit(ui, paths, "edit_paths").on_hover_text(
-            "Draw paths and ponds. Right-click a path or pond in the park to edit it directly.",
-        );
-        p.rect_filled(paths, 8, if response.hovered() { TINT } else { PALE });
-        center(&p, paths.center(), "Paths & ponds", 13.6, GREEN, true);
-        if response.clicked() {
-            self.open_ground();
-            return;
-        }
-        let open = rect(x, r.bottom() - 91., w, 39.);
-        let resp = hit(ui, open, "planner").on_hover_text("Draw areas and edit planting rules. Right-click open ground in a patch to edit it directly.");
-        p.rect_filled(open, 9, if resp.hovered() { INK } else { GREEN });
-        icon(&p, open.left_center() + vec2(23., 0.), Icon::Patch, WHITE);
-        left(
-            &p,
-            open.left_center() + vec2(44., -1.),
-            "Patch planner",
-            14.5,
-            WHITE,
-            true,
-        );
-        icon(&p, open.right_center() - vec2(21., 0.), Icon::Plus, WHITE);
-        if resp.clicked() {
-            self.open_planner();
-            return;
-        }
-
+        let footer = rect(x, r.bottom() - 49., w, 36.);
         p.line_segment(
             [
-                pos2(0., r.bottom() - 101.),
-                pos2(r.right(), r.bottom() - 101.),
+                pos2(0., r.bottom() - 61.),
+                pos2(r.right(), r.bottom() - 61.),
             ],
             Stroke::new(1., LINE),
         );
@@ -537,7 +504,7 @@ impl Gui {
         left(
             &p,
             footer.left_center() + vec2(36., -1.),
-            "Quick bed",
+            "Quick bed  ·  12 plants",
             14.5,
             GREEN,
             true,

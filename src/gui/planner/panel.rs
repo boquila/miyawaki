@@ -8,7 +8,6 @@ fn action(ui: &Ui, r: Rect, name: &str, primary: bool) -> bool {
     let response = hit(ui, r, name);
     let response = match name {
         "Site size ›" => response.on_hover_text("Resize this site while keeping the existing planting."),
-        "Paths & ponds" => response.on_hover_text("Draw or reshape paths and ponds on this site."),
         "Draw patch" => response.on_hover_text("Start a new patch with this mix. Drag a rectangle or click corners."),
         "Fill site" | "Cover site" => response.on_hover_text("Plant this mix across the site. Earlier patches remain underneath. Manual placements stay in place."),
         "Remix" => response.on_hover_text("Regenerate this patch with the same mix. This clears individual plant swaps."),
@@ -187,7 +186,7 @@ impl Gui {
             ui,
             rect(x + w - 30., y + 14., 30., 30.),
             Icon::Close,
-            "Return to asset library",
+            "Return to God view  (Esc)",
             false,
         ) {
             if !self.unfinished_patch(&ctx) {
@@ -196,26 +195,10 @@ impl Gui {
             return;
         }
         let site = self.park.site;
-        if action(
-            ui,
-            rect(x, y + 52., w * 0.5 - 3., 32.),
-            "Site size ›",
-            false,
-        ) && !self.unfinished_patch(&ctx)
+        if action(ui, rect(x, y + 52., w, 32.), "Site size ›", false)
+            && !self.unfinished_patch(&ctx)
         {
             self.open_settings();
-        }
-        if action(
-            ui,
-            rect(x + w * 0.5 + 3., y + 52., w * 0.5 - 3., 32.),
-            "Paths & ponds",
-            false,
-        ) {
-            if self.unfinished_patch(&ctx) {
-                return;
-            }
-            self.open_ground();
-            return;
         }
         let mut selected = self.planner.selected;
         let covered = self.covered_count();

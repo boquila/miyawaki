@@ -115,7 +115,7 @@ impl Tree<'_> {
             })
         };
         let mut prev = ring(root, &mut random);
-        let steps = if stem.curved { 2. } else { 1. };
+        let steps = if stem.curved && !m.woodland { 2. } else { 1. };
         for i in ((stem.emergence * steps) as i32 + 1)..=(self.year * steps).ceil() as i32 {
             let age = self.year.min(i as f32 / steps);
             let p = stem.at(age);
@@ -130,7 +130,7 @@ impl Tree<'_> {
                     1000 + index as u32 * 200
                         + ((i + i32::from(stem.curved)) * 8 + j as i32) as u32,
                 );
-                if self.year - age >= 1. {
+                if self.year - age >= 1. && (!m.woodland || p.y < self.h * 0.68) {
                     self.pattern(m, &mut pattern, face, color);
                 }
             }
@@ -180,6 +180,16 @@ impl Tree<'_> {
                 let point =
                     |u: f32, v: f32| p((x + u * w).clamp(0., 1.), (y + v * h).clamp(0., 1.));
                 let tone = mix(bark, accent, rng.range(0.52, 0.99));
+                if m.woodland {
+                    let top = point(-0.2, -0.95);
+                    let edge = point(0.94, 0.19);
+                    let base = point(-0.9, 0.62);
+                    m.tri(top, point(0.65, -0.77), edge, tone);
+                    m.tri(top, edge, base, tone);
+                    m.tri(edge, point(0.48, 0.97), base, tone);
+                    m.tri(top, base, point(-0.96, -0.28), tone);
+                    return;
+                }
                 let center = point(0., 0.);
                 let rim = [
                     point(-0.96, -0.28),

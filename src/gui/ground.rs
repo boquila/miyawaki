@@ -496,7 +496,7 @@ impl Gui {
             ui,
             rect(x + w - 30., y + 14., 30., 30.),
             Icon::Close,
-            "Return to asset library",
+            "Return to God view  (Esc)",
             false,
         ) {
             if !self.unfinished_patch(&ctx) {

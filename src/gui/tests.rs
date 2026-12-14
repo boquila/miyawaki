@@ -86,7 +86,7 @@ fn edit_then_walk() {
     assert!(t.gui.park.items.is_empty());
     t.click(730., 32.);
     assert_eq!(t.gui.park.items.len(), 1);
-    t.click(565., 32.);
+    t.click(478., 32.);
     assert!(t.gui.walking);
     let at = t.gui.person.focus;
     t.key(Key::W, true);
@@ -107,7 +107,7 @@ fn compare_and_change_season_without_editing_the_park() {
     assert_eq!(t.gui.comparison.as_ref().unwrap().ids[1], "amancay");
     t.click(715., 105.);
     assert_eq!(t.gui.season, Season::Summer);
-    t.click(461., 33.);
+    t.click(401., 33.);
     assert!(t.gui.comparison.is_none());
     assert_eq!(t.gui.year, 6.);
     assert!(t.gui.park.items.is_empty());
@@ -137,7 +137,7 @@ fn objects_patch_and_timeline() {
 #[test]
 fn patch_drawing_rules_history_and_study() {
     let mut t = Harness::new();
-    t.click(120., 697.);
+    t.click(545., 32.);
     assert!(t.gui.planner.active);
     t.click(86., 698.);
     assert!(t.gui.planner.drawing);
@@ -190,7 +190,7 @@ fn patch_drawing_rules_history_and_study() {
 fn example_and_fill_site() {
     let mut t = Harness::new();
     t.gui.scenario(scenarios::Example::Reserve).unwrap();
-    t.click(100., 693.);
+    t.click(545., 32.);
     assert_eq!(t.gui.park.site, Site::LARGE);
     assert_eq!(t.gui.park.patches.len(), 5);
     let n = t.gui.plan.plants.len();
@@ -204,7 +204,7 @@ fn example_and_fill_site() {
     t.click(482., 292.);
     assert!(!t.gui.planner.active);
     assert_eq!(t.gui.god.zoom, 1.);
-    t.click(565., 32.);
+    t.click(478., 32.);
     assert!(t.gui.walking);
     assert_eq!(t.gui.person.focus.x, t.gui.god.focus.x);
 }
@@ -236,7 +236,7 @@ impl eframe::Storage for Memory {
 #[test]
 fn patch_move_copy_and_persistence() {
     let mut t = Harness::new();
-    t.click(120., 697.);
+    t.click(545., 32.);
     t.click(86., 698.);
     let drag = |t: &mut Harness, a: Pos2, b: Pos2| {
         t.pointer(a.x, a.y, true);
@@ -271,7 +271,7 @@ fn patch_move_copy_and_persistence() {
 #[test]
 fn patch_template_and_weight_controls() {
     let mut t = Harness::new();
-    t.click(125., 697.);
+    t.click(545., 32.);
     t.click(211., 699.);
     assert_eq!(t.gui.park.patches[0].recipe.mix.len(), 9);
     t.click(240., 413.);
@@ -422,9 +422,9 @@ fn scale_tools_snap_and_never_edit_the_design() {
     t.key(Key::Escape, true);
     t.key(Key::Escape, false);
     assert!(t.gui.scale.ruler.is_none());
-    t.click(565., 32.);
+    t.click(478., 32.);
     assert!(t.gui.walking && t.gui.scale.people.is_some());
-    t.click(63., 99.);
+    t.click(177., 99.);
     assert!(t.gui.scale.people.is_none());
     assert_eq!(t.gui.history.undo.len(), edits);
     assert_eq!(t.gui.park, p);
@@ -520,7 +520,7 @@ fn gallery_opens_every_design_in_the_same_editor() {
                         .iter()
                         .filter(|p| g.catalog.plants[p.species].id == "arrayan")
                         .count();
-                    assert!(total > 20000 && arrayanes * 5 >= total * 3);
+                    assert!(total > 20000 && (total / 3..total / 2).contains(&arrayanes));
                 } else {
                     assert!(park.items.len() > 100);
                 }
@@ -983,7 +983,7 @@ fn draft_undo_and_switching_tools_keep_committed_work() {
     let mut t = Harness::new();
     t.gui.god.yaw = 0.46;
     t.gui.god.zoom = 1.3;
-    t.click(120., 697.);
+    t.click(545., 32.);
     t.click(75., 695.);
     t.click(482., 229.);
     t.click(740., 251.);
@@ -994,7 +994,7 @@ fn draft_undo_and_switching_tools_keep_committed_work() {
     assert_eq!(t.gui.planner.points.len(), 1);
     t.click(770., 32.);
     assert_eq!(t.gui.planner.points, points);
-    t.click(563., 31.);
+    t.click(478., 32.);
     t.click(396., 738.);
     t.click(244., 94.);
     t.click(76., 698.);
@@ -1032,7 +1032,7 @@ fn care_selection_is_safe_to_inspect() {
 #[test]
 fn insert_and_remove_corners_with_the_mouse() {
     let mut t = Harness::new();
-    t.click(120., 697.);
+    t.click(545., 32.);
     t.click(75., 695.);
     t.pointer(482., 229., true);
     t.frame(vec![Event::PointerMoved(pos2(740., 466.))]);
@@ -1088,7 +1088,7 @@ fn damaged_autosaves_survive_replacement_and_restart() {
 #[test]
 fn reopen_unfinished_outline_then_cancel() {
     let mut t = Harness::new();
-    t.click(120., 697.);
+    t.click(545., 32.);
     t.click(75., 695.);
     t.click(482., 229.);
     t.click(740., 251.);
@@ -1153,7 +1153,7 @@ fn edit_every_scenario_with_the_same_controls_and_reopen_it() {
         t.gui.scenario(example).unwrap();
         t.frame(vec![]);
         let original = t.gui.park.clone();
-        t.click(199., 738.);
+        t.click(635., 32.);
         assert!(t.gui.ground.active);
         t.key(Key::Delete, true);
         t.key(Key::Delete, false);
@@ -1398,4 +1398,67 @@ fn map_shortcuts_select_visible_boardwalk_pond_or_patch_without_editing() {
         assert!(!t.gui.ground.active && !t.gui.planner.active);
         assert_eq!(t.gui.god.tilt, camera.tilt);
     }
+}
+
+#[test]
+fn mode_tabs_restore_camera_and_clear_a_live_ruler() {
+    let mut t = Harness::new();
+    t.gui.god.yaw = 0.32;
+    t.gui.god.zoom = 1.63;
+    t.click(349., 147.);
+    t.modifiers = Modifiers::ALT;
+    t.click(600., 390.);
+    t.modifiers = Modifiers::NONE;
+    assert!(t.gui.scale.ruler.is_some());
+    t.click(478., 32.);
+    assert!(t.gui.walking && t.gui.scale.ruler.is_none());
+    let start = t.gui.person.focus;
+    t.key(Key::W, true);
+    t.key(Key::W, false);
+    assert_ne!(t.gui.person.focus, start);
+    t.click(545., 32.);
+    assert!(t.gui.planner.active && !t.gui.walking && !t.gui.ground.active);
+    t.click(635., 32.);
+    assert!(t.gui.ground.active && !t.gui.walking && !t.gui.planner.active);
+    t.click(545., 32.);
+    assert!(t.gui.planner.active && !t.gui.ground.active);
+    t.click(401., 32.);
+    assert!(!t.gui.walking && !t.gui.planner.active && !t.gui.ground.active);
+    assert_eq!(t.gui.god.yaw, 0.32);
+    assert_eq!(t.gui.god.zoom, 1.63);
+}
+
+#[test]
+fn dimensions_preview_and_pin_track_the_rendered_year() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("arrayan", 0., 0., 0.);
+    park.add("quillay", 5., 0., 0.);
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    let r = rect(276., 66., 748., 606.);
+    t.click(349., 147.);
+    let at = t.gui.god.screen(r, glam::Vec3::ZERO);
+    let g = &t.gui;
+    assert_eq!(g.height_target(g.god, r, Some(at)).unwrap().1.id, "arrayan");
+    assert!(g.selected.is_none());
+    t.click(at.x, at.y);
+    let g = &t.gui;
+    let pinned = |gui: &Gui| {
+        gui.height_target(gui.god, r, None)
+            .unwrap()
+            .1
+            .size(gui.scene.year)
+            .0
+    };
+    let first = pinned(g);
+    let second = g.god.screen(r, park.items[1].center());
+    assert_eq!(
+        g.height_target(g.god, r, Some(second)).unwrap().1.id,
+        "quillay"
+    );
+    assert_eq!(g.selected, Some(0));
+    t.click(976., 712.);
+    assert!(pinned(&t.gui) > first);
+    assert_eq!(park, t.gui.park);
 }

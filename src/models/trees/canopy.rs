@@ -31,6 +31,38 @@ impl Tree<'_> {
             .min((self.h * 0.978 - center.y).max(self.h * 0.012));
         let width = (self.r * 1.013 - center.with_y(0.).length()).max(self.r * 0.045);
         let size = radius.with_y(limited).min(V::new(width, limited, width)) * fullness.sqrt();
+        // Preserve the seeded leader and every scaffold branch in a walking
+        // stand. Represent a spray with a folded outer fan and a leafy core.
+        if m.woodland {
+            if fullness > 0. {
+                crown::<4>(m, &mut rng, center, size * 0.70, color);
+                for i in 0..6 {
+                    let dir = radial(angle + i as f32 * super::GOLDEN_ANGLE);
+                    let tip = center + (dir * 0.88 + V::Y * rng.range(-0.74, 0.82)) * size;
+                    let side = V::Y.cross(dir) * size.x * 0.27;
+                    let a = center.lerp(tip, 0.55);
+                    let light = shade(color, rng.range(0.94, 1.26));
+                    m.tri(a - side, tip, a + V::Y * size.y * 0.25, light);
+                    m.tri(a + side, a + V::Y * size.y * 0.25, tip, color);
+                    if i % 2 == 1 {
+                        continue;
+                    }
+                    let edge = tip + dir * size.x * 0.14;
+                    let blade = V::Y * size.y * 0.09;
+                    m.tri(tip - blade, edge + side * 0.60, tip + blade, light);
+                    m.tri(tip + blade, edge - side * 0.60, tip - blade, color);
+                }
+            }
+            if let Some(petals) = self.bloom
+                && rng.range(0., 1.) < 0.42
+            {
+                let edge = radial(angle);
+                let pt = center + edge * radius.x * 0.83;
+                let half = V::Y.cross(edge) * radius.x * 0.13;
+                m.tri(pt - half, pt + half, pt + V::Y * radius.y * 0.16, petals);
+            }
+            return;
+        }
         if fullness > 0. {
             let core = if s.leaf_shape == LeafShape::Compound {
                 0.82

@@ -109,6 +109,7 @@ pub enum Icon {
     Trash,
     Copy,
     Patch,
+    Path,
     Help,
     Tree,
 }
@@ -126,6 +127,17 @@ pub fn icon(p: &Painter, at: Pos2, i: Icon, c: Color32) {
     };
     use Icon::*;
     match i {
+        Path => {
+            path(&[
+                (-8., 8.),
+                (-7., 4.),
+                (-3., 1.),
+                (2., -2.),
+                (3., -5.),
+                (2., -8.),
+            ]);
+            path(&[(1., 8.), (2., 5.), (6., 1.), (7., -3.), (5., -8.)]);
+        }
         Camera => {
             path(&[
                 (-8., -4.),

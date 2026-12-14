@@ -1,6 +1,88 @@
 use super::*;
 
 impl Gui {
+    fn mode_tabs(&mut self, ui: &Ui, w: f32) {
+        let p = ui.painter();
+        let wide = w >= 1190.;
+        let widths = if wide {
+            [106., 86., 143., 148.]
+        } else {
+            [77., 54., 72., if w >= 1010. { 102. } else { 56. }]
+        };
+        let width = widths.iter().sum::<f32>() + 8.;
+        let mut x = ((w - width) * 0.5).max(371.).min(w - 318. - width);
+        p.rect_filled(rect(x, 12., width, 42.), 11, PALE);
+        x += 4.;
+        let modes = [
+            (
+                Icon::God,
+                "God view",
+                "Return to the 3D design and asset library",
+            ),
+            (Icon::Walk, "Walk", "Walk through the park at eye level"),
+            (
+                Icon::Patch,
+                if wide { "Patch planner" } else { "Patches" },
+                "Patch planner · Draw areas and edit planting rules",
+            ),
+            (
+                Icon::Path,
+                if w >= 1010. { "Paths & ponds" } else { "Paths" },
+                "Draw or reshape paths and ponds",
+            ),
+        ];
+        let current = if self.comparison.is_some() {
+            None
+        } else if self.ground.active {
+            Some(Icon::Path)
+        } else if self.planner.active {
+            Some(Icon::Patch)
+        } else if self.walking {
+            Some(Icon::Walk)
+        } else {
+            Some(Icon::God)
+        };
+        for ((ico, label, hint), width) in modes.into_iter().zip(widths) {
+            let b = rect(x, 16., width, 34.);
+            x += width;
+            let response = hit(ui, b, ("mode", label)).on_hover_text(hint);
+            let active = current == Some(ico);
+            if active {
+                p.rect_filled(b, 8, GREEN);
+            } else if response.hovered() {
+                p.rect_filled(b, 8, TINT);
+            }
+            let color = if active { WHITE } else { INK };
+            if wide {
+                icon(p, b.left_center() + vec2(19., 0.), ico, color);
+            }
+            center(
+                p,
+                b.center() + vec2(if wide { 12. } else { 0. }, -0.7),
+                label,
+                if wide { 14. } else { 13. },
+                color,
+                true,
+            );
+            if response.clicked() && (!active || self.care.open) && !self.unfinished_patch(ui.ctx())
+            {
+                match ico {
+                    Icon::Patch => {
+                        self.change_view(false);
+                        self.open_planner();
+                    }
+                    Icon::Path => {
+                        self.care.close();
+                        self.open_ground();
+                    }
+                    Icon::God if self.comparison.is_some() => self.comparison = None,
+                    _ => self.change_view(ico == Icon::Walk),
+                }
+                ui.ctx().request_repaint();
+            }
+        }
+    }
+
     pub(super) fn header(&mut self, ui: &Ui, w: f32) {
         let p = ui.painter();
         logo(p, pos2(36., 34.));
@@ -36,34 +118,7 @@ impl Gui {
         if resp.clicked() && !self.unfinished_patch(ui.ctx()) {
             self.open_settings();
         }
-        let switch = rect(w * 0.5 - 106., 12., 212., 42.);
-        p.rect_filled(switch, 11, PALE);
-        for (walk, text, ico) in [(false, "God view", Icon::God), (true, "Walk", Icon::Walk)] {
-            let area = rect(
-                switch.left() + 4. + if walk { 109. } else { 0. },
-                16.,
-                if walk { 95. } else { 109. },
-                34.,
-            );
-            let active = self.walking == walk
-                && self.comparison.is_none()
-                && !self.planner.active
-                && !self.ground.active;
-            let response = hit(ui, area, text);
-            let col = if active { GREEN } else { MUTED };
-            if active {
-                p.rect(area, 8, WHITE, Stroke::new(1., LINE), StrokeKind::Inside);
-            }
-            icon(p, area.left_center() + vec2(21., 0.), ico, col);
-            left(p, area.left_center() + vec2(38., -1.), text, 14., col, true);
-            if response.clicked() && !active && !self.unfinished_patch(ui.ctx()) {
-                if !walk && self.comparison.is_some() {
-                    self.comparison = None;
-                } else {
-                    self.change_view(walk);
-                }
-            }
-        }
+        self.mode_tabs(ui, w);
         let x = w - 312.;
         for (redo, i, tip) in [(false, Icon::Undo, "Undo"), (true, Icon::Redo, "Redo")] {
             let button = rect(x + if redo { 40. } else { 0. }, 15., 36., 36.);
@@ -280,7 +335,7 @@ impl Gui {
                 &[
                     (
                         "Start",
-                        "Choose New park for a blank site or Scenarios for an example. Click the park name to resize it.",
+                        "Use the top tabs to switch modes. Choose God view to return to the asset library. Click the park name to resize it.",
                     ),
                     (
                         "Place",
@@ -296,7 +351,7 @@ impl Gui {
                     ),
                     (
                         "Measure",
-                        "Turn on Dimensions and Alt-click two points. Esc clears the ruler.",
+                        "Turn on Dimensions and hover for plant height. Alt-click two points to measure distance. Esc clears the ruler.",
                     ),
                 ],
             ),

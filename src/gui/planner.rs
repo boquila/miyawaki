@@ -626,7 +626,7 @@ mod tests {
 
     fn planner() -> Harness {
         let mut t = Harness::new();
-        t.click(120., 697.);
+        t.click(545., 32.);
         t.click(195., 698.);
         assert_eq!(t.gui.planner.selected, Some(0));
         t
@@ -642,7 +642,7 @@ mod tests {
         t.frame(vec![Event::Text("5".into())]);
         assert_eq!(t.gui.planner.recipe.density, 0.35);
         assert_eq!(t.gui.park, original);
-        t.click(565., 32.);
+        t.click(478., 32.);
         assert!(t.gui.walking);
         assert_eq!(t.gui.park.patches[0].recipe.density, 0.35);
         assert_eq!(t.gui.history.undo.len(), steps + 1);

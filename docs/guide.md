@@ -8,6 +8,8 @@ Design a native Chilean park from a 24 × 18 m garden to a 100 ha landscape. Ins
 
 Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder next to it. From a source checkout, use `cargo run --release` with stable Rust and a desktop OpenGL 3.3 driver. The app works offline. Click **?** for [help with the current tool](../assets/screenshots/help.png).
 
+The top row groups **God view**, **Walk**, **Patch planner** and **Paths & ponds**. The green tab marks the current mode. On narrow windows the last two labels shorten to **Patches** and **Paths**. Choose **God view** to return to the asset library and the previous overhead camera. Finish or cancel an unfinished outline before switching modes.
+
 1. Choose [New park](../assets/screenshots/new.png) for a blank site at year 0, or **Scenarios** to load an example. Click the park name or the site size above the map to rename or resize it. Choose **Apply changes** to keep your edits.
 2. Choose a plant or **Objects → Park bench**, then click the ground. **Ctrl+F** focuses the library search. Type a name, trait, season or mix. Use the arrow keys to highlight a result and press **Enter** to choose it. Click again on the ground to place another. **R** rotates the preview. [Done](../assets/screenshots/placing.png) selects the last individual you placed. Right-click or press **Esc** to finish without selecting.
 3. [Select a plant](../assets/screenshots/inspect.png) to view its dimensions. Hover on its chart for height, spread and the source. Drag on the chart to change the year. **Study** opens a close-up. Drag a selected manual placement to move it. **Ctrl-drag** a plant or bench to place a copy. Copying a patch plant leaves the patch intact and makes an independent placement. **R** rotates it by 45°, **Ctrl+D** lets you place a copy and **Delete** removes it.
@@ -30,13 +32,13 @@ Each card opens an editable copy in **God view**. Try **Parque Nativo** for the 
 | [Laguna del Sur](../assets/screenshots/lagoon.png) | Follow the oval path past the reeds and nalcas. Try the shoreline from the benches. |
 | [Plaza del Sol](../assets/screenshots/plaza.png) | Four approaches meet at a circular palm court. Compare the autumn canopy with winter. |
 | [Bosque de Bolsillo](../assets/screenshots/pocket.png) | Follow a timber boardwalk between six editable planting patches. The Miyawaki setup starts on. Try restoring the sparse layout. |
-| [Parque Los Arrayanes](../assets/screenshots/arrayanes.png) | Explore 80 ha of arrayán groves around two lakes in autumn of year 16. Choose [Walk](../assets/screenshots/arrayanes-walk.png) to start on the central boardwalk. Edit the groves and clearings in **Patch planner**. |
+| [Parque Los Arrayanes](../assets/screenshots/arrayanes.png) | Explore 80 ha in autumn of year 16. The arrayán groves around two lakes give way to roble, raulí, coigüe and ulmo in the outer woods. Choose [Walk](../assets/screenshots/arrayanes-walk.png) to start on the central boardwalk. Edit the groves and clearings in **Patch planner**. |
 
 Use **Save** for a separate JSON file. After switching designs, **Ctrl+Z** brings back the previous park, camera, figures, year, season and planning view. Undoing an ordinary edit keeps your current viewpoint. The gallery reads the same design format as **Open**. Edit a JSON file in `data/scenarios` such as [native.json](../data/scenarios/native.json), or [reserva-central.json](../data/reserva-central.json), to change what a card loads. The optional `view` object sets `yaw` and `tilt` in radians and `people` as a boolean. Card thumbnails are snapshots.
 
 ## Draw paths and ponds
 
-In God view, right-click a visible path or pond to open it for editing. To draw a new one, choose **Paths & ponds** at the bottom of the library or in Patch planner. Click a shape on the map or in the list. Choose gravel, stone or timber for a path and set its width. Use **Closed loop** to join the ends. Switch between straight segments and smooth curves.
+In God view, right-click a visible path or pond to open it for editing. To draw a new one, choose **Paths & ponds** above the park. Click a shape on the map or in the list. Choose gravel, stone or timber for a path and set its width. Use **Closed loop** to join the ends. Switch between straight segments and smooth curves.
 
 ![Editing the lakeside path](../assets/screenshots/paths.png)
 
@@ -59,9 +61,9 @@ The replacement keeps its location, orientation and seed. The inspector updates 
 
 ## Measure the park
 
-Find **Dimensions** and **People** below the plant count. Some scenarios start with figures visible. Both tools leave the planting list and undo history alone.
+Find **Dimensions** and **People** at the top left of the park in God view and Walk. Some scenarios start with figures visible. Both tools leave the planting list and undo history alone.
 
-- **Dimensions** shows site lengths and a scale bar. Select a plant or bench to see height, width and distances from its centre to the nearer boundary on each axis. Tree width follows the current viewing angle, so orbit to check clearance in another direction. Zoom in to reveal short dimensions. Patch planner adds lengths to the active boundary.
+- **Dimensions** lets you hover over an individual plant or a patch plant to see its name and estimated height at the displayed age. In God view, click to keep the measurement and move the timeline to see growth. Hover another plant to check its height, then move away to return to the selection. God view also shows site lengths and a scale bar. Select a plant or bench to see width and distances from its centre to the nearer boundary on each axis. Tree width follows the current viewing angle, so orbit to check clearance in another direction. Zoom in to reveal short dimensions. Patch planner adds lengths to the active boundary.
 - Hold **Alt** and click two ground points to measure horizontal distance. The ruler snaps to manual object centres, site corners and patch vertices within ten screen points. Press **Esc** to clear. The plane is flat. Allow for slopes and real survey tolerances before setting out a site.
 - **People** places two stationary figures mid-stride near the view centre or selected object. In Walk, they appear ahead of you. Toggle off and back on to place them elsewhere. The adult is 1.70 m tall. The child is 1.22 m, rounded from the [WHO height reference for boys at age seven](https://www.who.int/docs/default-source/child-growth/growth-reference-5-19-years/height-for-age-%285-19-years%29/hfa-boys-5-19years-z.pdf#page=1). Figures appear in the rendered PNG if enabled. Dimension lines stay in the editor.
 

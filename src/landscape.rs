@@ -11,6 +11,7 @@ use glam::{Vec3, vec3};
 use std::sync::Arc;
 
 mod builder;
+pub(crate) mod walk;
 pub use builder::Builder;
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -85,10 +86,11 @@ struct Layout {
     sampled: bool,
     plants: Arc<Vec<Plant>>,
     details: Vec<Detail>,
+    bands: Vec<walk::Bands>,
 }
 
 impl Layout {
-    fn new(plan: &Plan, cat: &Catalog, scope: Scope) -> Self {
+    fn new(plan: &Plan, cat: &Catalog, scope: Scope, park: &crate::park::Park) -> Self {
         let mut visible: Vec<_> = plan
             .plants
             .iter()
@@ -98,7 +100,14 @@ impl Layout {
                 (scope.radius == 0. || d <= scope.radius.powi(2)).then_some((d, *plant))
             })
             .collect();
-        let detailed = if scope.walk || scope.radius <= 64. {
+        let bands: Vec<_> = park
+            .patches
+            .iter()
+            .map(|p| walk::Bands::patch(p.recipe.density, scope.laptop))
+            .collect();
+        let detailed = if scope.walk {
+            if scope.laptop { 39 } else { 75 }
+        } else if scope.radius <= 64. {
             if scope.laptop { 20 } else { 165 }
         } else {
             0
@@ -134,15 +143,20 @@ impl Layout {
         let mut sampled = false;
         for (index, (d, plant)) in visible.into_iter().enumerate() {
             let close = (!scope.laptop && scope.radius == 0.)
-                || (index < detailed && (!scope.walk || d < 12. * 12.));
-            let mid = index < medium && (!scope.walk || d < 34. * 34.);
+                || (index < detailed
+                    && (!scope.walk || d < (bands[plant.patch].near + walk::PAD).powi(2)));
+            let mid =
+                index < medium && (!scope.walk || d < (bands[plant.patch].mid + walk::PAD).powi(2));
             if !mid && !close && (plant.seed as f32 / u32::MAX as f32) > fractions[plant.patch] {
                 sampled = true;
                 continue;
             }
             let detail = if close {
                 Detail::Full(
-                    scope.near && !scope.laptop && budget.take(cat.plants[plant.species].group, d),
+                    scope.near
+                        && !scope.laptop
+                        && !scope.walk
+                        && budget.take(cat.plants[plant.species].group, d),
                 )
             } else {
                 Detail::Proxy(mid)
@@ -155,6 +169,7 @@ impl Layout {
             sampled,
             plants: Arc::new(plants),
             details,
+            bands,
         }
     }
 
@@ -197,6 +212,7 @@ impl Layout {
                 }
                 level => level,
             };
+            mesh.woodland = scope.walk;
             match detail {
                 Detail::Full(close) => {
                     mesh.close = close;

@@ -291,7 +291,7 @@ impl Gui {
         if let Some((example, _, _, _)) = scenarios::EXAMPLES
             .iter()
             .find(|(_, id, _, _)| *id == view.strip_prefix("walk:").unwrap_or(&view))
-            && app.capture.is_some()
+            && (app.capture.is_some() || app.profile.is_some())
         {
             app.scenario(*example).expect("invalid scenario");
             if view.starts_with("walk:") {
@@ -348,6 +348,7 @@ impl Gui {
             app.help = true;
         }
         if view == "dimensions" {
+            app.selected = app.park.items.iter().rposition(|i| i.id == "arrayan");
             app.scale.dimensions = true;
             app.set_people();
         }
@@ -459,6 +460,7 @@ impl Gui {
         self.swap = None;
     }
     fn change_view(&mut self, walk: bool) {
+        self.scale.ruler = None;
         self.cancel();
         self.care.close();
         let departure = self.god;

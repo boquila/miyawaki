@@ -109,8 +109,10 @@ Remove-Item Env:MIYAWAKI_VIEW
 The local graphics preference lives under the park name. Auto starts at Detail. If 12 of 20 consecutive motion intervals exceed 22 ms it switches to Laptop until restart. This avoids changing the crown detail back and forth during a walk. To override the choice, select either mode directly.
 
 - Laptop draws into a 1024² shadow map with one filtered comparison per fragment. Detail uses 2048² and nine comparisons. Both draw sky behind the opaque geometry and reuse the shadow map while the geometry is unchanged.
-- In a dense walking view Laptop reserves up to 20 regular patch models and uses simpler geometry for the rest. Detail allows 165, with individually cut leaves on selected nearby plants. The far sampling budget is about 14,000 versus 40,000 instances. Patch counts and exports of planting coordinates always include all positions.
-- In parks with more than 32 hand-placed items, Laptop reserves regular models for up to 24 trees, 12 shrubs and 24 flowers within range. Every manual placement keeps an individual pick target. Benches keep their complete geometry.
+- Walk keeps a 100 m neighbourhood ready to turn in any direction. The camera and sun each test the actual bounds of each model against their own viewing volume. Geometry behind the visitor can still cast a shadow. This is frustum culling. The depth buffer handles objects hidden by nearer plants.
+- At eye level the renderer changes detail continuously with distance, using complementary sample coverage on multisampled displays and a fixed screen pattern otherwise. The branch layout, leader counts, seasonal timing and bark markings inform the foreground tree. Individual twigs and leaf sprays are simplified for large stands. Patch density sets the transition distances. Laptop limits foreground and middle patch models to the nearest 39 and 460. Detail allows 75 and 1,200. The far sampling budgets are about 14,000 and 40,000. Exported inventories include all positions.
+- Walk requests a new neighbourhood after 2.25 m of travel, with 3 m of overlap around transitions. The worker checks which vertex runs match the previous snapshot byte for byte. When enough geometry matches, the driver copies those ranges directly between GPU buffers and the CPU sends only the gaps. A different resident scene falls back to a complete upload.
+- On larger sites, Walk also simplifies hand-placed plants with a separate budget for each vegetation layer. Benches keep their complete geometry. Open a plant study for the full model.
 - At playback speed the camera can move at display rate while geometry advances in steps of 1/30 or 1/60 of a simulated year. This limits the rate to approximately 25 or 50 geometry uploads per second at normal playback speed. Camera changes, edits and the final exact age can require separate updates. Clean PNG exports use Detail in both modes.
 
 ## Repeat the native test
@@ -132,6 +134,31 @@ Remove-Item Env:MIYAWAKI_VIEW, Env:MIYAWAKI_GRAPHICS, Env:MIYAWAKI_PROFILE
 The test requests vsync off and leaves autosave untouched. It first moves the camera, then advances the requested age on every frame during motion to stress geometry updates. Each phase discards 20 warm-up frames and records 100. `interval_ms` measures wall time between UI calls, including OS scheduling. `ui_ms` covers UI submission. `changed` indicates a new mesh was submitted. Check it alongside the displayed year to distinguish smooth camera movement from growth throughput.
 
 For a separate synchronized draw test set `MIYAWAKI_SYNC_GL=1` in the environment. This shortens each phase to 40 frames, discards six and records 34. In this mode only, `park_ms` measures the park draw callback with forced GL completion, including uploads and shadow generation when present. Its value is zero during the ordinary test. The additional waits change pacing. Use the ordinary run for interactive frame intervals.
+
+## Large park walk
+
+Set these variables for a 48 m walk with a slow turn through the central boardwalk and into the trees. The route holds the scenario at year 16 in autumn. It overrides the default two phases and records 400 frames after 80 warm-up frames. Set `MIYAWAKI_TRAVERSE` to `quick` to take longer steps over the same distance and record 100 frames. The `submitted` column counts vertices sent to the main park pass after culling. It excludes the separate sun pass and interface.
+
+```powershell
+$env:MIYAWAKI_VIEW = 'walk:arrayanes'
+$env:MIYAWAKI_TRAVERSE = '1'
+$env:MIYAWAKI_SYNC_GL = '1'
+$env:MIYAWAKI_GRAPHICS = 'detail'
+$env:MIYAWAKI_PROFILE = "boardwalk-$([guid]::NewGuid()).csv"
+& .\target\release\miyawaki.exe | Out-Null
+Remove-Item Env:MIYAWAKI_VIEW, Env:MIYAWAKI_TRAVERSE, Env:MIYAWAKI_SYNC_GL, Env:MIYAWAKI_GRAPHICS, Env:MIYAWAKI_PROFILE
+```
+
+Local release measurements on Windows used the same revised plant mix in both builds. The preceding renderer had the same route instrumentation. The test environment delivered UI callbacks about 111 ms apart even for a static scene, so these numbers describe synchronized park drawing only. Display frame rates require an interactive test. Laptop is a graphics preset measured on the same machine.
+
+| Preset and renderer | Median vertices submitted | Median draw | 99th percentile | Median on a scene refresh | Refreshes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Detail before | 7,759,542 | 7.42 ms | 89.09 ms | 81.75 ms | 24 |
+| Detail after | 472,410 | 0.39 ms | 13.74 ms | 11.29 ms | 17 |
+| Laptop before | 2,921,886 | 3.03 ms | 30.58 ms | 26.80 ms | 24 |
+| Laptop after | 333,876 | 0.30 ms | 6.83 ms | 6.62 ms | 17 |
+
+Moving between neighbourhoods still costs more than turning in place. A new shadow map, geometry transfers, and driver synchronisation contribute to these peaks. A very dense bed can exhaust the local detail budget before its transition ends.
 
 ## Behavior and limits
 
