@@ -851,21 +851,19 @@ impl Gui {
                     .unwrap_or("Illustrative growth estimates");
                 graph_hit.on_hover_text(format!(
                     "Year {yr}    Height {height:.2} m    Open spread {spread:.2} m\n{source}{}",
-                    if yr > s.supplied_year as f32 {
-                        "\nExtrapolated from the final supplied increments."
-                    } else {
-                        ""
-                    }
+                    s.projection_label(yr)
+                        .map_or_else(String::new, |label| format!(
+                            "\n{label} from the last annual gain."
+                        ))
                 ));
             }
             left(
                 p,
                 pos2(x + 16., y + 173.),
-                if self.scene.year > s.supplied_year as f32 {
-                    "Projected  ·  0–20 yr"
-                } else {
-                    "Est. height   ·   Years 0–20"
-                },
+                s.projection_label(self.scene.year).map_or_else(
+                    || "Est. height   ·   Years 0–20".to_owned(),
+                    |label| format!("{label}  ·  0–20 yr"),
+                ),
                 12.,
                 MUTED,
                 false,

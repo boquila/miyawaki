@@ -176,6 +176,7 @@ pub(super) fn grass(
     let rush = s.inflorescence == Head::Rush;
     let plume = s.inflorescence == Head::Plume;
     let awned = s.inflorescence == Head::Awned;
+    let panicle = s.inflorescence == Head::Panicle;
     let y = UP * h * (0.35 + leafiness * 0.65);
     let count = (64. * s.crown_density).clamp(12., 114.) as usize;
     for i in 0..count {
@@ -250,6 +251,8 @@ pub(super) fn grass(
             0.31
         } else if awned {
             0.25
+        } else if panicle {
+            0.21
         } else {
             0.16
         };
@@ -270,6 +273,27 @@ pub(super) fn grass(
                 let d = radial(phase + j as f32 * 1.2);
                 let end = base + d * w * 0.1 + y * (0.059 + j as f32 * 0.01);
                 bud(m, base, end, w * 0.041, c);
+            }
+        } else if panicle {
+            // Open, lance-shaped panicle with solitary, stalked spikelets.
+            limb(m, base, tip, w * 0.008, w * 0.002, 3, c);
+            let n = s.flowers_per_cluster.unwrap_or(7).clamp(2, 14);
+            for j in 0..n {
+                let u = j as f32 / (n - 1) as f32;
+                let d = radial(phase + j as f32 * GOLDEN_ANGLE);
+                let spread = d * w * (0.12 + 0.26 * u) * (1. - u);
+                let root = base.lerp(tip, u * 0.64);
+                let joint = base.lerp(tip, 0.22 + u * 0.66) + spread;
+                let end = base.lerp(tip, 0.34 + u * 0.66) + spread * 1.12;
+                let edge = UP.cross(d) * w * 0.005;
+                m.quad(
+                    root - edge,
+                    root + edge,
+                    joint + edge,
+                    joint - edge,
+                    s.foliage,
+                );
+                bud(m, joint, end, w * 0.016, c);
             }
         } else if awned {
             // An open panicle with fine, bent awns diverging beyond the grain.
@@ -503,6 +527,26 @@ mod tests {
         s.flowers_per_cluster = Some(2);
         assert!(panicle != vertices(&s, bloom));
         assert!(foliage == vertices(&s, None));
+    }
+
+    #[test]
+    fn coiron_has_stalked_spikelets_only_in_summer() {
+        use crate::catalog::Season;
+        let catalog = Catalog::embedded();
+        let mut s = catalog.get("coiron").unwrap().clone();
+        assert_eq!(s.inflorescence, Head::Panicle);
+        let render = |s: &Species, season| {
+            let mut mesh = Mesh::new(season);
+            crate::models::plant(&mut mesh, s, 8., 87);
+            mesh.vertices
+        };
+        let summer = render(&s, Season::Summer);
+        let winter = render(&s, Season::Winter);
+        s.flowers_per_cluster = Some(2);
+        assert!(summer.len() > render(&s, Season::Summer).len());
+        assert!(winter == render(&s, Season::Winter));
+        s.inflorescence = Head::Spike;
+        assert!(summer != render(&s, Season::Summer));
     }
 
     #[test]

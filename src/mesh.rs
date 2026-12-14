@@ -452,7 +452,10 @@ pub fn fruit_view(f: &crate::catalog::Fruit) -> egui::ColorImage {
         &mut m,
         f,
         Vec3::ZERO,
-        if f.shape == crate::catalog::FruitShape::Pod {
+        if matches!(
+            f.shape,
+            crate::catalog::FruitShape::Pod | crate::catalog::FruitShape::Follicle
+        ) {
             vec3(0.34, -0.98, 0.07)
         } else {
             vec3(0.24, -0.65, 0.86)

@@ -397,10 +397,8 @@ impl Gui {
                     pos2(x, base - 73.),
                     if study.blind {
                         "Estimated height"
-                    } else if self.year > s.supplied_year as f32 {
-                        "Extrapolated"
                     } else {
-                        "Drag to set year"
+                        s.projection_label(self.year).unwrap_or("Drag to set year")
                     },
                     13.,
                     MUTED,

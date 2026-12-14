@@ -83,7 +83,7 @@ pub(in super::super) fn shrub(
             + UP.cross(axis) * spread * rng.range(-0.091, 0.091)
             + y * if s.architecture == Open { 0.10 } else { 0.018 };
         limb(m, joint, elbow, w * 0.82, w * 0.58, 4, s.bark);
-        limb(m, elbow, end, w * 0.59, w * 0.14, 3, s.bark);
+        limb(m, elbow, end, w * 0.59, w * 0.14, 3, s.twig_color());
         for j in 0..3 {
             let mut rng = cohorts.random(16 + 3 * i + j);
             let delay = match j {
@@ -139,7 +139,15 @@ pub(in super::super) fn shrub(
                     point += radial(a) * r * 0.31;
                 }
                 let radius = w * branch.sqrt();
-                limb(m, origin, point, radius * 0.48, radius * 0.11, 3, s.bark);
+                limb(
+                    m,
+                    origin,
+                    point,
+                    radius * 0.48,
+                    radius * 0.11,
+                    3,
+                    s.twig_color(),
+                );
             }
             let seed = rng.range(1., 1e8) as u32;
             let mut local = Random::new(seed);
@@ -227,7 +235,15 @@ pub(in super::super) fn shrub(
                             LeafShape::Linear | LeafShape::Needle => 0.26,
                             _ => 1.,
                         };
-                    crate::models::leaves::blade(m, s, b, tip, width, c);
+                    let root = if let Some(color) = s.petiole {
+                        let joint = b.lerp(tip, 0.2);
+                        let girth = width.length() * 0.047;
+                        limb(m, b, joint, girth, girth * 0.8, 3, color);
+                        joint
+                    } else {
+                        b
+                    };
+                    crate::models::leaves::blade(m, s, root, tip, width, c);
                     continue;
                 }
                 leaf(m, s.leaf_shape, b, tip, width, c);

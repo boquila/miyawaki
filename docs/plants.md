@@ -77,7 +77,18 @@ Copy this entry into a branched tree record in [plants.json](../data/plants.json
 "fruit": {"shape": "Berry", "color": [51, 31, 64], "seasons": ["Autumn"], "scale": 0.76, "calyx": true}
 ```
 
-Choose `Berry`, `Drupe`, `Follicles` or `Pod`. Set `round` to true for a spherical drupe and `calyx` to true for the persistent four-part crown on arrayán and chequén. Scale runs from 0.1 to 3 and defaults to 1. List at least one season. Omit the field for trees without a fruit model. In **Specimen study** the selected season controls the fruit inset. The full plant observes both age and season. The separate `rasgos_fruit` trait is preserved as a reference.
+Choose a form by comparing the [tree examples](tree-audit.md).
+
+| `shape` | Visible form |
+|---|---|
+| `Berry` | Smooth fruit. Set `calyx` to true for the persistent four-part crown on arrayán and chequén. |
+| `Drupe` | Oval stone fruit. Set `round` to true for a spherical drupe. |
+| `Nut` | Rounded shell with a small projection at the tip, as on avellano. |
+| `Follicle` | One hanging chamber with a longitudinal seam and projecting style, as on notro. |
+| `Follicles` | Five open chambers in a star, as on quillay. |
+| `Pod` | Flattened curved legume as on algarrobo. Set `round` to true for a thick, slightly bent pod as on espino. |
+
+Use the optional `aspect` to set body length divided by width, excluding any stem or projecting style. For example, `2.8` gives a pod roughly 5.6 cm long for 2 cm of width. Values from 0.5 to 5 are supported for berries, drupes, nuts, single follicles and round pods. The artist's `scale` controls visibility relative to the tree, ranges from 0.1 to 3 and defaults to 1. List at least one season. Omit the field for trees without a fruit model. In **Specimen study** the selected season controls the fruit inset. The full plant observes both age and season. The separate `rasgos_fruit` trait is preserved as a reference.
 
 ## Adjust seasons
 

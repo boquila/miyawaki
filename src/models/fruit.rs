@@ -15,6 +15,46 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
     let c = fruit.color;
     let foot = base + n * size * 0.86;
     limb(m, base, foot, size * 0.086, size * 0.064, 5, [122, 100, 52]);
+    if fruit.shape == FruitShape::Follicle || (fruit.shape == FruitShape::Pod && fruit.round) {
+        // A single hanging follicle has a longitudinal seam and a projecting
+        // style. A thick indehiscent pod stays closed and ends in a short point.
+        let seam = fruit.shape == FruitShape::Follicle;
+        let width = 1.16 * size;
+        let length = width * fruit.aspect.unwrap_or(2.8);
+        let (steps, sides) = if study { (18, 20) } else { (5, 6) };
+        let across = n.cross(V::Z).normalize_or(x);
+        let face = across.cross(n);
+        let mut ring = [V::ZERO; 20];
+        for (j, point) in ring[..sides].iter_mut().enumerate() {
+            let (sin, cos) = (TAU * j as f32 / sides as f32).sin_cos();
+            *point = (face * cos + across * sin) * if seam && j == 0 { 0.36 } else { 0.5 };
+        }
+        let mut prev = foot;
+        let mut radius = 0.;
+        for i in 1..=steps {
+            let t = i as f32 / steps as f32;
+            let center = foot + n * (length * t) + across * (width * t * (1. - t) * 0.57);
+            let next = width * (4. * t * (1. - t)).powf(if seam { 0.39 } else { 0.56 });
+            let mut a = prev + ring[0] * radius;
+            let mut b = center + ring[0] * next;
+            for j in 1..=sides {
+                let d = prev + ring[j % sides] * radius;
+                let e = center + ring[j % sides] * next;
+                let tint = if seam && (j == 1 || j == sides) {
+                    0.48
+                } else {
+                    0.89 + t * 0.25
+                };
+                m.quad(a, b, e, d, shade(c, tint));
+                (a, b) = (d, e);
+            }
+            prev = center;
+            radius = next;
+        }
+        let end = prev + (n - across * 0.41) * width * if seam { 0.84 } else { 0.21 };
+        limb(m, prev, end, width * 0.064, width * 0.012, 4, c);
+        return;
+    }
     if fruit.shape == FruitShape::Pod {
         // A flattened legume. Bend the centreline in its blade plane, then
         // undulate the two broad faces over individual seed positions.
@@ -78,8 +118,12 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
         }
         return;
     }
-    let round = fruit.round || fruit.shape == FruitShape::Berry;
-    let half = if round { 0.91 } else { 1.19 };
+    let round = fruit.round || matches!(fruit.shape, FruitShape::Berry | FruitShape::Nut);
+    let half = fruit
+        .aspect
+        .map_or(if round { 0.91 } else { 1.19 }, |aspect| {
+            aspect * if round { 0.94 } else { 0.74 }
+        });
     let center = foot + n * half * size;
     let (steps, slices) = if study { (16, 24) } else { (4, 6) };
     for j in 0..slices {
@@ -104,6 +148,18 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
             );
         }
     }
+    if fruit.shape == FruitShape::Nut {
+        let tip = center + n * half * size;
+        limb(
+            m,
+            tip,
+            tip + n * size * 0.14,
+            size * 0.14,
+            size * 0.04,
+            5,
+            shade(c, 1.42),
+        );
+    }
     // Persistent calyx at the distal pole of selected berries.
     if fruit.calyx {
         let p = center + n * half * size;
@@ -111,6 +167,54 @@ pub fn draw(m: &mut Mesh, fruit: &Fruit, base: V, direction: V, size: f32, study
             let d = ray(i as f32 * TAU * 0.25) * size;
             let w = n.cross(d) * 0.19;
             m.tri(p - w, p + w, p + d * 0.32 + n * size * 0.25, shade(c, 0.68));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::{Catalog, Season};
+
+    #[test]
+    fn tree_fruits_use_species_specific_forms_and_seasons() {
+        let c = Catalog::embedded();
+        for (id, season, shape) in [
+            ("espino", Season::Summer, FruitShape::Pod),
+            ("notro", Season::Autumn, FruitShape::Follicle),
+            ("avellano", Season::Autumn, FruitShape::Nut),
+            ("canelo", Season::Autumn, FruitShape::Berry),
+        ] {
+            let s = c.get(id).unwrap();
+            let fruit = s.fruit_at(season, 10.).unwrap();
+            assert_eq!(fruit.shape, shape);
+            assert!(s.fruit_at(season, 0.).is_none());
+            assert!(s.fruit_at(Season::Winter, 10.).is_none());
+        }
+        assert!(c.get("espino").unwrap().fruit.as_ref().unwrap().round);
+        assert!(!c.get("algarrobo").unwrap().fruit.as_ref().unwrap().round);
+        assert!(
+            c.get("avellano")
+                .unwrap()
+                .fruit_at(Season::Autumn, 4.)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn fruit_aspect_changes_length_in_the_park_and_study() {
+        let c = Catalog::embedded();
+        let mut f = c.get("canelo").unwrap().fruit.clone().unwrap();
+        let length = |f: &Fruit, study| {
+            let mut mesh = Mesh::default();
+            draw(&mut mesh, f, V::ZERO, V::Y, 1., study);
+            mesh.vertices.iter().map(|v| v[1]).fold(0., f32::max) - 0.86
+        };
+        for study in [false, true] {
+            f.aspect = Some(1.);
+            let round = length(&f, study);
+            f.aspect = Some(2.);
+            assert!((length(&f, study) - 2. * round).abs() < 0.001);
         }
     }
 }

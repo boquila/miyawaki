@@ -170,6 +170,8 @@ pub struct Fruit {
     pub shape: FruitShape,
     pub color: [u8; 3],
     pub seasons: Vec<Season>,
+    /// Length over width, excluding any stem or projecting style.
+    pub aspect: Option<f32>,
     #[serde(default = "one")]
     pub scale: f32,
     #[serde(default)]
@@ -181,6 +183,8 @@ pub struct Fruit {
 pub enum FruitShape {
     Berry,
     Drupe,
+    Nut,
+    Follicle,
     Follicles,
     Pod,
 }
@@ -265,7 +269,9 @@ pub struct Species {
     #[serde(deserialize_with = "annual_curve")]
     pub spread_m: [f32; LAST_YEAR + 1],
     #[serde(skip)]
-    pub supplied_year: usize,
+    height_until: usize,
+    #[serde(skip)]
+    width_until: usize,
     #[serde(default)]
     pub observations: Vec<growth::Observation>,
     pub growth_source: Option<String>,
@@ -284,10 +290,12 @@ impl Species {
                 self.id
             ));
         }
-        self.supplied_year = LAST_YEAR;
-        for curve in [&mut self.height_m, &mut self.spread_m] {
+        for (curve, last) in [
+            (&mut self.height_m, &mut self.height_until),
+            (&mut self.spread_m, &mut self.width_until),
+        ] {
             let n = curve.partition_point(|v| !v.is_nan());
-            self.supplied_year = self.supplied_year.min(n - 1);
+            *last = n - 1;
             let mut growth = (curve[n - 1] - curve[n - 2]).max(0.);
             for i in n..=LAST_YEAR {
                 growth *= factor;
@@ -295,6 +303,17 @@ impl Species {
             }
         }
         Ok(())
+    }
+    pub fn projection_label(&self, year: f32) -> Option<&'static str> {
+        match (
+            year > self.height_until as f32,
+            year > self.width_until as f32,
+        ) {
+            (true, true) => Some("Extrapolated"),
+            (true, false) => Some("Height projected"),
+            (false, true) => Some("Width projected"),
+            (false, false) => None,
+        }
     }
 
     pub fn twig_color(&self) -> [u8; 3] {
@@ -420,6 +439,17 @@ impl Species {
             if value.is_some_and(|x| !(0. ..=1.).contains(&x)) {
                 return Err(format!("{} {field} must be between 0 and 1", self.id));
             }
+        }
+        if let Some(f) = &self.fruit
+            && let Some(aspect) = f.aspect
+            && (!(0.5..=5.).contains(&aspect)
+                || f.shape == FruitShape::Follicles
+                || (f.shape == FruitShape::Pod && !f.round))
+        {
+            return Err(format!(
+                "{} fruit.aspect requires a length to width ratio of 0.5 to 5 on a berry, drupe, nut, single follicle or round pod",
+                self.id
+            ));
         }
         if let Some(f) = &self.fruit
             && (f.seasons.is_empty()
@@ -616,7 +646,12 @@ mod tests {
     fn explicit_years_override_the_taper_independently() {
         let c = Catalog::embedded();
         let tree = c.get("arrayan").unwrap();
-        assert_eq!(tree.supplied_year, 10);
+        assert_eq!(tree.projection_label(10.), None);
+        assert_eq!(tree.projection_label(11.), Some("Extrapolated"));
+        let notro = c.get("notro").unwrap();
+        assert_eq!(notro.size(12.).0, 9.04);
+        assert_eq!(notro.projection_label(12.), Some("Width projected"));
+        assert_eq!(notro.projection_label(13.), Some("Extrapolated"));
         let h = &tree.height_m;
         assert!((h[11] - h[10] - (h[10] - h[9]) * 0.94).abs() < 0.00001);
         assert!(h[20] > h[11] && h[20] - h[19] < h[11] - h[10]);
@@ -644,6 +679,13 @@ mod tests {
     #[test]
     fn invalid_overrides_get_diagnostics() {
         let mut data: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
+        data["plants"][0]["fruit"]["aspect"] = 0.into();
+        assert!(
+            Catalog::from_json(&data.to_string())
+                .unwrap_err()
+                .contains("fruit.aspect")
+        );
+        data["plants"][0]["fruit"]["aspect"] = 1.into();
         data["plants"][1]["id"] = data["plants"][0]["id"].clone();
         assert!(
             Catalog::from_json(&data.to_string())
