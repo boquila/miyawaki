@@ -7,7 +7,16 @@
     "branch_rise": 0.31,
     "branch_life_years": 8.3
   },
-  "height_m": [0.4, 0.61, 0.94, 1.27, 1.63, 1.99, 2.35, 2.65, 2.95, 3.24, 3.54],
-  "spread_m": [0.31, 0.48, 0.78, 1.07, 1.43, 1.8, 2.16, 2.43, 2.71, 2.98, 3.25],
-  "first_bloom_year": 18
+  "height_m": [0.4, 0.41, 0.43, 0.47, 0.55, 0.68, 0.85, 1.06, 1.3, 1.54, 1.78],
+  "spread_m": [0.31, 0.323, 0.357, 0.396, 0.483, 0.615, 0.781, 0.972, 1.194, 1.416, 1.634],
+  "first_bloom_year": 18,
+  "observations": [
+    {
+      "year": 8,
+      "height_m": 1.3,
+      "collar_mm": 19.1,
+      "survival_pct": 27
+    }
+  ],
+  "growth_source": "Río Negro, Argentina, south slope, Nacif et al. (2023). At year 8 survivors averaged 1.3 m and 19.1 mm at the collar. 27% survived. Other heights and all widths estimated."
 }

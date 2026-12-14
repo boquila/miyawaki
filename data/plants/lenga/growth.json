@@ -17,7 +17,16 @@
     "leader_wave": 0.056,
     "crown_widest_at": 0.58
   },
-  "height_m": [0.51, 0.74, 1.09, 1.43, 1.85, 2.28, 2.7, 3.12, 3.53, 3.95, 4.36],
-  "spread_m": [0.21, 0.34, 0.58, 0.82, 1.07, 1.33, 1.58, 1.85, 2.11, 2.38, 2.64],
-  "first_bloom_year": 18
+  "height_m": [0.51, 0.52, 0.56, 0.67, 0.85, 1.1, 1.42, 1.82, 2.3, 2.78, 3.26],
+  "spread_m": [0.21, 0.239, 0.298, 0.384, 0.492, 0.642, 0.831, 1.079, 1.375, 1.675, 1.974],
+  "first_bloom_year": 18,
+  "observations": [
+    {
+      "year": 8,
+      "height_m": 2.3,
+      "collar_mm": 26.8,
+      "survival_pct": 47
+    }
+  ],
+  "growth_source": "Río Negro, Argentina, south slope, Nacif et al. (2023). At year 8 survivors averaged 2.3 m and 26.8 mm at the collar. 47% survived. Other heights and all widths estimated."
 }

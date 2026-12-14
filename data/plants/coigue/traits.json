@@ -18,7 +18,7 @@
   "crown_density": 1.14,
   "foliage": [40, 103, 87],
   "accent": [66, 133, 98],
-  "bloom": ["Spring"],
+  "bloom": ["Spring", "Summer"],
   "rasgos_max_height_m": 53,
   "rasgos_leaf_habit": "Evergreen",
   "rasgos_leaf": "Simple",

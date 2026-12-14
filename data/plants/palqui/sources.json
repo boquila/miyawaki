@@ -49,6 +49,18 @@
       "fields": ["first_bloom_year", "first_fruit_year"],
       "basis": "estimated",
       "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "portrait",
+      "notes": "CONAF guide, p. 31. Deciduous shrub."
+    },
+    {
+      "fields": ["bloom", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "portrait",
+      "notes": "CONAF guide, p. 31. November–January flowers, January–March fruit. Only March overlaps autumn."
     }
   ]
 }

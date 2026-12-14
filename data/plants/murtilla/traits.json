@@ -9,7 +9,7 @@
   "fruit": {
     "shape": "Berry",
     "color": [189, 47, 57],
-    "seasons": ["Autumn"],
+    "seasons": ["Summer", "Autumn"],
     "calyx": true,
     "aspect": 0.89
   },

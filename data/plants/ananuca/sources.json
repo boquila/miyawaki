@@ -1,7 +1,8 @@
 {
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/zephyranthes-bagnoldii/",
-    "size": "https://floradevalparaiso.cl/wp-content/uploads/2025/07/flores_desierto_chile_s_teillier_h_zepeda_p_garcia_1998.pdf#page=27"
+    "size": "https://floradevalparaiso.cl/wp-content/uploads/2025/07/flores_desierto_chile_s_teillier_h_zepeda_p_garcia_1998.pdf#page=27",
+    "udec": "https://catalogoplantas.udec.cl/?q=node%2F526"
   },
   "evidence": [
     {
@@ -37,6 +38,12 @@
       "basis": "estimated",
       "source": "size",
       "notes": "Flores del desierto de Chile, PDF p. 27, Rhodophiala bagnoldii. The 0.36 m model is within a 0.15–0.60 m range. Timing assumes favorable rainfall."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "udec",
+      "notes": "Catálogo de las plantas vasculares de Chile. Perennial herb. Seasonal leaf retention is modeled separately."
     }
   ]
 }

@@ -24,7 +24,8 @@
     {
       "year": 1,
       "height_m": 0.28,
-      "collar_mm": 3.24
+      "collar_mm": 3.24,
+      "survival_pct": 100
     }
   ],
   "growth_source": "Pantanillos, 2,500 plants/ha. First-season height and collar diameter. Later growth and all widths estimated.",

@@ -1,11 +1,18 @@
 {
   "references": {
+    "collection": "https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/32845/32845.pdf?isAllowed=y&sequence=1#page=21",
     "botany": "https://fundacionphilippi.cl/catalogo/kageneckia-oblonga/",
     "leaf": "https://www.chilebosque.cl/fac/fac_kageneckia_oblonga.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122322"
   },
   "evidence": [
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "collection",
+      "notes": "INFOR Biobío collection protocol. Collect March–April before seed release. Proxy for mature fruit. Earlier green stages and later persistence are omitted."
+    },
     {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
       "basis": "inferred",

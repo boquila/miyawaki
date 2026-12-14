@@ -2,7 +2,8 @@
   "references": {
     "botany": "https://gefhumedales.mma.gob.cl/wp-content/uploads/2022/06/GUIA_FLORA_COSTERA_23-06-2022.pdf#page=106",
     "chiloe": "https://bibliotecadigital.mineduc.cl/bitstream/handle/20.500.12365/17410/manual%20cesteria.pdf?isAllowed=y&sequence=1#page=9",
-    "grassland": "https://www.odepa.gob.cl/wp-content/uploads/2010/02/Manejo_sostenible_de_praderas.pdf#page=93"
+    "grassland": "https://www.odepa.gob.cl/wp-content/uploads/2010/02/Manejo_sostenible_de_praderas.pdf#page=93",
+    "udec": "https://catalogoplantas.udec.cl/?q=node%2F916"
   },
   "evidence": [
     {
@@ -32,6 +33,12 @@
       "basis": "inferred",
       "source": "chiloe",
       "notes": "The profile reports a compact inflorescence and tall, thick culms. The grass rendering category is a display convention. This plant is a rush."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "udec",
+      "notes": "Perennial rush, family Juncaceae. Grass is a shared growth habit for graminoids in the renderer."
     }
   ]
 }

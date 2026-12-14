@@ -222,6 +222,9 @@ function edit(item){
   $('#heading').textContent=title(path);$('#path').textContent=path;
   $('#value').value=Array.isArray(value)?value.join(', '):String(value);
   $('#hint').textContent=path.startsWith('water_response.dry')?'Enter 0–1 or null for the general estimate.':
+    path.endsWith('.survival_pct')?'Survival in this survey, 0–100%. This does not change the park population.':
+    path.endsWith('.comparison_only')?'True keeps a separate site or cohort out of the stem thickness calculation. Enter true or false.':
+    path.endsWith('.collar_mm')?'Root collar diameter in mm. This affects the stem unless comparison only is true.':
     Array.isArray(value)?'Separate entries with commas.':typeof value==='boolean'?'Enter true or false.':
     path.startsWith('observations')?'Observation only. Changing a height here leaves the annual curve unchanged.':'';
   $('#basis').value=claim?.basis||'unreviewed';
@@ -257,6 +260,10 @@ function parseValue(text,old,path){
     return values;
   }
   if(typeof old==='number' && text && Number.isFinite(+text)){
+    if(path.endsWith('.survival_pct') && (+text<0 || +text>100))throw Error('Enter a percentage from 0 to 100.');
+    if(path.endsWith('.collar_mm') && (+text<0.2 || +text>1000))throw Error('Enter a root collar diameter from 0.2 to 1000 mm.');
+    if(path.endsWith('.height_m') && +text<=0)throw Error('Enter a positive height in metres.');
+    if(path.endsWith('.year') && (!Number.isInteger(+text) || +text<0 || +text>20))throw Error('Enter a whole year from 0 to 20.');
     if(/^(height_m|spread_m)\[/.test(path) && +text<=0)throw Error('Enter a positive size.');
     if(path.endsWith('_retention') && (+text<0 || +text>1))throw Error('Enter a fraction between 0 and 1.');
     if(['flower_scale','leaf_scale','fruit.scale','crown_density'].includes(path) && (+text<0.1 || +text>3))

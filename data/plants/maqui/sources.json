@@ -36,7 +36,7 @@
       "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
-      "fields": ["observations[1].year", "observations[1].height_m", "height_m[4]"],
+      "fields": ["observations[2].year", "observations[2].height_m", "height_m[4]"],
       "basis": "measured",
       "source": "followup",
       "notes": "Pantanillos, 2021 survey of surviving plants on different plots. Year four mean."
@@ -110,6 +110,30 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Ovate-lanceolate blade."
+    },
+    {
+      "fields": ["observations[0].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2017 planting, 2,500/ha, first survey (M1). Plot sample only. The second survey used different plots."
+    },
+    {
+      "fields": ["observations[1].year", "observations[1].height_m", "observations[1].collar_mm", "observations[1].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2018 cohort, 2,500/ha, 2021 survey (M2). Height converted from cm. Separate planting from the year-one sample."
+    },
+    {
+      "fields": ["observations[1].comparison_only"],
+      "basis": "estimated",
+      "source": "followup",
+      "notes": "Separate cohort for comparison. Exclude its diameter from the stem fit."
+    },
+    {
+      "fields": ["observations[2].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos 2017 planting, 2,500/ha in 2021 (M2). A separate plot sample. Differences from M1 cannot be interpreted as mortality of a tracked group."
     }
   ]
 }

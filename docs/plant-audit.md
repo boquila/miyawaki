@@ -10,18 +10,40 @@ This pass covered 34 trees, 20 shrubs and 20 herbaceous plants. It checks data t
 
 ## What the evidence covers
 
-The audit exports 4,056 rows. Each stored annual value and each observation component gets its own row. An RGB triplet or a list of seasons counts as one row. A specific year can override a whole-curve evidence label. Study observations and the matching points on a curve may refer to the same observation. These counts measure documentation coverage only.
+The audit exports 4,116 rows. Each stored annual value and each observation component gets its own row. An RGB triplet or a list of seasons counts as one row. A specific year can override a whole-curve evidence label. Study observations and the matching points on a curve may refer to the same observation. These counts measure documentation coverage only.
 
 | Basis | Rows | Interpretation |
 |---|---:|---|
-| Measured | 75 | Study values, including observation years and sample means |
-| Reported | 558 | Published descriptions and database values |
-| Inferred | 354 | Calculations and interpretations, such as a representative leaf outline |
-| Estimated | 1,660 | Transferred rates, interpolation and other assumptions |
-| Illustrative | 704 | Display choices such as colors or a sample count of stamens |
-| Unreviewed | 705 | No field-specific note. Includes 148 group and form labels and 140 names as well as biological gaps |
+| Measured | 128 | Study values, including observation years and sample means |
+| Reported | 567 | Published descriptions and database values |
+| Inferred | 369 | Calculations and interpretations, such as a representative leaf outline |
+| Estimated | 1,668 | Transferred rates, interpolation and other assumptions |
+| Illustrative | 707 | Display choices such as colors or a sample count of stamens |
+| Unreviewed | 677 | No field-specific note. Includes 148 group and form labels and 140 names as well as biological gaps |
 
 The export skips internal IDs, sorting and citation strings as separate rows. Years projected beyond the last supplied value have no stored annual row. The [growth notes](growth-research.md) explain extrapolation through year 20. Shrub and herb trajectories remain estimates even where a flora supports the adult size. A neutral height response under a watering scenario says nothing about survival.
+
+## Compare field heights with the design
+
+Run the following command from the project directory with Python 3.10 or later.
+
+```sh
+python scripts/audit_plants.py --observations Field-observations.csv
+```
+
+The current catalog has 33 field heights across 16 species. Of these, 24 coincide with values used to construct the curves. A zero difference there is expected. The nine rows marked `comparison_only` come from other cohorts, locations or growth scenarios. All nine heights fall below the corresponding baseline design height. The [growth notes](growth-research.md) explain the treatment and site differences.
+
+For instance, the year-eight coigüe design gives 6.67 m, compared with 2.60 m in the [Río Negro study](https://www.scielo.cl/pdf/bosque/v44n1/0717-9200-bosque-44-01-219.pdf#page=6). At year four quillay reaches 2.32 m in the design versus 0.76 m at [Pantanillos](https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf#page=6). Treat the current designs as optimistic when planning for similar conditions. These nine comparisons cover only two study settings and cannot estimate a general bias.
+
+`design_minus_field_m` subtracts the field height from the stored baseline at the same year. A positive value means the design is taller. Projected years beyond the stored curve remain blank, as do missing measurements. The table excludes site modifiers. Twenty-two observations include study survival. Compare those percentages only after checking sample definitions and dates.
+
+## Seasonal evidence
+
+Every plant now has a note for foliage habit and the flowering calendar. Each of the 30 fruit calendars has a note as well. A window means that a trait can occur during some part of the season. Check local dates before planning a display. Three empty flowering calendars indicate that reproductive structures are omitted for alerce, araucaria and palma chilena.
+
+- [INIA](https://biblioteca.inia.cl/server/api/core/bitstreams/cb0196e4-3758-461d-b08e-05a22d75adb0/content#page=2) describes quillay follicles opening from February to April. [CONAF](https://investigacion.conaf.cl/archivos/repositorio_documento/2018/11/004_2011-DOCUMENTOS_MONOGRAFIA_QUILLAY.pdf#page=3) reports that the dry shells persist. The winter view shows those shells. Their exact persistence is uncertain.
+- [Chequén](https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2023/01/Luma_chequen_18RCE_FINAL.pdf#page=2) shows ripe fruit from late summer into autumn. The [bollén collection period](https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/32845/32845.pdf?isAllowed=y&sequence=1#page=21) supports an autumn display. Frangel's autumn fruit remains a low-confidence estimate.
+- [Salvia chilena](https://www.pumahuida.cl/especies/salvia-blanca/) can shed leaves in summer. The current model assumes watered evergreen foliage. The irrigation model does not drive seasonal leaf shedding.
 
 ## Read the study conditions
 

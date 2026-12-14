@@ -9,7 +9,8 @@
     {
       "year": 5,
       "height_m": 1.183,
-      "collar_mm": 18.81
+      "collar_mm": 18.81,
+      "survival_pct": 57.3
     }
   ],
   "growth_source": "INFOR 2019, Cañete, table 4. Mean height 118.3 cm and collar diameter 18.81 mm at year 5 under mesh at 1 m spacing. Linear projection. Width estimated."

@@ -2,7 +2,9 @@
   "references": {
     "botany": "https://chileanendemics.rbge.org.uk/es/taxa/lepechinia-salviae-lindl-epling",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "revision": "https://dialnet.unirioja.es/descarga/articulo/6494855.pdf#page=20"
+    "revision": "https://dialnet.unirioja.es/descarga/articulo/6494855.pdf#page=20",
+    "persistence": "https://www.pumahuida.cl/especies/salvia-blanca/",
+    "survey": "https://expedientes.mma.gob.cl/storage/2025/05/28/expedientes/pdf/doc_6_20250528192732.pdf#page=13"
   },
   "evidence": [
     {
@@ -55,6 +57,12 @@
       "basis": "illustrative",
       "source": "revision",
       "notes": "Up to six flowers per verticillaster, five displayed. A prominent lower lip and long tube characterize the flower."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "persistence",
+      "notes": "Pumahuida describes facultative summer leaf loss. Select evergreen for a watered garden. Summer drought may lead to leaf shedding. Rasgos-CL has low agreement, and the environmental survey lists deciduous foliage."
     }
   ]
 }

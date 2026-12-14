@@ -8,6 +8,12 @@
   },
   "evidence": [
     {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "mma",
+      "notes": "MMA species assessment citing Landrum. Main ripening period February–April. Some accounts extend into early winter."
+    },
+    {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
       "basis": "inferred",
       "source": "leaf",

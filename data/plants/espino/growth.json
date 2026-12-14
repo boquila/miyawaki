@@ -10,5 +10,6 @@
   "water_response": {
     "dry": [0.3525, null],
     "source": "Santiago 2025, Table 1, shoot proxy"
-  }
+  },
+  "growth_source": "INFOR reports 0.30 m/year for Acacia caven. The first decade averages 0.313 m/year here. Annual timing and spread are estimates."
 }

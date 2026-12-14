@@ -3,7 +3,8 @@
     "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-261100_recurso_01.pdf#page=103",
     "taxon": "https://www.herbariodigital.cl/catalog/details/2981/",
     "range": "https://www.floramontiberica.org/Bouteloua/Flora_ornamental_espaola_2012_LULU_ebook.pdf#page=91",
-    "season": "https://www.germinandonativas.com/plantas-nativas-rioplatenses/cortaderia-selloana"
+    "season": "https://www.germinandonativas.com/plantas-nativas-rioplatenses/cortaderia-selloana",
+    "persistence": "https://d2qv5f444n933g.cloudfront.net/downloads/Guia_de_reconocimiento_BAJA.pdf#page=24"
   },
   "evidence": [
     {
@@ -39,6 +40,12 @@
       "basis": "estimated",
       "source": "range",
       "notes": "Ornamental reference, PDF p. 91. Erect shoots range from 1.2 to 3 m. The 1.65 m profile represents a smaller flowering specimen. Timing is estimated."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "persistence",
+      "notes": "Tufted perennial grass."
     }
   ]
 }

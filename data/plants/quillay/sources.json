@@ -1,5 +1,6 @@
 {
   "references": {
+    "seed": "https://biblioteca.inia.cl/server/api/core/bitstreams/cb0196e4-3758-461d-b08e-05a22d75adb0/content#page=2",
     "botany": "https://oficinavirtual.conaf.cl/recursos/man_tec_otros/Fichas%20de%20especies/Quillay.pdf#page=1",
     "portrait": "https://biologia.utalca.cl/icb/?page_id=2214",
     "leaf": "https://www.chilebosque.cl/fac/fac_quillaja_saponaria.html",
@@ -12,6 +13,12 @@
     "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122395"
   },
   "evidence": [
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "seed",
+      "notes": "INIA Ficha 276 (2025). Follicles start opening in February–April. The flora reports long persistence of dry open fruit. Summer indicates February. Winter represents old shells and the persistence endpoint is illustrative."
+    },
     {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
       "basis": "inferred",
@@ -37,10 +44,10 @@
       "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
-      "fields": ["observations[1].year", "observations[1].height_m"],
+      "fields": ["observations[2].year", "observations[2].height_m", "observations[2].collar_mm"],
       "basis": "measured",
       "source": "followup",
-      "notes": "Pantanillos, 2017 planting, 2,500/ha, 2021 monitoring. Mean 76 cm and collar 17.7 mm. Height comparison only. The park assumes more vigorous growth."
+      "notes": "Pantanillos, 2017 planting, 2,500/ha, 2021 monitoring. Mean 76 cm and collar 17.7 mm. The park assumes more vigorous growth."
     },
     {
       "fields": ["first_bloom_year"],
@@ -105,6 +112,36 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Elliptic blade."
+    },
+    {
+      "fields": ["observations[0].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2017 planting, 2,500/ha, first survey (M1). Plot sample only. The second survey used different plots."
+    },
+    {
+      "fields": ["observations[1].year", "observations[1].height_m", "observations[1].collar_mm", "observations[1].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2018 cohort, 2,500/ha, 2021 survey (M2). Height converted from cm. Separate planting from the year-one sample."
+    },
+    {
+      "fields": ["observations[1].comparison_only"],
+      "basis": "estimated",
+      "source": "followup",
+      "notes": "Separate cohort for comparison. Exclude its diameter from the stem fit."
+    },
+    {
+      "fields": ["observations[2].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos 2017 planting, 2,500/ha in 2021 (M2). A separate plot sample. Differences from M1 cannot be interpreted as mortality of a tracked group."
+    },
+    {
+      "fields": ["observations[2].comparison_only"],
+      "basis": "estimated",
+      "source": "followup",
+      "notes": "The park uses a faster post-establishment trajectory. Keep the survey diameter separate."
     }
   ]
 }

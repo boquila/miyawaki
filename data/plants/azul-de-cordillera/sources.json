@@ -2,7 +2,8 @@
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/tecophilaea-cyanocrocus/",
     "kew": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A285875-2/general-information",
-    "field": "https://www.chlorischile.cl/tecophilaea%202016-web/tecophilaea%20web%202016.htm"
+    "field": "https://www.chlorischile.cl/tecophilaea%202016-web/tecophilaea%20web%202016.htm",
+    "persistence": "https://metadatos.mma.gob.cl/sinia/articles-49094_LibroEspeciesAmenzadas.pdf#page=87"
   },
   "evidence": [
     {
@@ -38,6 +39,12 @@
       "basis": "estimated",
       "source": "kew",
       "notes": "Kew reports a bare scape up to 8 cm and a flower about 4 cm long. The 12 cm envelope combines both dimensions. Juvenile sizes are estimates."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "persistence",
+      "notes": "The underground corm persists while the above-ground growth is seasonal."
     }
   ]
 }

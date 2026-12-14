@@ -8,7 +8,8 @@
     "maturity": "https://fundacionalerce3000.com/wp-content/uploads/2026/07/Informe-Practica-Profesional-Jesus-Maturana.pdf#page=11",
     "longevity": "https://besjournals.onlinelibrary.wiley.com/doi/10.1111/j.1365-2435.2008.01384.x",
     "shoot": "https://ri.conicet.gov.ar/server/api/core/bitstreams/3cce5386-50ce-4fb9-b116-fe5b1445c14e/content#page=5",
-    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122339"
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122339",
+    "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf#page=7"
   },
   "evidence": [
     {
@@ -116,6 +117,12 @@
       "basis": "illustrative",
       "source": "flora",
       "notes": "The flora describes numerous stamens. The exact count is a display choice."
+    },
+    {
+      "fields": ["observations[0].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2017 planting, 2,500/ha, first survey (M1). Plot sample only. The second survey used different plots."
     }
   ]
 }

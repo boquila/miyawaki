@@ -8,7 +8,8 @@
     "flower": "https://biologia.utalca.cl/icb/?page_id=2209",
     "fruit": "https://fundacionphilippi.cl/wp-content/uploads/2018/10/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo1.pdf#page=51",
     "water": "https://www.mdpi.com/1999-4907/17/9/1027",
-    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122371"
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122371",
+    "survival": "https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/27297/boldo-final.pdf?isAllowed=y&sequence=6#page=100"
   },
   "evidence": [
     {
@@ -123,6 +124,12 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Blunt, oval to nearly round blade."
+    },
+    {
+      "fields": ["observations[0].survival_pct"],
+      "basis": "measured",
+      "source": "survival",
+      "notes": "El Yali shade treatment at three years. Other Longaví treatments differed."
     }
   ]
 }

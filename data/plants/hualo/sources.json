@@ -8,7 +8,8 @@
     "followup": "https://reforestemos.org/wp-content/uploads/2025/10/2022-pantanillos.pdf#page=7",
     "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
     "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez",
-    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122361"
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122361",
+    "calendar": "https://www.forestal.uach.cl/manejador/resources/tesina-javiera-corral-san-martincompressed.pdf#page=34"
   },
   "evidence": [
     {
@@ -36,7 +37,7 @@
       "notes": "Mean length after one growing season less the reported mean increment. Approximate nursery height."
     },
     {
-      "fields": ["observations[1].year", "observations[1].height_m", "observations[1].collar_mm", "height_m[4]"],
+      "fields": ["observations[2].year", "observations[2].height_m", "observations[2].collar_mm", "height_m[4]"],
       "basis": "measured",
       "source": "followup",
       "notes": "Pantanillos, 2021 survey of surviving plants on different plots. Year four mean."
@@ -80,6 +81,36 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Ovate blade with a slightly heart-shaped base."
+    },
+    {
+      "fields": ["observations[0].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2017 planting, 2,500/ha, first survey (M1). Plot sample only. The second survey used different plots."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Male flowers from late August through October, female flowers roughly two weeks later. Show the main spring period, omitting the late-winter fringe."
+    },
+    {
+      "fields": ["observations[1].year", "observations[1].height_m", "observations[1].collar_mm", "observations[1].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos, 2018 cohort, 2,500/ha, 2021 survey (M2). Height converted from cm. Separate planting from the year-one sample."
+    },
+    {
+      "fields": ["observations[1].comparison_only"],
+      "basis": "estimated",
+      "source": "followup",
+      "notes": "Separate cohort for comparison. Exclude its diameter from the stem fit."
+    },
+    {
+      "fields": ["observations[2].survival_pct"],
+      "basis": "measured",
+      "source": "followup",
+      "notes": "Pantanillos 2017 planting, 2,500/ha in 2021 (M2). A separate plot sample. Differences from M1 cannot be interpreted as mortality of a tracked group."
     }
   ]
 }

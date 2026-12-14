@@ -101,6 +101,33 @@ def audit(directory, table):
         }
 
 
+def observations(rows):
+    """Keep empirical measurements and site comparisons separate from model inputs."""
+    index = {(r["id"], r["field"]): r for r in rows}
+    for r in rows:
+        path = r["field"]
+        if not (path.startswith("observations[") and path.endswith(".height_m")):
+            continue
+        prefix = path.removesuffix("height_m")
+        def lookup(field):
+            return index.get((r["id"], prefix + field), {})
+
+        year = lookup("year")["value"]
+        height = index.get((r["id"], f"height_m[{year}]"), {}).get("value")
+        survival = lookup("survival_pct")
+        collar = lookup("collar_mm")
+        yield {
+            "id": r["id"], "name": r["name"], "year": year,
+            "comparison_only": lookup("comparison_only").get("value", False),
+            "field_m": r["value"], "design_m": height,
+            "design_minus_field_m": round(height - r["value"], 5) if height is not None else "",
+            "collar_mm": collar.get("value", ""), "survival_pct": survival.get("value", ""),
+            "height_basis": r["basis"], "height_notes": r["notes"], "height_source": r["citation"],
+            "collar_source": collar.get("citation", ""), "survival_source": survival.get("citation", ""),
+            "survival_notes": survival.get("notes", ""),
+        }
+
+
 def export(rows):
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=rows[0].keys())
@@ -144,6 +171,7 @@ def main():
     parser.add_argument("--plants", type=Path, default=ROOT / "data/plants")
     parser.add_argument("--rasgos", type=Path, help=f"CSV downloaded from {TABLE}")
     parser.add_argument("--csv", type=Path, help="write the review table")
+    parser.add_argument("--observations", type=Path, help="compare stored design heights with field observations by year")
     parser.add_argument("--kit", type=Path, help="write a portable ZIP with the editor, plants and review table")
     args = parser.parse_args()
     table = reference(args.rasgos) if args.rasgos else None
@@ -157,6 +185,12 @@ def main():
         print(sum(bool(row["obs"]) for row in rows), "matching Rasgos-CL values")
         print(sum(row["review_flag"] == "Low agreement" for row in rows),
               "categorical traits with agreement below 0.8")
+    if args.observations:
+        trials = list(observations(rows))
+        if not trials:
+            parser.error("No field observations found")
+        args.observations.write_bytes(export(trials))
+        print(len(trials), "field heights,", sum(t["comparison_only"] for t in trials), "comparison only")
     if args.csv or args.kit:
         report = export(rows)
         if args.csv:

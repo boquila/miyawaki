@@ -1,5 +1,6 @@
 {
   "references": {
+    "seeds": "https://www.scielo.cl/scielo.php?pid=S0716-078X2001000300005&script=sci_arttext",
     "botany": "https://www.chilebosque.cl/fac/fac_kageneckia_angustifolia.html",
     "leaf": "https://www.chilebosque.cl/fac/fac_kageneckia_angustifolia.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
@@ -8,6 +9,12 @@
     "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122321"
   },
   "evidence": [
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "estimated",
+      "source": "seeds",
+      "notes": "Autumn display remains unverified. The study describes seed collection in November–December 1991 and sowing in March 1993. Neither date establishes autumn fruit maturity. Check attached follicles locally before using this calendar."
+    },
     {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
       "basis": "inferred",

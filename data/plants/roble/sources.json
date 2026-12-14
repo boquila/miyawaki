@@ -7,7 +7,9 @@
     "maturity": "https://www.academia.edu/110620137/Domesticaci%C3%B3n_y_mejora_gen%C3%A9tica_de_raul%C3%AD_y_roble",
     "maturity2": "https://www.researchgate.net/publication/359064808_Plantas_vasculares_en_el_bosque_caducifolio_de_Aysen_Vascular_plants_in_the_deciduous_forest_of_Aysen_Prologo_Foreword_Dr_Juan_Marcos_Henriquez",
     "longevity": "https://bsapubs.onlinelibrary.wiley.com/doi/10.2307/2656765",
-    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122364"
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122364",
+    "rio_negro": "https://www.scielo.cl/pdf/bosque/v44n1/0717-9200-bosque-44-01-219.pdf#page=6",
+    "calendar": "https://repositoriodigital.uns.edu.ar/bitstream/handle/123456789/499/%3Cstrange-chars%3E?sequence=1#page=41"
   },
   "evidence": [
     {
@@ -35,7 +37,7 @@
       "notes": "Genus-level assumption. Lower limit of 20–30 years for Nothofagus minus two years of nursery growth. See also maturity2."
     },
     {
-      "fields": ["observations[0].year", "observations[0].height_m", "height_m[10]"],
+      "fields": ["observations[1].year", "observations[1].height_m", "height_m[10]"],
       "basis": "inferred",
       "source": "trial",
       "notes": "Bosque 24(3), table 5. Unweighted mean in m of four open-field plot means (8.85, 8.37, 8.25, 8.06). Extra digits retain arithmetic only. Diameter at breast height cannot calibrate the root collar."
@@ -85,6 +87,24 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Variable ovate-lanceolate blade, asymmetric at the base."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "observations[0].collar_mm", "observations[0].survival_pct"],
+      "basis": "measured",
+      "source": "rio_negro",
+      "notes": "Nacif et al. (2023), Table 1, south slope (LS) averaged over canopy openings. Río Negro, Argentina. 2013–2021, age eight in Fig. 3. Mean height and root-collar diameter of surviving plants. Survival is specific to the study."
+    },
+    {
+      "fields": ["observations[0].comparison_only"],
+      "basis": "estimated",
+      "source": "rio_negro",
+      "notes": "Separate cohort for comparison. Exclude its diameter from the stem fit."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Section 4.5. September–October."
     }
   ]
 }

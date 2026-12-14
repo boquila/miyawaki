@@ -2,7 +2,9 @@
   "references": {
     "botany": "https://www.chilebosque.cl/fac/fac_buddleja_globosa.html",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=96"
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=96",
+    "calendar": "https://anamuri.cl/wp-content/uploads/2025/12/1-2.pdf#page=27",
+    "los_rios": "https://corporacionlosrios.cl/wp-content/uploads/2025/10/Manual-Tecnico_Potenc-Fitoterap-Final-2025.pdf#page=17"
   },
   "evidence": [
     {
@@ -49,6 +51,12 @@
       "basis": "illustrative",
       "source": "guide",
       "notes": "Display density for a single globe up to 2 cm in diameter. Four is not a floret census."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "November–December crosses spring into summer. The Los Ríos manual reports a longer November–May flowering window. The display omits that regional autumn extension."
     }
   ]
 }

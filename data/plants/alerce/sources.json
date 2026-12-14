@@ -59,6 +59,11 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Longitudinal splits in thick reddish-brown bark."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "illustrative",
+      "notes": "The renderer omits reproductive structures for this portrait. An empty display calendar makes no claim about reproductive capacity."
     }
   ]
 }

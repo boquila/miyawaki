@@ -9,6 +9,11 @@ pub struct Observation {
     pub year: usize,
     pub height_m: f32,
     pub collar_mm: Option<f32>,
+    /// Survey context only. Each percentage describes its own study sample.
+    pub survival_pct: Option<f32>,
+    /// Separate sites or cohorts must not contribute to the stem fit.
+    #[serde(default)]
+    pub comparison_only: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -229,6 +234,9 @@ impl Species {
         let default = (0.012 + year * 0.0004) * h.min(d * 1.75);
         let mut last = None;
         for obs in &self.observations {
+            if obs.comparison_only {
+                continue;
+            }
             let Some(mm) = obs.collar_mm else {
                 continue;
             };
@@ -361,9 +369,37 @@ mod tests {
         s.observations[1].year = 2;
         s.observations[1].collar_mm = Some(-1.);
         assert!(s.validate().is_err());
+    }
 
-        let q = c.get("quillay").unwrap();
-        assert!(q.size(4.).0 > q.observations[1].height_m);
+    #[test]
+    fn comparisons_never_blend_unrelated_stem_measurements() {
+        let c = Catalog::embedded();
+        let mut s = c.get("quillay").unwrap().clone();
+        let obs = s.observations.iter().find(|p| p.year == 4).unwrap();
+        assert!(obs.comparison_only && s.size(4.).0 > obs.height_m);
+        assert!(obs.collar_mm.is_some());
+        let mut baseline = s.clone();
+        baseline.observations.retain(|p| !p.comparison_only);
+        for i in 0..=40 {
+            let t = i as f32 * 0.5;
+            assert_eq!(s.collar_radius(t), baseline.collar_radius(t));
+        }
+        s.observations[0].survival_pct = Some(101.);
+        assert!(s.validate().is_err());
+        s.observations[0].survival_pct = Some(-2.);
+        assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn an_intermediate_cohort_does_not_change_interpolation() {
+        let c = Catalog::embedded();
+        let s = c.get("peumo").unwrap();
+        assert!(
+            s.observations
+                .iter()
+                .any(|o| o.year == 3 && o.comparison_only && o.collar_mm.is_some())
+        );
+        assert!((s.collar_radius(3.) * 2000. - (4.56 + (18.2 - 4.56) * 2. / 3.)).abs() < 0.001);
     }
 
     #[test]

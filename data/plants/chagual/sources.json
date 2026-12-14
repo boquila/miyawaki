@@ -1,7 +1,8 @@
 {
   "references": {
     "botany": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Puya_chilensis_P07.pdf#page=1",
-    "garden": "https://medgardenchile.wixsite.com/mg-chile/single-post/chagual"
+    "garden": "https://medgardenchile.wixsite.com/mg-chile/single-post/chagual",
+    "persistence": "https://chileanendemics.rbge.org.uk/es/taxa/puya-chilensis-molina"
   },
   "evidence": [
     {
@@ -43,6 +44,12 @@
       "basis": "estimated",
       "source": "botany",
       "notes": "MMA, p. 1. The 3.01 m flowering envelope is near the lower end of a 2–3 m scape plus a 1 m panicle. The year of attainment is assumed."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "persistence",
+      "notes": "Perennial with a compact rosette."
     }
   ]
 }

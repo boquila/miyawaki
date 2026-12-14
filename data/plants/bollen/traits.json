@@ -30,7 +30,7 @@
   "fruit": {
     "shape": "Follicles",
     "color": [149, 100, 56],
-    "seasons": ["Summer", "Autumn"],
+    "seasons": ["Autumn"],
     "scale": 0.79
   },
   "rasgos_max_height_m": 15,

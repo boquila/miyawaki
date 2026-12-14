@@ -5,7 +5,8 @@
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=284",
     "leaf": "https://docs.bvsalud.org/biblioref/2018/01/878637/caracterizacion-de-los-compuestos-activos-de-ugni-molinae-murti_xiBgsAP.pdf#page=23",
-    "carillanca": "https://repositorio.iica.int/bitstream/11324/7662/1/BVE19039959e.pdf#page=113"
+    "carillanca": "https://repositorio.iica.int/bitstream/11324/7662/1/BVE19039959e.pdf#page=113",
+    "development": "https://botanicaargentina.org.ar/wp-content/uploads/2020/08/boletin55_2-COLOR_COMPLETO.pdf#page=67"
   },
   "evidence": [
     {
@@ -17,7 +18,7 @@
     {
       "fields": ["height_m"],
       "basis": "estimated",
-      "notes": "Illustrative annual heights. INIA Carillanca Table 8 reports mean height 41.2 cm at the first evaluation, but the elapsed time since planting needs confirmation.",
+      "notes": "Illustrative annual heights. INIA Carillanca Table 8 reports mean height 41.2 cm at the first evaluation, but the elapsed time since planting needs confirmation. Guenuleo et al., table 1 gives main shoot lengths of 68.2, 220.7 and 467.2 mm in growing seasons 1, 2 and 4 after rooting. These are shoot lengths, not whole plant heights.",
       "source": "carillanca"
     },
     {
@@ -55,10 +56,10 @@
       "notes": "Midpoint of 20–60 short stamens."
     },
     {
-      "fields": ["bloom", "fruit.seasons"],
+      "fields": ["bloom"],
       "basis": "inferred",
       "source": "botany",
-      "notes": "Flowers in late spring and summer, berries shown at autumn maturity. CORMA also records ripening from mid-summer."
+      "notes": "Late spring and summer flowering. Guenuleo et al. also found flowers opening from December to February in Argentina."
     },
     {
       "fields": ["fruit.aspect"],
@@ -69,7 +70,14 @@
     {
       "fields": ["first_bloom_year", "first_fruit_year"],
       "basis": "estimated",
-      "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
+      "notes": "Guenuleo et al. (2020), pp. 215, 226–227. Flowering can begin at age two or three, with a stated average of four from germination. Assume two-year stock and show early bloom at year one. Fruit at year two is illustrative.",
+      "source": "development"
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "development",
+      "notes": "Guenuleo et al. (2020), p. 223. Fruit ripens from February through April, overlapping late summer and autumn. CORMA also describes onset in summer."
     }
   ]
 }

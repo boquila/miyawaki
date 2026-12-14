@@ -2,7 +2,8 @@
   "references": {
     "botany": "https://fundacionphilippi.cl/catalogo/pasithea-caerulea/",
     "coast": "https://www.difuciencia.cl/wp-content/uploads/2018/08/guia-de-flora.pdf#page=59",
-    "nursery": "https://www.pumahuida.cl/especies/azulillo-2/"
+    "nursery": "https://www.pumahuida.cl/especies/azulillo-2/",
+    "udec": "https://catalogoplantas.udec.cl/?q=node%2F595"
   },
   "evidence": [
     {
@@ -39,6 +40,12 @@
       "basis": "estimated",
       "source": "nursery",
       "notes": "Pumahuida lists a reference diameter of up to 0.60 m. The 0.47 m clump and expansion rate are estimates."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "udec",
+      "notes": "Catálogo de las plantas vasculares de Chile. Perennial herb. Seasonal leaf retention is modeled separately."
     }
   ]
 }

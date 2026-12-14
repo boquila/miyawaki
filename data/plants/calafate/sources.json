@@ -5,7 +5,8 @@
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=86",
     "season": "https://biblioteca.inia.cl/server/api/core/bitstreams/9fa904bc-4585-4f9b-8b1e-f70bc5d722fe/content#page=9",
-    "cultivation": "https://biblioteca.inia.cl/server/api/core/bitstreams/9fa904bc-4585-4f9b-8b1e-f70bc5d722fe/content#page=7"
+    "cultivation": "https://biblioteca.inia.cl/server/api/core/bitstreams/9fa904bc-4585-4f9b-8b1e-f70bc5d722fe/content#page=7",
+    "aysen": "https://rioibanez.cl/wp-content/uploads/2023/05/Manual-Normativo-Material-Vegetal-Puerto-Ingeniero-Ibanez-15-03-2022-1.pdf#page=40"
   },
   "evidence": [
     {
@@ -17,7 +18,8 @@
     {
       "fields": ["height_m"],
       "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
+      "notes": "The Puerto Ingeniero Ibáñez planting manual describes 2 m in five years for both Berberis species. No trial, starting size, age origin or management is given. Treat as a vigorous example. The slower display curve remains an estimate.",
+      "source": "aysen"
     },
     {
       "fields": ["spread_m"],

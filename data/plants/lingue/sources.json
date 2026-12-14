@@ -82,6 +82,12 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Elliptic to nearly round blade."
+    },
+    {
+      "fields": ["observations[0].survival_pct"],
+      "basis": "measured",
+      "source": "trial",
+      "notes": "Cañete, table 5. Five-year survival with 130 cm³ containers, mesh and 1 × 1 m spacing."
     }
   ]
 }

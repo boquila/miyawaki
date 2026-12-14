@@ -8,7 +8,7 @@
   "fruit": {
     "shape": "Follicles",
     "color": [162, 94, 48],
-    "seasons": ["Autumn", "Winter"],
+    "seasons": ["Summer", "Autumn", "Winter"],
     "scale": 1.32
   },
   "signature": "Leathery leaves and five-pointed white flowers",

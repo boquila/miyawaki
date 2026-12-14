@@ -9,7 +9,10 @@
     "nodes": "https://www.redalyc.org/pdf/669/66939201.pdf#page=6",
     "bud": "https://publications.cirad.fr/une_notice.php?dk=477692",
     "branching": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4243677/",
-    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122365"
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122365",
+    "rio_negro": "https://www.scielo.cl/pdf/bosque/v44n1/0717-9200-bosque-44-01-219.pdf#page=6",
+    "calendar": "https://repositoriodigital.uns.edu.ar/bitstream/handle/123456789/499/%3Cstrange-chars%3E?sequence=1#page=42",
+    "ladera_sur": "https://laderasur.com/wp-content/uploads/2024/03/guia-nothofagus-ladera-sur.pdf"
   },
   "evidence": [
     {
@@ -39,12 +42,13 @@
     {
       "fields": ["height_m"],
       "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
+      "notes": "Keep assumed planting height. Slow early establishment and later acceleration interpreted from Fig. 3, LS, across canopy openings. Only year 8 is a measured mean. Extend the assumed final increment through year 10. Transfer from bare-root, 3–4 year stock in Argentina to a park in Chile is uncertain.",
+      "source": "rio_negro"
     },
     {
       "fields": ["spread_m"],
       "basis": "estimated",
-      "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."
+      "notes": "Preserve the previous illustrative crown diameter to height ratio at each year. Table 1 measured root-collar diameter, not the crown."
     },
     {
       "fields": ["bark", "bark_accent", "leaf_scale", "crown_density", "foliage", "accent", "autumn"],
@@ -92,6 +96,18 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Blunt elliptic blade. The rounded display simplifies the asymmetry at the base."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "observations[0].collar_mm", "observations[0].survival_pct", "height_m[8]"],
+      "basis": "measured",
+      "source": "rio_negro",
+      "notes": "Nacif et al. (2023), Table 1, south slope (LS) averaged over canopy openings. Río Negro, Argentina. 2013–2021, age eight in Fig. 3. Mean height and root-collar diameter of surviving plants. Survival is specific to the study."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Section 4.6. October–November in Argentina. Ladera Sur lists a longer October–February season in Chile. Display the shared spring window."
     }
   ]
 }

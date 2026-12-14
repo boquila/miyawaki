@@ -9,11 +9,15 @@
     {
       "year": 1,
       "height_m": 0.32,
-      "collar_mm": 4.5
+      "collar_mm": 4.5,
+      "survival_pct": 100
     },
     {
       "year": 3,
-      "height_m": 0.5
+      "height_m": 0.5,
+      "collar_mm": 8.1,
+      "survival_pct": 63,
+      "comparison_only": true
     }
   ],
   "growth_source": "Pantanillos. First season height and collar from 2017 stock. Year 3 shows a separate 2018 planting for comparison. Later growth and widths estimated.",

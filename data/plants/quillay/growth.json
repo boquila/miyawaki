@@ -16,14 +16,25 @@
     {
       "year": 1,
       "height_m": 0.56,
-      "collar_mm": 6.94
+      "collar_mm": 6.94,
+      "survival_pct": 99.4
+    },
+    {
+      "year": 3,
+      "height_m": 0.53,
+      "collar_mm": 6.5,
+      "survival_pct": 80,
+      "comparison_only": true
     },
     {
       "year": 4,
-      "height_m": 0.76
+      "height_m": 0.76,
+      "survival_pct": 89,
+      "collar_mm": 17.7,
+      "comparison_only": true
     }
   ],
-  "growth_source": "Pantanillos, 2,500 plants/ha. First-season anchor and a separate year-four site mean. The park assumes faster growth after establishment.",
+  "growth_source": "Pantanillos, 2,500 plants/ha. First-season anchor and a separate year-four site mean. The park assumes faster growth after establishment. Year 3 compares a separate 2018 planting.",
   "first_bloom_year": 3,
   "water_response": {
     "dry": [1, 1],

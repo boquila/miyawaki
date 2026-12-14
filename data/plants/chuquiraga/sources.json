@@ -3,7 +3,8 @@
     "botany": "https://bibliotecadigital.ciren.cl/bitstream/handle/20.500.13082/33300/GUIA-Flora-y-Fauna.pdf#page=157",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "flora": "https://revistaecociencias.cl/wp-content/uploads/2020/10/222-BOOK-Aromas-flora-Chile_compressed-1.pdf#page=174",
-    "heads": "https://fundacionphilippi.cl/catalogo/chuquiraga-oppositifolia/"
+    "heads": "https://fundacionphilippi.cl/catalogo/chuquiraga-oppositifolia/",
+    "calendar": "https://cesaf.uchile.cl/wp-content/uploads/2023/10/Memoria-de-Titulo-alumna-NICOLE-ROJAS-VALDES.docx.pdf#page=15"
   },
   "evidence": [
     {
@@ -50,6 +51,12 @@
       "basis": "illustrative",
       "source": "heads",
       "notes": "Upright bud proxy for a capitulum with pointed overlapping yellow bracts. No true spike."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Rojas Valdés, species description. January–March, sometimes extending into April. The autumn display represents early autumn only."
     }
   ]
 }

@@ -66,6 +66,11 @@
       "basis": "estimated",
       "source": "retention",
       "notes": "Extrapolated from older palms and adjusted to approximate juvenile leaf counts."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "illustrative",
+      "notes": "The renderer omits reproductive structures for this portrait. An empty display calendar makes no claim about reproductive capacity."
     }
   ]
 }

@@ -21,10 +21,17 @@
   "spread_m": [0.29, 0.57, 1.04, 1.64, 2.29, 3.04, 3.72, 4.35, 4.89, 5.35, 5.78],
   "observations": [
     {
+      "year": 8,
+      "height_m": 2.6,
+      "collar_mm": 32.7,
+      "survival_pct": 48,
+      "comparison_only": true
+    },
+    {
       "year": 10,
       "height_m": 7.705
     }
   ],
-  "growth_source": "Year 10 height informed by open-grown plots near Lake Maihue, Bosque 24(3), 2003. Other years and spread estimated.",
+  "growth_source": "Year 10 height informed by open-grown plots near Lake Maihue, Bosque 24(3), 2003. Other years and spread estimated. Year 8 is a separate comparison from a south-facing slope in Río Negro, Argentina (Nacif et al., 2023).",
   "first_bloom_year": 18
 }

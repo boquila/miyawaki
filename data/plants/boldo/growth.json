@@ -18,7 +18,8 @@
     {
       "year": 3,
       "height_m": 0.44,
-      "collar_mm": 16.6
+      "collar_mm": 16.6,
+      "survival_pct": 80
     }
   ],
   "growth_source": "INFOR, El Yali shade trial, section 3.1. Mean height 44 cm, crown 29 cm and root collar 16.6 mm at year 3. Later years extrapolated.",

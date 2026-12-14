@@ -24,8 +24,9 @@ Edit the species’ [growth.json](../data/plants/quillay/growth.json) and press 
 {
   "first_bloom_year": 3,
   "observations": [
-    {"year": 1, "height_m": 0.56, "collar_mm": 6.94},
-    {"year": 4, "height_m": 0.76}
+    {"year": 1, "height_m": 0.56, "collar_mm": 6.94, "survival_pct": 99.4},
+    {"year": 3, "height_m": 0.53, "collar_mm": 6.5, "survival_pct": 80, "comparison_only": true},
+    {"year": 4, "height_m": 0.76, "collar_mm": 17.7, "survival_pct": 89, "comparison_only": true}
   ],
   "growth": {
     "branches_per_year": 2,
@@ -40,7 +41,11 @@ Edit the species’ [growth.json](../data/plants/quillay/growth.json) and press 
 
 The optional `observations` array belongs at the species level. Enter positive heights in metres and optional root-collar diameters in millimetres, sorted by year from 0 to 20. The chart plots these observations as ochre rings over the green design curve. Hover over the chart for exact values. Changes to reference heights never overwrite the design curve. To make the model follow them, edit the corresponding annual values in `height_m` and update `spread_m` separately. Document the site and assumptions in `growth_source`.
 
-When present, collar measurements anchor stem thickness. The model preserves relative slenderness until the first observed diameter, interpolates linearly between observations and blends to the illustrative taper over five years after the last measurement. Bark texture, roots and small variations in the cross section extend beyond the nominal radius.
+Set `comparison_only` to true for a separate site, cohort or management regime. Its measurements appear on hover as **Other sample**. The stem calculation skips those observations entirely. Omit the flag for a calibration point.
+
+The optional `survival_pct` is the percentage alive in that study sample, from 0 to 100. Omit it for an unknown rate. It does not remove plants or predict losses in the design.
+
+The remaining collar measurements anchor stem thickness. The model preserves relative slenderness until the first observed diameter, interpolates linearly between observations and blends to the illustrative taper over five years after the last measurement. Bark texture, roots and small variations in the cross section extend beyond the nominal radius.
 
 All fields in `growth` are optional. Start with `height_m` and `spread_m`. They specify the envelope of a surviving plant, including the crown. Each past year's height determines where a piece of the leader ends. Editing year two also moves the limbs attached to that growth unit in later years. New stems emerge from the base on multi-stemmed trees. Spacing, light, rainfall and neighboring crowns do not drive the curves.
 

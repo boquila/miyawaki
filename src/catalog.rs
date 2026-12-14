@@ -415,6 +415,12 @@ impl Species {
             response.validate(&self.id)?;
         }
         for (i, p) in self.observations.iter().enumerate() {
+            if p.survival_pct.is_some_and(|v| !(0. ..=100.).contains(&v)) {
+                return Err(format!(
+                    "{} observations[{i}].survival_pct must be between 0 and 100",
+                    self.id
+                ));
+            }
             if p.year > LAST_YEAR
                 || p.height_m <= 0.
                 || !p.height_m.is_finite()

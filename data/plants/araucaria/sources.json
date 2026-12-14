@@ -65,6 +65,11 @@
       "basis": "inferred",
       "source": "flora",
       "notes": "Rigid, overlapping pointed leaves. The spiny outline emphasizes the tip."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "illustrative",
+      "notes": "The renderer omits reproductive structures for this portrait. An empty display calendar makes no claim about reproductive capacity."
     }
   ]
 }

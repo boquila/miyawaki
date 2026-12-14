@@ -3,7 +3,8 @@
     "botany": "https://www.chilebosque.cl/fac/fac_azara_serrata.html",
     "portrait": "https://www.curriculumnacional.cl/estudiante/621/articles-255586_recurso_pdf.pdf#page=1",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
-    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=58"
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=58",
+    "persistence": "https://www.pumahuida.cl/especies/corcolen-serrata/"
   },
   "evidence": [
     {
@@ -55,6 +56,12 @@
       "fields": ["first_bloom_year", "first_fruit_year"],
       "basis": "estimated",
       "notes": "Display thresholds after planting nursery stock. No age-at-first-reproduction trial was used. Reassess for the actual propagation method and planting age."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "reported",
+      "source": "persistence",
+      "notes": "Pumahuida horticultural description. Evergreen."
     }
   ]
 }

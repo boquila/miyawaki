@@ -459,14 +459,22 @@ impl Gui {
                     let yr = ((pos.x - x) / width * LAST_YEAR as f32)
                         .round()
                         .clamp(0., LAST_YEAR as f32) as usize;
-                    let mut note = format!("Year {yr}    ·    Model {:.2} m", s.height_m[yr]);
+                    let mut note = format!("Year {yr} · Model {:.2} m", s.height_m[yr]);
                     if let Some(obs) = s.observations.iter().find(|p| p.year == yr) {
-                        note.push_str(&format!("    ·    Field {:.2} m", obs.height_m));
+                        let context = if obs.comparison_only {
+                            "Other sample"
+                        } else {
+                            "Field"
+                        };
+                        note.push_str(&format!(" · {context} {:.2} m", obs.height_m));
                         if let Some(mm) = obs.collar_mm {
-                            note.push_str(&format!("    ·    Collar {mm} mm"));
+                            note.push_str(&format!(" · Collar {mm} mm"));
+                        }
+                        if let Some(pct) = obs.survival_pct {
+                            note.push_str(&format!(" · {pct}% survived"));
                         }
                     }
-                    center(p, pos2(x + width * 0.5, base + 33.), note, 12., MUTED, true);
+                    compare::fit_left(p, pos2(x, base + 33.), width, &note, 12., MUTED, true);
                 }
             }
             let roomy = top + 316. < h;
@@ -583,6 +591,38 @@ fn browsing_restores_the_original_specimen_and_keeps_view_settings() {
     assert_eq!(study.seed(), 529);
     assert_eq!(study.yaw, 0.63);
     assert!(study.mode.fixed);
+}
+
+#[test]
+fn field_context_fits_the_small_study_panel_and_stays_hidden_in_blind_review() {
+    let ctx = Context::default();
+    let mut gui = Gui::new(&ctx, None);
+    let mut study = Study::new("quillay", 87);
+    let (w, h) = (970., 640.);
+    let x = w - 445. + 30. + 385. * 4. / LAST_YEAR as f32;
+    for blind in [false, true] {
+        study.blind = blind;
+        gui.study = Some(study);
+        let input = RawInput {
+            screen_rect: Some(rect(0., 0., w, h)),
+            events: vec![Event::PointerMoved(pos2(x, h - 120.))],
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| gui.field_guide(ui));
+        output.textures_delta.clear();
+        let mut found = false;
+        for item in output.shapes {
+            if let Shape::Text(line) = item.shape
+                && line.galley.text().contains("survived")
+            {
+                assert!(line.galley.text().contains("Other sample"));
+                assert!(line.pos.x + line.galley.size().x <= item.clip_rect.right());
+                found = true;
+            }
+        }
+        assert_eq!(found, !blind);
+        study = gui.study.take().unwrap();
+    }
 }
 
 #[test]

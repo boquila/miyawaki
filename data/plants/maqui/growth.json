@@ -10,14 +10,23 @@
     {
       "year": 1,
       "height_m": 0.73,
-      "collar_mm": 6.28
+      "collar_mm": 6.28,
+      "survival_pct": 100
+    },
+    {
+      "year": 3,
+      "height_m": 0.83,
+      "collar_mm": 10.1,
+      "survival_pct": 63,
+      "comparison_only": true
     },
     {
       "year": 4,
-      "height_m": 2.09
+      "height_m": 2.09,
+      "survival_pct": 59
     }
   ],
-  "growth_source": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Later gain 39 cm/year from forest gaps.",
+  "growth_source": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Later gain 39 cm/year from forest gaps. Year 3 compares a separate 2018 planting.",
   "first_bloom_year": 3,
   "first_fruit_year": 3
 }

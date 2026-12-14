@@ -5,7 +5,8 @@
     "leaf": "https://cifag.cl/wp-content/uploads/2022/10/ARBOLES_URBANOS_DE_CHILE.pdf#page=24",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "water": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12526016/",
-    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122228"
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122228",
+    "increment": "https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/1277/8971-2.pdf?isAllowed=y&sequence=1#page=84"
   },
   "evidence": [
     {
@@ -29,7 +30,8 @@
     {
       "fields": ["height_m"],
       "basis": "estimated",
-      "notes": "Illustrative annual heights in metres. No trial recorded."
+      "notes": "INFOR, Acacia caven, citing Rodríguez et al. (1995), 0.30 m/year mean height increment. Existing scenario averages (3.62 − 0.49)/10 = 0.313 m/year. Keep the illustrative annual sequence. The reference gives no annual observations.",
+      "source": "increment"
     },
     {
       "fields": ["spread_m"],

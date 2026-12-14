@@ -14,15 +14,24 @@
     {
       "year": 1,
       "height_m": 0.35,
-      "collar_mm": 4.56
+      "collar_mm": 4.56,
+      "survival_pct": 100
+    },
+    {
+      "year": 3,
+      "height_m": 0.28,
+      "collar_mm": 5.7,
+      "survival_pct": 61,
+      "comparison_only": true
     },
     {
       "year": 4,
       "height_m": 0.69,
-      "collar_mm": 18.2
+      "collar_mm": 18.2,
+      "survival_pct": 59
     }
   ],
-  "growth_source": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Extrapolated year 1 to 4 trend. Width estimated.",
+  "growth_source": "Pantanillos 2017 cohort, 2,500 plants/ha. Plot means in 2018 and 2021. Extrapolated year 1 to 4 trend. Width estimated. Year 3 compares a separate 2018 planting.",
   "water_response": {
     "dry": [0, 0],
     "source": "Ovalle 2015, Fig. 3b, stalled growth scenario"
