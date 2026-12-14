@@ -1,14 +1,14 @@
 use super::*;
 
 // Exercise the actual egui hit targets, projection and state transitions without an OS window.
-struct Harness {
-    ctx: Context,
-    gui: Gui,
-    modifiers: Modifiers,
+pub(super) struct Harness {
+    pub(super) ctx: Context,
+    pub(super) gui: Gui,
+    pub(super) modifiers: Modifiers,
 }
 
 impl Harness {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let ctx = Context::default();
         let mut gui = Gui::new(&ctx, None);
         gui.capture = None;
@@ -22,7 +22,7 @@ impl Harness {
         t.frame(vec![]);
         t
     }
-    fn frame(&mut self, events: Vec<Event>) {
+    pub(super) fn frame(&mut self, events: Vec<Event>) {
         let input = RawInput {
             screen_rect: Some(rect(0., 0., 1024., 768.)),
             events: std::iter::once(Event::ModifiersChanged(self.modifiers))
@@ -35,7 +35,7 @@ impl Harness {
             .textures_delta
             .clear();
     }
-    fn pointer(&mut self, x: f32, y: f32, pressed: bool) {
+    pub(super) fn pointer(&mut self, x: f32, y: f32, pressed: bool) {
         let pos = pos2(x, y);
         self.frame(vec![
             Event::PointerMoved(pos),
@@ -47,12 +47,12 @@ impl Harness {
             },
         ]);
     }
-    fn click(&mut self, x: f32, y: f32) {
+    pub(super) fn click(&mut self, x: f32, y: f32) {
         self.pointer(x, y, true);
         self.pointer(x, y, false);
         self.frame(vec![]);
     }
-    fn key(&mut self, key: Key, pressed: bool) {
+    pub(super) fn key(&mut self, key: Key, pressed: bool) {
         self.frame(vec![Event::Key {
             key,
             physical_key: None,
@@ -189,8 +189,8 @@ fn patch_drawing_rules_history_and_study() {
 #[test]
 fn example_and_fill_site() {
     let mut t = Harness::new();
+    t.gui.scenario(scenarios::Example::Reserve).unwrap();
     t.click(100., 693.);
-    t.click(207., 134.);
     assert_eq!(t.gui.park.site, Site::LARGE);
     assert_eq!(t.gui.park.patches.len(), 5);
     let n = t.gui.plan.plants.len();
@@ -220,7 +220,7 @@ fn comparison_expands_and_returns() {
 }
 
 #[derive(Default)]
-struct Memory(HashMap<String, String>);
+pub(super) struct Memory(HashMap<String, String>);
 impl eframe::Storage for Memory {
     fn get_string(&self, k: &str) -> Option<String> {
         self.0.get(k).cloned()
@@ -473,7 +473,7 @@ fn patch_preview_uses_the_same_generated_stems() {
 }
 
 #[test]
-fn gallery_opens_the_original_walk_and_three_editable_gardens() {
+fn gallery_opens_every_design_in_the_same_editor() {
     let mut t = Harness::new();
     t.click(237., 46.);
     assert!(t.gui.gallery);
@@ -492,25 +492,28 @@ fn gallery_opens_the_original_walk_and_three_editable_gardens() {
         let g = &t.gui;
         assert!(!g.gallery);
         let park = &g.park;
+        assert_eq!(park.name, title);
+        assert!(!g.walking && !g.planner.active && !g.ground.active);
         park.validate(&g.catalog).unwrap();
         let data = serde_json::to_string(park).unwrap();
         assert_eq!(&serde_json::from_str::<Park>(&data).unwrap(), park);
         match example {
             scenarios::Example::Family => {
-                assert!(g.walking && g.scale.people.is_some());
+                assert!(g.scale.people.is_some());
                 assert_eq!(g.person.focus, Camera::walker().focus);
-                assert_eq!(park, &Park::demo());
+                assert_eq!(park.items, Park::demo().items);
                 assert_eq!(g.year, 6.);
             }
             scenarios::Example::Native => {
                 assert!(!g.walking && g.scale.people.is_none() && !g.planner.active);
                 assert_eq!(park, &Park::demo());
             }
-            scenarios::Example::Reserve => assert!(g.planner.active),
+            scenarios::Example::Reserve => assert_eq!(park.patches.len(), 5),
             _ => {
                 assert_eq!(park.name, title);
                 assert!(park.items.len() > 100 && !g.walking && g.scale.people.is_some());
-                let clear = |[x, z]: [f32; 2]| !park.garden.excludes(true, park.site, x, z);
+                let layout = crate::terrain::garden::Layout::new(&park.surfaces);
+                let clear = |[x, z]: [f32; 2]| !layout.excludes(x, z);
                 assert!(
                     park.items
                         .iter()
@@ -774,6 +777,7 @@ fn swap_one_patch_stem_without_changing_the_recipe_or_neighbors() {
     assert_eq!(g.plan.counts[0][stem.species], before.len() - 1);
     assert_eq!(&g.plan.plants[1..], &before[1..]);
     let saved = serde_json::to_string(&Design {
+        view: None,
         park: g.park.clone(),
         year: Some(g.year),
         season: g.season,
@@ -874,6 +878,7 @@ fn cost_limits_survive_project_save_and_do_not_change_growth() {
     assert_eq!(t.gui.history.undo.len(), undo + 1);
     assert_eq!(t.gui.catalog.get("arrayan").unwrap().size(6.), size);
     let json = serde_json::to_string(&Design {
+        view: None,
         park: t.gui.park.clone(),
         year: Some(6.),
         season: Season::Spring,
@@ -907,11 +912,13 @@ fn blank_park_stages_its_name_and_site_before_switching_to_design() {
     assert!(t.gui.project.is_none());
     assert_eq!(t.gui.year, 0.);
     assert_eq!(t.gui.park.site, Site::LARGE);
-    assert!(t.gui.park.path);
+    assert_eq!(t.gui.park.surfaces.len(), 1);
     assert_eq!(t.gui.park.name, "Parque Los Boldos");
     assert!(t.gui.planner.active && t.gui.park.items.is_empty());
     t.click(730., 32.);
     assert_eq!(t.gui.park, saved);
+    assert_eq!(t.gui.year, 6.);
+    assert!(!t.gui.planner.active);
 }
 
 #[test]
@@ -1021,4 +1028,134 @@ fn insert_and_remove_corners_with_the_mouse() {
         }]);
     }
     assert_eq!(t.gui.park.patches[0].points, original);
+}
+
+#[test]
+fn damaged_autosaves_survive_replacement_and_restart() {
+    let mut store = Memory::default();
+    store.0.insert("park".into(), "not a park".into());
+    store.0.insert("custom".into(), "broken recipes".into());
+    let mut g = Gui::new(&Context::default(), Some(&store));
+    assert!(g.recovery.has_new());
+    g.replace(Park::empty());
+    eframe::App::save(&mut g, &mut store);
+    assert_eq!(store.0["backup-park-0"], "not a park");
+    assert_eq!(store.0["backup-custom-0"], "broken recipes");
+    let mut restored = Gui::new(&Context::default(), Some(&store));
+    assert_eq!(restored.park, Park::empty());
+    assert!(!restored.recovery.has_new());
+    eframe::App::save(&mut restored, &mut store);
+    assert!(!store.0.contains_key("backup-park-1"));
+
+    let mut missing = Park::empty();
+    missing.add("missing", 0., 0., 0.);
+    eframe::set_value(&mut store, "park", &missing);
+    let date = (Season::Autumn, 3.5_f32);
+    eframe::set_value(&mut store, "preview", &date);
+    let mut g = Gui::new(&Context::default(), Some(&store));
+    assert!(g.recovery.has_new());
+    eframe::App::save(&mut g, &mut store);
+    assert_eq!(store.0["backup-park-0"], "not a park");
+    assert_eq!(eframe::get_value(&store, "backup-park-1"), Some(missing));
+    assert_eq!(eframe::get_value(&store, "backup-park-1-date"), Some(date));
+}
+
+#[test]
+fn reopen_unfinished_outline_then_cancel() {
+    let mut t = Harness::new();
+    t.click(120., 697.);
+    t.click(75., 695.);
+    t.click(482., 229.);
+    t.click(740., 251.);
+    assert_eq!(t.gui.planner.points.len(), 2);
+    let mut store = Memory::default();
+    eframe::App::save(&mut t.gui, &mut store);
+    let mut resumed = Gui::new(&Context::default(), Some(&store));
+    assert!(resumed.planner.active && resumed.planner.drawing);
+    assert_eq!(resumed.planner.points, t.gui.planner.points);
+    assert_eq!(resumed.planner.recipe, t.gui.planner.recipe);
+    assert!(resumed.park.patches.is_empty());
+    resumed.planner.reset();
+    eframe::App::save(&mut resumed, &mut store);
+    assert!(!store.0.contains_key("drawing"));
+}
+
+#[test]
+fn undo_and_redo_across_scenarios_restore_the_view() {
+    let mut t = Harness::new();
+    t.gui.scenario(scenarios::Example::Reserve).unwrap();
+    t.gui.open_planner();
+    t.frame(vec![]);
+    let focus = t.gui.god.focus;
+    t.gui.season = Season::Winter;
+    t.gui.year = 3.5;
+    t.gui.scenario(scenarios::Example::Family).unwrap();
+    t.gui.change_view(true);
+    let eye = t.gui.person.focus;
+    t.gui.step(false);
+    assert_eq!(t.gui.season, Season::Winter);
+    assert_eq!(t.gui.year, 3.5);
+    assert_eq!(t.gui.god.focus, focus);
+    assert!(t.gui.planner.active && !t.gui.walking);
+    t.gui.step(true);
+    assert!(t.gui.walking && !t.gui.planner.active);
+    assert_eq!(t.gui.person.focus, eye);
+}
+
+#[test]
+fn comparison_does_not_edit_the_selected_tree_behind_it() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("quillay", 0., 0., 0.);
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    t.click(650., 360.);
+    assert_eq!(t.gui.selected, Some(0));
+    t.click(351., 418.);
+    assert!(t.gui.comparison.is_some());
+    t.key(Key::R, true);
+    t.key(Key::Delete, true);
+    t.key(Key::Escape, true);
+    assert!(t.gui.comparison.is_none());
+    assert_eq!(t.gui.park, park);
+    assert_eq!(t.gui.selected, Some(0));
+}
+
+#[test]
+fn edit_every_scenario_with_the_same_controls_and_reopen_it() {
+    let mut t = Harness::new();
+    for (example, _, _, _) in scenarios::EXAMPLES {
+        t.gui.scenario(example).unwrap();
+        t.frame(vec![]);
+        let original = t.gui.park.clone();
+        t.click(199., 738.);
+        assert!(t.gui.ground.active);
+        t.key(Key::Delete, true);
+        t.key(Key::Delete, false);
+        assert_eq!(t.gui.park.surfaces.len() + 1, original.surfaces.len());
+        let mut store = Memory::default();
+        eframe::App::save(&mut t.gui, &mut store);
+        let reopened = Gui::new(&Context::default(), Some(&store));
+        assert_eq!(reopened.park, t.gui.park);
+        assert!(!reopened.recovery.has_new());
+        t.click(728., 33.);
+        assert_eq!(t.gui.park, original);
+        t.key(Key::Escape, true);
+        t.key(Key::Escape, false);
+        assert!(!t.gui.ground.active);
+    }
+}
+
+#[test]
+fn closing_while_typing_keeps_valid_planting_edits() {
+    let mut t = Harness::new();
+    t.gui.scenario(scenarios::Example::Reserve).unwrap();
+    t.gui.open_planner();
+    t.gui.choose_patch(Some(0));
+    t.gui.planner.recipe.density = 0.16;
+    let mut store = Memory::default();
+    eframe::App::save(&mut t.gui, &mut store);
+    let restored = Gui::new(&Context::default(), Some(&store));
+    assert_eq!(restored.park.patches[0].recipe.density, 0.16);
+    assert_ne!(t.gui.park.patches[0].recipe.density, 0.16);
 }

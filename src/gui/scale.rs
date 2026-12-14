@@ -1,11 +1,11 @@
 use super::*;
 use crate::{
     models::people::{ADULT, CHILD},
-    terrain::path_profile,
+    terrain::garden::Layout,
 };
 use glam::{Vec3, vec3};
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct Scale {
     pub dimensions: bool,
     pub people: Option<(Vec3, f32)>,
@@ -66,47 +66,19 @@ impl Gui {
         at.z = at.z.clamp(1. - site.z(), site.z() - 1.);
         at.y = 0.;
         let mut yaw = cam.yaw + std::f32::consts::PI + 0.65;
-        use crate::terrain::garden::{Garden, deck};
-        if self.park.path && self.park.garden != Garden::Meadow {
-            match self.park.garden {
-                Garden::Lagoon => {
-                    let a = if self.walking {
-                        at.z.atan2(at.x / 1.36)
-                    } else {
-                        1.05
-                    };
-                    at = vec3(7.15 * 1.36 * a.cos(), 0.013, 7.15 * a.sin());
-                    yaw = (-1.36 * a.sin()).atan2(a.cos());
-                }
-                Garden::Plaza => {
-                    if !self.walking {
-                        at = vec3(3.1, 0., 2.1);
-                    }
-                    at.y = 0.016;
-                }
-                Garden::Boardwalk => {
-                    at.x = deck(at.z);
-                    yaw =
-                        std::f32::consts::PI + ((deck(at.z + 0.1) - deck(at.z - 0.1)) * 5.).atan();
-                    at.y = 0.025;
-                }
-                _ => {}
-            }
-        } else if self.park.path {
-            let path = |z| path_profile(z, site).0;
-            let (x, width) = path_profile(at.z, site);
-            if (at.x - x).abs()
+        let layout = Layout::new(&self.park.surfaces);
+        if let Some(([x, z], direction, width, y)) = layout.nearest_path(at.x, at.z)
+            && ((at.x - x).hypot(at.z - z)
                 <= width
                     + if self.walking || self.selected.is_some() {
                         0.
                     } else {
                         2. / cam.zoom
                     }
-            {
-                at.x = x.clamp(1. - site.x(), site.x() - 1.);
-                at.y = 0.012;
-                yaw = std::f32::consts::PI + ((path(at.z + 0.1) - path(at.z - 0.1)) * 5.).atan();
-            }
+                || layout.excludes(at.x, at.z))
+        {
+            at = vec3(x, y, z);
+            yaw = std::f32::consts::PI + direction;
         }
         self.scale.people = Some((at, yaw));
     }

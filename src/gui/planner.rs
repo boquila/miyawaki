@@ -52,6 +52,7 @@ pub(super) struct Planner {
     pub drag: Option<Drag>,
     box_start: Option<Point>,
     pub(super) naming: Option<String>,
+    species_filter: Option<String>,
 }
 impl Planner {
     pub fn new(
@@ -89,13 +90,21 @@ impl Planner {
             drag: None,
             box_start: None,
             naming: None,
+            species_filter: None,
         }
     }
     pub fn reload(&mut self, templates: Vec<Recipe>, c: &Catalog) {
-        self.templates = templates;
-        if self.selected.is_none() && (self.recipe.validate(c).is_err() || !self.drawing) {
-            self.recipe = self.templates[0].clone();
+        if self.selected.is_none() {
+            if self.recipe.validate(c).is_err() {
+                self.recipe = templates[0].clone();
+            } else if !self.drawing
+                && self.templates.contains(&self.recipe)
+                && let Some(updated) = templates.iter().find(|r| r.name == self.recipe.name)
+            {
+                self.recipe = updated.clone();
+            }
         }
+        self.templates = templates;
     }
     pub fn reset(&mut self) {
         self.points.clear();
@@ -110,6 +119,7 @@ impl Planner {
         self.selected = None;
         self.active = false;
         self.naming = None;
+        self.species_filter = None;
     }
     fn drawing_hint(&self) -> &'static str {
         match self.points.len() {
@@ -135,11 +145,6 @@ fn surface(a: f32) -> String {
         format!("{a:.1} m²")
     }
 }
-pub fn example() -> Result<Park, String> {
-    serde_json::from_str::<Design>(include_str!("../../data/reserva-central.json"))
-        .map(|d| d.park)
-        .map_err(|e| format!("Invalid example file. {e}"))
-}
 impl Gui {
     // A site-wide layer supersedes all previous patches, even a clearing.
     // A zero count alone can also mean low density or a path exclusion.
@@ -153,7 +158,7 @@ impl Gui {
     }
 
     pub(super) fn fit_view(&mut self, r: Rect) {
-        if !self.planner.active {
+        if !self.planner.active && !self.ground.active {
             self.god = Camera::fit(self.park.site);
             return;
         }
@@ -170,7 +175,33 @@ impl Gui {
         cam.focus.z = -14. / pixels;
         self.god = cam;
     }
+    // Unfinished corners belong only to the local workspace. They have no
+    // planting quantities and must not become a patch until the user finishes.
+    pub(super) fn save_drawing(&self, storage: &mut dyn eframe::Storage) {
+        let p = &self.planner;
+        if p.drawing && !p.points.is_empty() {
+            eframe::set_value(storage, "drawing", &(&p.points, &p.recipe));
+        } else {
+            storage.remove_string("drawing");
+        }
+    }
+
+    pub(super) fn resume_drawing(&mut self, storage: &dyn eframe::Storage) {
+        if let Some((points, recipe)) =
+            eframe::get_value::<(Vec<Point>, Recipe)>(storage, "drawing")
+            && (1..=128).contains(&points.len())
+            && points.iter().all(|&at| self.park.site.contains(at))
+            && recipe.validate(&self.catalog).is_ok()
+        {
+            self.open_planner();
+            self.planner.drawing = true;
+            self.planner.points = points;
+            self.planner.recipe = recipe;
+        }
+    }
+
     pub(super) fn open_planner(&mut self) {
+        self.close_ground();
         if !self.planner.active {
             self.planner.previous_view = Some(self.god);
         }
@@ -189,7 +220,22 @@ impl Gui {
             self.planner.recipe = self.park.patches[j].recipe.clone();
         }
     }
-    fn commit_patch(&mut self, ctx: &Context, patch: Patch, index: Option<usize>) {
+    // Clicks on the header run before the planner fields lose focus. Commit the
+    // latest valid typed value here so Save and switching tools see the edit.
+    pub(super) fn commit_pending_recipe(&mut self, ctx: &Context) -> bool {
+        let Some(i) = self.planner.selected else {
+            return true;
+        };
+        let current = &self.park.patches[i];
+        if current.recipe == self.planner.recipe {
+            return true;
+        }
+        let mut patch = current.clone();
+        std::mem::swap(&mut self.planner.recipe, &mut patch.recipe);
+        self.commit_patch(ctx, patch, Some(i))
+    }
+
+    fn commit_patch(&mut self, ctx: &Context, patch: Patch, index: Option<usize>) -> bool {
         let mut next = self.park.clone();
         let k = index.unwrap_or(next.patches.len());
         if index.is_some() {
@@ -199,13 +245,14 @@ impl Gui {
         }
         if let Err(e) = next.validate(&self.catalog) {
             self.notify(ctx, e);
-            return;
+            return false;
         }
         self.edit();
         self.park = next;
         self.choose_patch(Some(k));
         self.plan.sync(&self.park, &self.catalog);
         ctx.request_repaint();
+        true
     }
     fn add_patch(&mut self, ctx: &Context, points: Vec<Point>) {
         let seed = 381729u32.wrapping_mul(self.park.patches.len() as u32 + 1);
@@ -243,10 +290,10 @@ impl Gui {
             self.remove_patch();
         }
     }
-    fn project(&self, r: Rect, [x, z]: Point) -> Pos2 {
+    pub(super) fn project(&self, r: Rect, [x, z]: Point) -> Pos2 {
         self.god.screen(r, vec3(x, 0., z))
     }
-    fn location(&self, r: Rect, pos: Pos2) -> Point {
+    pub(super) fn location(&self, r: Rect, pos: Pos2) -> Point {
         let at = self.god.ground(r, pos);
         let s = self.park.site;
         [at.x.clamp(-s.x(), s.x()), at.z.clamp(-s.z(), s.z())]
@@ -265,7 +312,7 @@ impl Gui {
             },
         )
     }
-    fn transform(&self, points: &mut Vec<Point>, drag: Drag, end: Point) {
+    pub(super) fn transform(&self, points: &mut Vec<Point>, drag: Drag, end: Point) {
         match drag {
             Drag::Corner(j) => points[j] = end,
             Drag::Insert(j) => points.insert(j, end),
@@ -394,12 +441,27 @@ impl Gui {
                     };
                     return;
                 }
-                self.choose_patch(
+                // A concave patch's badge can lie outside its polygon. The
+                // visible badge must still select that patch above any overlap.
+                let badge = self
+                    .planner
+                    .selected
+                    .filter(|&i| {
+                        self.badge(&self.park.patches[i].points, r, true)
+                            .contains(pos)
+                    })
+                    .or_else(|| {
+                        self.park
+                            .patches
+                            .iter()
+                            .rposition(|b| self.badge(&b.points, r, false).contains(pos))
+                    });
+                self.choose_patch(badge.or_else(|| {
                     self.park
                         .patches
                         .iter()
-                        .rposition(|b| contains(&b.points, [raw.x, raw.z])),
-                );
+                        .rposition(|b| contains(&b.points, [raw.x, raw.z]))
+                }));
             }
             ctx.request_repaint();
         }
@@ -560,6 +622,70 @@ impl Gui {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gui::tests::Harness;
+
+    fn planner() -> Harness {
+        let mut t = Harness::new();
+        t.click(120., 697.);
+        t.click(195., 698.);
+        assert_eq!(t.gui.planner.selected, Some(0));
+        t
+    }
+
+    #[test]
+    fn typing_a_density_then_switching_tools_commits_one_edit() {
+        let mut t = planner();
+        let original = t.gui.park.clone();
+        let steps = t.gui.history.undo.len();
+        t.click(107., 324.);
+        t.frame(vec![Event::Text("0.3".into())]);
+        t.frame(vec![Event::Text("5".into())]);
+        assert_eq!(t.gui.planner.recipe.density, 0.35);
+        assert_eq!(t.gui.park, original);
+        t.click(565., 32.);
+        assert!(t.gui.walking);
+        assert_eq!(t.gui.park.patches[0].recipe.density, 0.35);
+        assert_eq!(t.gui.history.undo.len(), steps + 1);
+        t.gui.step(false);
+        assert_eq!(t.gui.park, original);
+    }
+
+    #[test]
+    fn keyboard_search_adds_a_species_then_saves_the_mix() {
+        let mut t = planner();
+        let n = t.gui.park.patches[0].recipe.mix.len();
+        t.click(203., 362.);
+        t.frame(vec![Event::Text("Luma apiculata".into())]);
+        assert_eq!(
+            t.gui.planner.species_filter.as_deref(),
+            Some("Luma apiculata")
+        );
+        t.key(Key::Enter, true);
+        t.key(Key::Enter, false);
+        t.frame(vec![]);
+        let mix = &t.gui.park.patches[0].recipe.mix;
+        assert_eq!(mix.len(), n + 1);
+        assert_eq!(mix[0].0, "arrayan");
+        assert!(!Popup::is_any_open(&t.ctx));
+        t.click(215., 250.);
+        t.frame(vec![Event::Text("Understory".into())]);
+        assert_eq!(t.gui.planner.naming.as_deref(), Some("Understory"));
+        t.key(Key::Enter, true);
+        t.key(Key::Enter, false);
+        assert!(t.gui.planner.naming.is_none());
+        assert_eq!(t.gui.planner.custom[0].name, "Understory");
+        assert_eq!(t.gui.planner.custom[0], t.gui.park.patches[0].recipe);
+    }
+
+    #[test]
+    fn valid_custom_weights_are_not_clamped_on_open() {
+        let mut t = planner();
+        t.gui.park.patches[0].recipe.mix[0].1 = 1200;
+        t.gui.choose_patch(Some(0));
+        let original = t.gui.park.clone();
+        t.frame(vec![]);
+        assert_eq!(t.gui.park, original);
+    }
 
     #[test]
     fn midpoint_insertion_follows_the_selected_edge_including_the_last() {

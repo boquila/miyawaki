@@ -1,8 +1,10 @@
 //! Editable boundaries and relative mix weights are the source of truth.
 //! A deterministic realization can be discarded and regenerated at any time.
-#[cfg(test)]
-use crate::terrain::path_profile;
-use crate::{catalog::Catalog, park::Park, terrain::garden::Garden};
+use crate::{
+    catalog::Catalog,
+    park::Park,
+    terrain::garden::{Layout, Surface},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -266,22 +268,17 @@ pub struct Plan {
     pub plants: std::sync::Arc<Vec<Plant>>,
     pub counts: Vec<Vec<usize>>,
     source: Vec<Patch>,
-    path: bool,
-    garden: Garden,
+    surfaces: Vec<Surface>,
     site: Site,
 }
 impl Plan {
     pub fn sync(&mut self, p: &Park, c: &Catalog) {
-        if self.path == p.path
-            && self.garden == p.garden
-            && self.site == p.site
-            && self.source == p.patches
-        {
+        if self.surfaces == p.surfaces && self.site == p.site && self.source == p.patches {
             return;
         }
         self.source = p.patches.clone();
-        self.path = p.path;
-        self.garden = p.garden;
+        self.surfaces.clone_from(&p.surfaces);
+        let layout = Layout::new(&self.surfaces);
         self.site = p.site;
         // A camera worker can still be reading the last planting. On an
         // edit, reuse the allocation only if no snapshot still needs it.
@@ -320,7 +317,7 @@ impl Plan {
                     let u = x + (col as f32 + 0.12 + 0.76 * unit(seed ^ 1)) * dx;
                     let v = z + (row as f32 + 0.12 + 0.76 * unit(seed ^ 2)) * dz;
                     let at = [u, v];
-                    if p.garden.excludes(p.path, p.site, u, v)
+                    if layout.excludes(u, v)
                         || !contains(&b.points, at)
                         || (i + 1..p.patches.len())
                             .any(|j| bounds[j].contains(at) && contains(&p.patches[j].points, at))
@@ -530,7 +527,8 @@ mod tests {
         plan.sync(&p, &c);
         let initial = plan.plants.clone();
         assert_eq!(initial.len(), 1296);
-        p.path = true;
+        p.surfaces = vec![crate::terrain::presets::walking_path(p.site)];
+        let layout = Layout::new(&p.surfaces);
         let mask = vec![[-10., -7.], [-1., -5.], [-4., -2.], [-1., 5.], [-10., 4.]];
         assert!(simple(&mask));
         p.patches.push(Patch {
@@ -546,8 +544,7 @@ mod tests {
         assert!(plan.plants.len() < initial.len());
         for plant in plan.plants.iter() {
             assert!(!contains(&mask, plant.at));
-            let (x, width) = path_profile(plant.at[1], p.site);
-            assert!((plant.at[0] - x).abs() > width * 1.09);
+            assert!(!layout.excludes(plant.at[0], plant.at[1]));
         }
         let mut out = vec![];
         plan.csv(&p, &c, &mut out, true).unwrap();
@@ -556,7 +553,7 @@ mod tests {
             2 + plan.plants.len()
         );
         p.patches.pop();
-        p.path = false;
+        p.surfaces.clear();
         plan.sync(&p, &c);
         assert_eq!(initial, plan.plants);
     }

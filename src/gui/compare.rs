@@ -19,6 +19,36 @@ impl Comparison {
     }
 }
 
+// Measure the actual typeface. Common names and signatures in the editable
+// catalog can be much wider than a character-count estimate.
+pub(super) fn fit_left(
+    p: &Painter,
+    at: Pos2,
+    width: f32,
+    text: &str,
+    size: f32,
+    color: Color32,
+    bold: bool,
+) {
+    let family = if bold {
+        FontFamily::Name("strong".into())
+    } else {
+        FontFamily::Proportional
+    };
+    let mut font = FontId::new(size, family);
+    let mut line = p.layout_no_wrap(text.into(), font.clone(), color);
+    if line.size().x > width {
+        font.size = (size * (width - 1.) / line.size().x).max(10.5);
+        line = p.layout_no_wrap(text.into(), font, color);
+    }
+    let bounds = rect(at.x, at.y - size, width, size * 2.);
+    p.with_clip_rect(p.clip_rect().intersect(bounds)).galley(
+        at - vec2(0., line.size().y * 0.5),
+        line,
+        color,
+    );
+}
+
 impl Gui {
     pub(super) fn compare(&mut self) {
         self.care.close();
@@ -56,26 +86,44 @@ impl Gui {
             blossoms: HashMap::new(),
         });
         self.playing = false;
-        self.cancel();
+        // A comparison is a detour from editing. Keep the original selection
+        // for Back, even when the user browses different library entries.
+        self.brush = None;
+        self.last_placed = None;
+        self.moving = None;
+        self.rotation = 0.;
+        self.swap = None;
     }
     pub(super) fn comparison_view(&mut self, ui: &Ui, r: Rect) {
         let p = ui.painter();
         p.rect_filled(r, 0, Color32::from_rgb(233, 239, 235));
         self.season_bar(ui, r);
         let c = self.comparison.as_mut().unwrap();
-        left(
+        let shortcuts = !ui.ctx().egui_wants_keyboard_input()
+            && self.project.is_none()
+            && !self.help
+            && ui.input(|i| i.modifiers.is_none());
+        if shortcuts && ui.input(|i| i.key_pressed(Key::A)) {
+            c.active = 0;
+        } else if shortcuts && ui.input(|i| i.key_pressed(Key::B)) {
+            c.active = 1;
+        }
+        let slot = if c.active == 0 { "A" } else { "B" };
+        let heading_width = r.width() - if r.width() > 850. { 522. } else { 478. };
+        fit_left(
             p,
             r.min + vec2(20., 27.),
-            "Plant comparison",
+            heading_width,
+            &format!("Pick {slot} from the library"),
             19.,
             INK,
             true,
         );
-        let slot = if c.active == 0 { "A" } else { "B" };
-        left(
+        fit_left(
             p,
             r.min + vec2(20., 49.),
-            format!("Pick a plant for {slot} from the library"),
+            heading_width,
+            "Click A or B  ·  Portraits fit separately",
             12.6,
             MUTED,
             false,
@@ -101,18 +149,21 @@ impl Gui {
                 width,
                 r.height() - 94.,
             );
-            let hit = ui
+            let card_hit = ui
                 .interact(
                     card,
                     ui.scope_id().with(("species", j)),
                     Sense::click_and_drag(),
                 )
                 .on_hover_cursor(CursorIcon::Grab);
-            if hit.clicked() || hit.dragged() {
+            if card_hit.clicked() || card_hit.dragged() {
+                if c.active != j {
+                    ui.ctx().request_repaint();
+                }
                 c.active = j;
             }
-            if hit.dragged() {
-                c.yaw[j] += hit.drag_delta().x * 0.016;
+            if card_hit.dragged() {
+                c.yaw[j] += card_hit.drag_delta().x * 0.016;
             }
             let key = (s.id.clone(), self.season, self.year, c.yaw[j]);
             if c.images[j].as_ref().is_none_or(|img| img.key != key) {
@@ -149,23 +200,30 @@ impl Gui {
                 if active { WHITE } else { MUTED },
                 true,
             );
-            let zoom = rect(card.right() - 51., card.top() + 12., 36., 36.);
-            if tool(
-                ui,
-                zoom,
-                Icon::Fit,
-                if j == 0 {
-                    "Study specimen A"
-                } else {
-                    "Study specimen B"
-                },
-                false,
-            ) {
+            let zoom = rect(card.right() - 83., card.top() + 14., 70., 33.);
+            let expand = hit(ui, zoom, ("study_specimen", j))
+                .on_hover_text("Open specimen study  (I for active card)");
+            p.rect_filled(zoom, 7, if expand.hovered() { LINE } else { TINT });
+            center(p, zoom.center(), "Study  ↗", 13., GREEN, true);
+            if expand.clicked() || (shortcuts && active && ui.input(|i| i.key_pressed(Key::I))) {
                 self.study = Some(study::Study::new(&s.id, 87));
                 self.playing = false;
+                ui.ctx().request_repaint();
             }
-            left(p, at + vec2(25., -9.), &s.name, 18., INK, true);
-            left(p, at + vec2(25., 12.), &s.scientific, 13., MUTED, false);
+            let title_width = zoom.left() - at.x - 32.;
+            fit_left(p, at + vec2(25., -9.), title_width, &s.name, 18., INK, true);
+            fit_left(
+                p,
+                at + vec2(25., 12.),
+                title_width,
+                &s.scientific,
+                13.,
+                MUTED,
+                false,
+            );
+            if card_hit.hover_pos().is_some_and(|q| q.y < card.top() + 60.) {
+                card_hit.clone().on_hover_text(format!("{} · {}\nClick a card or press A or B, then choose from the library. Drag a portrait to turn it.", s.name, s.scientific));
+            }
             let table = card.bottom() - if compact { 171. } else { 193. };
             let stage = rect(
                 card.left() + 12.,
@@ -209,7 +267,7 @@ impl Gui {
                 MUTED,
                 true,
             );
-            let hover = hit.hover_pos().filter(|_| !hit.dragged());
+            let hover = card_hit.hover_pos().filter(|_| !card_hit.dragged());
             if has_bloom {
                 let tex = c.blossoms.entry(s.id.clone()).or_insert_with(|| {
                     ui.ctx().load_texture(
@@ -286,7 +344,15 @@ fn traits(
     } else {
         format!("{h:.2} m tall    ×    {d:.2} m wide")
     };
-    left(p, pos2(x, top + 11.), plant_size, 14., GREEN, true);
+    fit_left(
+        p,
+        pos2(x, top + 11.),
+        w - 63.,
+        &plant_size,
+        14.,
+        GREEN,
+        true,
+    );
     let swatches = [Some(s.foliage), Some(s.bark), s.flower_color()];
     for (i, c) in swatches.into_iter().flatten().enumerate() {
         let [r, g, b] = c;
@@ -294,8 +360,7 @@ fn traits(
         p.circle_filled(pos, 7., Color32::from_rgb(r, g, b));
         p.circle_stroke(pos, 7., Stroke::new(1., Color32::from_black_alpha(27)));
     }
-    let size = (w / (s.signature.chars().count().max(1) as f32 * 0.5)).clamp(11., 13.4);
-    left(p, pos2(x, top + 35.), &s.signature, size, INK, false);
+    fit_left(p, pos2(x, top + 35.), w, &s.signature, 13.4, INK, false);
     p.line_segment(
         [pos2(x, top + 53.), pos2(right, top + 53.)],
         Stroke::new(1., LINE),
@@ -380,6 +445,38 @@ fn traits(
             Align2::RIGHT_CENTER,
         );
     }
+}
+
+#[test]
+fn keyboard_comparison_keeps_the_park_selection() {
+    let ctx = Context::default();
+    let mut gui = Gui::new(&ctx, None);
+    gui.park = Park::empty();
+    gui.park.add("quillay", 0., 0., 0.);
+    gui.selected = Some(0);
+    gui.compare();
+    assert_eq!(gui.comparison.as_ref().unwrap().ids[0], "quillay");
+    for (key, slot) in [(Key::A, 0), (Key::B, 1), (Key::I, 1)] {
+        let input = RawInput {
+            screen_rect: Some(rect(0., 0., 970., 640.)),
+            events: vec![Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        ctx.run_ui(input, |ui| {
+            gui.comparison_view(ui, rect(276., 66., 694., 478.))
+        })
+        .textures_delta
+        .clear();
+        assert_eq!(gui.comparison.as_ref().unwrap().active, slot);
+    }
+    assert!(gui.study.is_some());
+    assert_eq!(gui.selected, Some(0));
 }
 
 /// Reference sketch of a leafy shoot even in the plant's dormant season.

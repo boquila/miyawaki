@@ -28,11 +28,10 @@ impl Item {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(from = "SavedPark")]
 pub struct Park {
     pub name: String,
-    pub path: bool,
-    #[serde(default)]
-    pub garden: crate::terrain::garden::Garden,
+    pub surfaces: Vec<crate::terrain::garden::Surface>,
     #[serde(default)]
     pub care: crate::establishment::Care,
     #[serde(default, skip_serializing_if = "crate::budget::Pricing::empty")]
@@ -46,6 +45,50 @@ pub struct Park {
     pub patches: Vec<crate::planting::Patch>,
 }
 
+// Read old JSON and RON once at the file boundary. The editor, history,
+// renderer and new files all use the same editable paths and ponds.
+#[derive(Deserialize)]
+struct SavedPark {
+    name: String,
+    items: Vec<Item>,
+    #[serde(default)]
+    surfaces: Vec<crate::terrain::garden::Surface>,
+    #[serde(default)]
+    garden: crate::terrain::presets::LegacyGarden,
+    #[serde(default)]
+    path: bool,
+    #[serde(default)]
+    care: crate::establishment::Care,
+    #[serde(default)]
+    pricing: crate::budget::Pricing,
+    #[serde(default)]
+    prior_care: Option<crate::establishment::Care>,
+    #[serde(default)]
+    site: crate::planting::Site,
+    #[serde(default)]
+    patches: Vec<crate::planting::Patch>,
+}
+
+impl From<SavedPark> for Park {
+    fn from(p: SavedPark) -> Self {
+        let surfaces = if p.surfaces.is_empty() && p.site.check().is_ok() {
+            crate::terrain::presets::legacy(p.garden, p.path, p.site)
+        } else {
+            p.surfaces
+        };
+        Self {
+            name: p.name,
+            items: p.items,
+            surfaces,
+            care: p.care,
+            pricing: p.pricing,
+            prior_care: p.prior_care,
+            site: p.site,
+            patches: p.patches,
+        }
+    }
+}
+
 /// Keep preview controls out of the undo stack. Older layouts open without the extra fields.
 #[derive(Serialize, Deserialize)]
 pub struct Design {
@@ -55,14 +98,22 @@ pub struct Design {
     pub season: Season,
     #[serde(default)]
     pub year: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<DesignView>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct DesignView {
+    pub yaw: f32,
+    pub tilt: f32,
+    pub people: bool,
 }
 
 impl Park {
     pub fn empty() -> Self {
         Self {
             name: "Untitled park".into(),
-            path: false,
-            garden: Default::default(),
+            surfaces: vec![],
             items: vec![],
             care: Default::default(),
             pricing: Default::default(),
@@ -73,6 +124,7 @@ impl Park {
     }
     pub fn validate(&self, catalog: &Catalog) -> Result<(), String> {
         crate::planting::validate(self, catalog)?;
+        crate::terrain::garden::validate(&self.surfaces, self.site)?;
         self.care.validate(self.site.area())?;
         self.pricing.validate()?;
         if let Some(c) = self.prior_care {
@@ -130,137 +182,11 @@ impl Park {
             );
         }
     }
+    #[cfg(test)]
     pub fn demo() -> Self {
-        let mut p = Self {
-            name: "Parque Nativo".into(),
-            path: true,
-            garden: Default::default(),
-            items: vec![],
-            care: Default::default(),
-            pricing: Default::default(),
-            prior_care: None,
-            site: Default::default(),
-            patches: Vec::new(),
-        };
-        let mut rng = Random(7589);
-        for (id, x, z) in [
-            ("coigue", -9., -5.),
-            ("lenga", -5.8, -6.8),
-            ("maiten", -2., -5.3),
-            ("peumo", 0.6, -7.2),
-            ("canelo", -6.6, -3.3),
-            ("arrayan", -9.9, -1.7),
-            ("roble", -8.1, 2.1),
-            ("nirre", -5.7, 1.),
-            ("quillay", -9.5, 5.6),
-            ("araucaria", -5.8, 6.6),
-            ("arrayan", -3.3, 5.7),
-            ("roble", 7.5, -6.2),
-            ("coigue", 10., -3.5),
-            ("quillay", 4.8, -3.7),
-            ("notro", 8.6, -0.5),
-            ("canelo", 1.3, -1.5),
-            ("arrayan", 3.9, 1.1),
-            ("rauli", 9.1, 3.8),
-            ("palma-chilena", 6.4, 6.7),
-        ] {
-            p.add(id, x, z, rng.range(0., std::f32::consts::TAU));
-        }
-        for (x, z, angle) in [(-4.1, -0.3, 1.53), (2.1, 3.4, -0.82), (4.1, -6., -1.42)] {
-            p.add(BENCH, x, z, angle);
-        }
-        for (i, (x, z)) in [
-            (-9., -6.7),
-            (-6., -4.9),
-            (-3.9, -4.),
-            (-8.6, -0.4),
-            (-7.3, 3.8),
-            (-10., 6.6),
-            (-4.5, 6.4),
-            (0.5, -6.1),
-            (8., -4.8),
-            (6.1, -2.),
-            (2., -0.8),
-            (9.5, 1.9),
-            (5.5, 5.6),
-            (10., 5.6),
-            (-2.2, 5.5),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            for j in 0..3 {
-                p.add(
-                    [
-                        "chilco",
-                        "murtilla",
-                        "calafate",
-                        "michay",
-                        "romerillo",
-                        "mayu",
-                        "zarzaparrilla",
-                        "palo-rosado",
-                        "siete-camisas",
-                        "salvia",
-                    ][(i + j / 2) % 10],
-                    x + (j as f32 - 1.) * 0.92,
-                    z + rng.range(-0.85, 0.85),
-                    rng.range(0., std::f32::consts::TAU),
-                );
-            }
-        }
-        for (i, (x, z)) in [
-            (-9.8, -3.),
-            (-5., -2.),
-            (-1.9, -3.6),
-            (-6., 2.8),
-            (-9., 7.4),
-            (-4.2, 7.3),
-            (-1.5, 4.1),
-            (0., 6.),
-            (3.2, -4.),
-            (7., -6.8),
-            (1., 0.4),
-            (5.8, 1.6),
-            (8., 5.8),
-            (4.5, 6.),
-            (9.8, -1.7),
-            (1.6, -2.8),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let flower = [
-                "amancay",
-                "azulillo",
-                "alstroemeria",
-                "huilli",
-                "ananuca",
-                "pata-de-guanaco",
-                "azul-de-cordillera",
-                "alstroemeria",
-                "calle-calle",
-                "capachito",
-            ][i % 10];
-            for j in 0..11 {
-                let id = if j < 8 {
-                    flower
-                } else if j == 8 && i % 4 == 0 {
-                    "cortadera"
-                } else {
-                    "coiron"
-                };
-                let mut px = x + rng.range(-1., 1.);
-                let pz = z + rng.range(-0.69, 0.69);
-                let path = crate::terrain::path_x(pz);
-                let clearance = 1.38 + 0.4 * (pz * 0.43).sin().powi(2);
-                if (px - path).abs() < clearance {
-                    px = path + (x - path).signum() * clearance + (px - x) * 0.08;
-                }
-                p.add(id, px, pz, rng.range(0., std::f32::consts::TAU));
-            }
-        }
-        p
+        serde_json::from_str::<Design>(include_str!("../data/scenarios/native.json"))
+            .unwrap()
+            .park
     }
 }
 
@@ -272,27 +198,59 @@ impl Random {
     }
 }
 
-#[derive(Default)]
-pub struct History {
-    pub undo: VecDeque<Park>,
-    pub redo: Vec<Park>,
+// Park edits keep the live view. A switch of designs can attach extra
+// session state so undo and redo also restore each design's own view.
+pub struct Entry<V> {
+    pub park: Park,
+    pub view: Option<V>,
 }
-impl History {
+
+pub struct History<V> {
+    pub undo: VecDeque<Entry<V>>,
+    pub redo: Vec<Entry<V>>,
+}
+
+impl<V> Default for History<V> {
+    fn default() -> Self {
+        Self {
+            undo: VecDeque::new(),
+            redo: Vec::new(),
+        }
+    }
+}
+
+impl<V> History<V> {
     pub fn record(&mut self, park: &Park) {
+        self.push(park, None);
+    }
+
+    pub fn push(&mut self, park: &Park, view: Option<V>) {
         if self.undo.len() >= 64 {
             self.undo.pop_front();
         }
-        self.undo.push_back(park.clone());
+        self.undo.push_back(Entry {
+            park: park.clone(),
+            view,
+        });
         self.redo.clear();
     }
-    pub fn step(&mut self, park: &mut Park, redo: bool) {
+
+    pub fn step(&mut self, park: &mut Park, redo: bool, view: Option<V>) -> Option<V> {
+        let next = if redo {
+            self.redo.pop()
+        } else {
+            self.undo.pop_back()
+        }?;
+        let current = Entry {
+            park: std::mem::replace(park, next.park),
+            view,
+        };
         if redo {
-            if let Some(next) = self.redo.pop() {
-                self.undo.push_back(std::mem::replace(park, next));
-            }
-        } else if let Some(prev) = self.undo.pop_back() {
-            self.redo.push(std::mem::replace(park, prev));
+            self.undo.push_back(current);
+        } else {
+            self.redo.push(current);
         }
+        next.view
     }
 }
 
@@ -311,6 +269,7 @@ mod tests {
         assert_eq!(legacy.season, Season::Spring);
         let design = Design {
             park: demo,
+            view: None,
             year: Some(3.),
             season: Season::Winter,
         };
@@ -322,15 +281,15 @@ mod tests {
     #[test]
     fn patch_at_edge_and_undo() {
         let mut p = Park::empty();
-        let mut history = History::default();
+        let mut history = History::<()>::default();
         history.record(&p);
         p.patch(X, Z);
         p.validate(&Catalog::embedded()).unwrap();
         assert_eq!(p.items.len(), 12);
         assert!(p.items.iter().all(|i| i.x > X - 2. && i.z > Z - 2.));
-        history.step(&mut p, false);
+        history.step(&mut p, false, None);
         assert!(p.items.is_empty());
-        history.step(&mut p, true);
+        history.step(&mut p, true, None);
         assert_eq!(p.items.len(), 12);
     }
 }

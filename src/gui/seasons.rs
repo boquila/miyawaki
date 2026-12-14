@@ -59,12 +59,17 @@ impl Gui {
     }
 
     pub(super) fn export_png(&mut self, ctx: &Context) {
+        if self.unfinished_patch(ctx) {
+            return;
+        }
         self.playing = false;
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("PNG", &["png"])
             .set_file_name(format!(
                 "{} - {:?} - Year {:.1}.png",
-                self.park.name, self.season, self.year
+                files::file_stem(&self.park.name),
+                self.season,
+                self.year
             ))
             .save_file()
         {

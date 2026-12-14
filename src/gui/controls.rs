@@ -61,7 +61,10 @@ impl Gui {
                 if walk { 95. } else { 109. },
                 34.,
             );
-            let active = self.walking == walk && self.comparison.is_none() && !self.planner.active;
+            let active = self.walking == walk
+                && self.comparison.is_none()
+                && !self.planner.active
+                && !self.ground.active;
             let response = hit(ui, area, text);
             let col = if active { GREEN } else { MUTED };
             if active {
@@ -70,13 +73,23 @@ impl Gui {
             icon(p, area.left_center() + vec2(21., 0.), ico, col);
             left(p, area.left_center() + vec2(38., -1.), text, 14., col, true);
             if response.clicked() && !active && !self.unfinished_patch(ui.ctx()) {
-                self.change_view(walk);
+                if !walk && self.comparison.is_some() {
+                    self.comparison = None;
+                } else {
+                    self.change_view(walk);
+                }
             }
         }
         let x = w - 312.;
         for (redo, i, tip) in [(false, Icon::Undo, "Undo"), (true, Icon::Redo, "Redo")] {
             let button = rect(x + if redo { 40. } else { 0. }, 15., 36., 36.);
-            let unavailable = if self.planner.drawing {
+            let unavailable = if let Some(draft) = &self.ground.draft {
+                if redo {
+                    self.ground.future.is_empty()
+                } else {
+                    draft.points.is_empty()
+                }
+            } else if self.planner.drawing {
                 if redo {
                     self.planner.future.is_empty()
                 } else {
@@ -105,6 +118,7 @@ impl Gui {
             false,
         ) {
             self.help = true;
+            self.playing = false;
         }
         if tool(
             ui,
@@ -239,6 +253,7 @@ impl Gui {
                     self.brush = None;
                     self.last_placed = None;
                     self.moving = None;
+                    self.close_ground();
                     self.planner.reset();
                     self.scale.ruler = None;
                     self.swap = None;
@@ -253,32 +268,252 @@ impl Gui {
     pub(super) fn dialogs(&mut self, ctx: &Context) {
         self.project_dialog(ctx);
         if self.help {
-            Window::new("Using Miyawaki").open(&mut self.help).collapsible(false).resizable(false)
-              .anchor(Align2::CENTER_CENTER,Vec2::ZERO).show(ctx,|ui|{
-                ui.set_width(435.);
-                ui.spacing_mut().item_spacing.y=10.;
-                ui.heading("Design");
-                ui.label("Choose a library card, then click the ground to place it. Repeat to plant more. Right-click or press Esc to finish.");
-                ui.label("Select a plant and click Swap plant to replace it. Drag a manual placement to move it. R rotates, Delete removes. Ctrl+Z undoes an edit.");
-                ui.label("Drag to orbit, right-drag to pan and scroll to zoom. Use New park for a blank site. Click the park name to change the site or paths.");
-                ui.heading("Walk");
-                ui.label("Move with WASD or the arrow keys. Drag to look around. Press Esc to return to God view.");
-                ui.label("Use the camera button or Ctrl+E to export a clean PNG.");
-                ui.heading("Seasons and comparison");
-                ui.label("Choose a season independently of age. Click Compare, select a column and pick a plant from the library. Drag either specimen to turn it.");
-                ui.label("Hover a plant and press I, or click it while walking. Blind review hides the names. Use the arrow keys to browse and Space to reveal.");
-                ui.heading("Growth");
-                ui.label("Year 0 is planting time. Sizes are illustrative estimates. Use Soil & water for establishment scenarios. Survival, shade and competition are omitted.");
-                ui.label("Open Patch planner to draw areas. Later patches replace earlier planting inside their boundaries. Check the mix against local habitat and soil.");
+            self.help_dialog(ctx);
+        }
+    }
+
+    fn help_dialog(&mut self, ctx: &Context) {
+        let focus = if self.care.open {
+            "Soil & water"
+        } else if self.walking {
+            "Walk"
+        } else if self.ground.active {
+            "Paths & ponds"
+        } else if self.planner.active {
+            "Patch planner"
+        } else if self.comparison.is_some() || self.swap.is_some() {
+            "Plant identification"
+        } else {
+            "Design"
+        };
+        let topics: [(&str, &[(&str, &str)]); 7] = [
+            (
+                "Design",
+                &[
+                    (
+                        "Start",
+                        "Choose New park for a blank site or Scenarios for an example. Click the park name to resize it.",
+                    ),
+                    (
+                        "Place",
+                        "Choose a plant or bench, then click the ground. Click Done to select the last item. Esc stops placing.",
+                    ),
+                    (
+                        "Edit",
+                        "Click an item, then drag to move it. R rotates, Ctrl+D copies and Delete removes it.",
+                    ),
+                    (
+                        "Look around",
+                        "Drag to orbit, right-drag to pan and scroll to zoom. Click the four-corner icon to fit the park.",
+                    ),
+                    (
+                        "Measure",
+                        "Turn on Dimensions and Alt-click two points. Esc clears the ruler.",
+                    ),
+                ],
+            ),
+            (
+                "Patch planner",
+                &[
+                    (
+                        "Plant an area",
+                        "Choose a mix and click Draw patch. Drag a rectangle or click corners and press Enter.",
+                    ),
+                    (
+                        "Correct a corner",
+                        "Ctrl+Z removes the last corner while drawing. Drag a + to add a corner. Right-click a white corner to remove it.",
+                    ),
+                    (
+                        "Move or copy",
+                        "Drag the patch number to move it. Hold Ctrl while dragging to copy it.",
+                    ),
+                    (
+                        "Overlap",
+                        "Newer patches take priority inside their boundaries. Individual placements stay in place.",
+                    ),
+                    ("Visit", "Double-click a location to see it in 3D."),
+                ],
+            ),
+            (
+                "Paths & ponds",
+                &[
+                    (
+                        "Draw",
+                        "Choose Draw path or Draw pond. Click points on the site, then press Enter. Esc cancels the draft.",
+                    ),
+                    (
+                        "Reshape",
+                        "Select a shape on the map or in the list. Drag a white point to reshape it or drag a + to add a point. Right-click a point to remove it.",
+                    ),
+                    (
+                        "Move or copy",
+                        "Drag the shape to move it. Hold Ctrl while dragging to copy. Right-drag to pan.",
+                    ),
+                    (
+                        "Planting",
+                        "Patch plants automatically avoid paths and ponds. Check individual placements after moving a path.",
+                    ),
+                ],
+            ),
+            (
+                "Plant identification",
+                &[
+                    (
+                        "Swap one plant",
+                        "Select it and click Swap plant. Hover a replacement to compare sizes, then click to apply it.",
+                    ),
+                    (
+                        "Compare two",
+                        "Choose Compare. Select A or B and click a plant in the library. Drag either portrait to rotate it.",
+                    ),
+                    (
+                        "Study",
+                        "Hover a plant and press I. In Compare, press I for the active side. Arrow keys browse species.",
+                    ),
+                    (
+                        "Blind review",
+                        "Press Space to reveal the name. Esc returns to the previous screen.",
+                    ),
+                ],
+            ),
+            (
+                "Soil & water",
+                &[
+                    (
+                        "Compare care",
+                        "Choose the same weather for both plans. Try watering for two years, then three. Hold the button below the park to see the last change.",
+                    ),
+                    (
+                        "Inspect growth",
+                        "Click a tree or shrub to follow it. Click empty ground for the average. Year 0 is planting time. Space plays growth.",
+                    ),
+                    (
+                        "Check assumptions",
+                        "Why? shows the evidence behind the estimates. The model omits survival and competition.",
+                    ),
+                    (
+                        "Plan costs",
+                        "Costs & limits uses your local rates. Missing rates make the total partial.",
+                    ),
+                ],
+            ),
+            (
+                "Walk",
+                &[
+                    (
+                        "Move",
+                        "Use WASD or the arrow keys. Hold Shift to speed up. Drag to look around.",
+                    ),
+                    (
+                        "Inspect",
+                        "Click a plant to study it. Esc returns to the park.",
+                    ),
+                    ("Finish", "Press Esc to leave Walk."),
+                ],
+            ),
+            (
+                "Save and export",
+                &[
+                    (
+                        "Design",
+                        "Ctrl+S saves an editable JSON file. Ctrl+O opens a saved park. Undo and redo with Ctrl+Z and Ctrl+Y.",
+                    ),
+                    (
+                        "Image",
+                        "Click the camera or press Ctrl+E to export a clean PNG.",
+                    ),
+                    (
+                        "Planting list",
+                        "In Patch planner, use Export plan or planting list for a labeled PNG, quantities or coordinates.",
+                    ),
+                ],
+            ),
+        ];
+        let id = Id::unique(("help", focus));
+        let topic = id.with("topic");
+        let mut current = ctx.data(|d| d.get_temp::<usize>(topic)).unwrap_or_else(|| {
+            topics
+                .iter()
+                .position(|(t, _)| *t == focus)
+                .unwrap_or_default()
+        });
+        let modal = Modal::new(id)
+            .area(Modal::default_area(id).fade_in(false))
+            .frame(
+                Frame::window(&ctx.style_of(Theme::Light))
+                    .inner_margin(20.)
+                    .corner_radius(14),
+            )
+            .show(ctx, |ui| {
+                ui.set_width(662.);
+                ui.spacing_mut().item_spacing.y = 6.;
+                let (_, r) = ui.allocate_space(vec2(662., 36.));
+                left(
+                    ui.painter(),
+                    r.left_center(),
+                    "Using Miyawaki",
+                    21.,
+                    INK,
+                    true,
+                );
+                let close = tool(
+                    ui,
+                    rect(r.right() - 34., r.top(), 34., 34.),
+                    Icon::Close,
+                    "Close help",
+                    false,
+                );
+                let (_, body) = ui.allocate_space(vec2(662., 354.));
+                for (i, (title, _)) in topics.iter().enumerate() {
+                    let tab = rect(body.left(), body.top() + i as f32 * 42., 170., 38.);
+                    let response = hit(ui, tab, ("help-section", i));
+                    if response.clicked() {
+                        current = i;
+                        ctx.data_mut(|d| d.insert_temp(topic, i));
+                    }
+                    if current == i || response.hovered() {
+                        ui.painter()
+                            .rect_filled(tab, 8, if current == i { TINT } else { PALE });
+                    }
+                    left(
+                        ui.painter(),
+                        tab.left_center() + vec2(11., 0.),
+                        title,
+                        14.,
+                        if current == i { GREEN } else { INK },
+                        current == i,
+                    );
+                }
+                let mut content = body;
+                content.min.x += 194.;
+                ui.scope_builder(UiBuilder::new().max_rect(content), |ui| {
+                    ScrollArea::vertical().id_salt(current).show(ui, |ui| {
+                        for (name, description) in topics[current].1 {
+                            ui.label(RichText::new(*name).size(15.).strong().color(INK));
+                            ui.label(RichText::new(*description).size(14.).color(MUTED));
+                            ui.add_space(4.);
+                        }
+                    });
+                });
+                close
             });
+        if modal.inner || modal.should_close() {
+            self.help = false;
+            ctx.data_mut(|d| d.remove::<usize>(topic));
+            ctx.request_repaint();
         }
     }
 
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
+        // The focused popup or numeric field gets first refusal on Escape.
+        if Popup::is_any_open(ctx) {
+            return;
+        }
         let search = Id::unique("library_search");
         if !self.walking
             && !self.care.open
             && !self.planner.active
+            && !self.ground.active
             && self.swap.is_none()
             && self.project.is_none()
             && !self.help
@@ -293,13 +528,26 @@ impl Gui {
                 return;
             }
         }
+        if self.help {
+            return;
+        }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
-            if self.project.is_some() || self.help {
+            if self.project.is_some() {
                 self.project = None;
-                self.help = false;
+                return;
+            } else if self.ground.active {
+                if !ctx.egui_wants_keyboard_input() {
+                    self.ground_keys(ctx);
+                }
+                return;
             } else if self.planner.naming.take().is_some() || self.swap.take().is_some() {
                 ctx.request_repaint();
                 return;
+            } else if ctx.egui_wants_keyboard_input() {
+                return;
+            } else if self.comparison.is_some() {
+                self.comparison = None;
+                ctx.request_repaint();
             } else if !self.walking && self.scale.ruler.take().is_some() {
                 ctx.request_repaint();
             } else if self.care.open {
@@ -315,8 +563,7 @@ impl Gui {
                 self.change_view(false);
             }
         }
-        if ctx.egui_wants_keyboard_input()
-            || self.project.is_some()
+        if self.project.is_some()
             || self.help
             || self.swap.is_some()
             || self.planner.naming.is_some()
@@ -324,6 +571,13 @@ impl Gui {
             return;
         }
         let key = |k| ctx.input(|i| i.key_pressed(k));
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::S)) {
+            self.save_file(ctx);
+            return;
+        }
+        if ctx.egui_wants_keyboard_input() {
+            return;
+        }
         if key(Key::Space) {
             self.play();
         }
@@ -340,18 +594,23 @@ impl Gui {
             if key(Key::Y) {
                 self.step(true);
             }
-            if key(Key::D) && !self.care.open && self.scale.ruler.is_none() {
+            if key(Key::D)
+                && self.comparison.is_none()
+                && !self.care.open
+                && self.scale.ruler.is_none()
+            {
                 self.place_copy();
-            }
-            if key(Key::S) {
-                self.save_file(ctx);
             }
             if key(Key::O) {
                 self.open_file(ctx);
             }
             return;
         }
-        if self.care.open && !self.walking {
+        if self.comparison.is_some() || self.care.open && !self.walking {
+            return;
+        }
+        if self.ground.active {
+            self.ground_keys(ctx);
             return;
         }
         if self.planner.active {

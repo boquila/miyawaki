@@ -1,10 +1,14 @@
 use super::*;
+use crate::gui::{
+    files,
+    library::{name_rank, search_key},
+};
 
 fn action(ui: &Ui, r: Rect, name: &str, primary: bool) -> bool {
     let response = hit(ui, r, name);
     let response = match name {
         "Site size ›" => response.on_hover_text("Resize this site while keeping the existing planting."),
-        "Load 20 ha demo" => response.on_hover_text("Replace this design with a 500 × 400 m example with five patches. Undo restores your design."),
+        "Paths & ponds" => response.on_hover_text("Draw or reshape paths and ponds on this site."),
         "Draw patch" => response.on_hover_text("Start a new patch with this mix. Drag a rectangle or click corners."),
         "Fill site" | "Cover site" => response.on_hover_text("Plant this mix across the site. Earlier patches remain underneath. Manual placements stay in place."),
         "Remix" => response.on_hover_text("Regenerate this patch with the same mix. This clears individual plant swaps."),
@@ -41,39 +45,115 @@ fn control(ui: &mut Ui, r: Rect, id: &str) -> Ui {
     row.style_mut().visuals.widgets.inactive.bg_stroke = Stroke::new(1., LINE);
     row
 }
-impl Gui {
-    fn try_example(&mut self, ctx: &Context) {
-        let p = match example() {
-            Ok(p) => p,
-            Err(e) => {
-                self.notify(ctx, e);
-                return;
+
+// Keep search in place while scrolling a long catalog. Only a choice (or a
+// click outside the popup) should dismiss it, never a click in the text field.
+fn add_species(ui: &mut Ui, catalog: &Catalog, recipe: &mut Recipe, filter: &mut Option<String>) {
+    let button = ui.add_sized([94., 28.], Button::new("+  Add"));
+    let opened = Popup::menu(&button)
+        .width(320.)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            let first_frame = filter.is_none();
+            let term = filter.get_or_insert_default();
+            let search = ui.add(
+                TextEdit::singleline(term)
+                    .hint_text("Name or scientific name")
+                    .desired_width(f32::INFINITY)
+                    .background_color(PALE)
+                    .margin(vec2(8., 6.)),
+            );
+            if first_frame {
+                search.request_focus();
             }
-        };
-        if let Err(e) = p.validate(&self.catalog) {
-            self.notify(ctx, e);
+            let query = search_key(term);
+            let enter = search.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+            let mut matches: Vec<_> = catalog
+                .plants
+                .iter()
+                .enumerate()
+                .filter_map(|(i, s)| {
+                    if query.is_empty() {
+                        Some((0, i))
+                    } else {
+                        name_rank(&query, &s.name, &s.scientific, &s.id).map(|rank| (rank, i))
+                    }
+                })
+                .collect();
+            if !query.is_empty() {
+                matches.sort_unstable();
+            }
+            let mut first_available = true;
+            let mut group = None;
+            let mut choice = None;
+            let mut list = ScrollArea::vertical().max_height(207.);
+            if search.changed() || first_frame {
+                list = list.vertical_scroll_offset(0.);
+            }
+            list.show(ui, |ui| {
+                for &(_, i) in &matches {
+                    let s = &catalog.plants[i];
+                    if query.is_empty() && group != Some(s.group) {
+                        ui.strong(match s.group {
+                            Group::Tree => "Trees",
+                            Group::Shrub => "Shrubs",
+                            Group::Flower => "Flowers and grasses",
+                        });
+                        group = Some(s.group);
+                    }
+                    let exists = recipe.mix.iter().any(|(id, _)| id == &s.id);
+                    let row = ui
+                        .add_enabled(
+                            !exists,
+                            Button::selectable(
+                                !query.is_empty() && !exists && first_available,
+                                format!("{}   ·   {}", s.name, s.scientific),
+                            ),
+                        )
+                        .on_disabled_hover_text("Already in this mix");
+                    if row.clicked() || (enter && !exists && first_available) {
+                        choice = Some(s.id.clone());
+                    }
+                    first_available &= exists;
+                }
+                if matches.is_empty() {
+                    ui.label("No matching plants");
+                } else if first_available {
+                    ui.label("All matches are already in this mix.");
+                }
+            });
+            if let Some(id) = choice {
+                recipe.mix.insert(0, (id, 10));
+                if recipe.density == 0. {
+                    recipe.density = 0.1;
+                }
+                search.surrender_focus();
+                ui.close();
+            } else if enter {
+                search.request_focus();
+            }
+        });
+    if opened.is_none() {
+        *filter = None;
+    }
+}
+impl Gui {
+    fn csv(&mut self, ctx: &Context, positions: bool) {
+        if !self.commit_pending_recipe(ctx) {
             return;
         }
-        self.replace(p);
-        self.set_year(6.);
-        self.open_planner();
-        self.choose_patch(Some(0));
-        ctx.request_repaint();
-    }
-    fn csv(&mut self, ctx: &Context, positions: bool) {
+        self.plan.sync(&self.park, &self.catalog);
         let name = if positions { "positions" } else { "quantities" };
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("Planting CSV", &["csv"])
-            .set_file_name(format!("{} - {name}.csv", self.park.name))
+            .set_file_name(format!(
+                "{} - {name}.csv",
+                files::file_stem(&self.park.name)
+            ))
             .save_file()
         {
-            let result = std::fs::File::create(path).and_then(|f| {
-                self.plan.csv(
-                    &self.park,
-                    &self.catalog,
-                    std::io::BufWriter::new(f),
-                    positions,
-                )
+            let result = files::write_atomic(&path, |writer| {
+                self.plan.csv(&self.park, &self.catalog, writer, positions)
             });
             self.notify(
                 ctx,
@@ -121,14 +201,13 @@ impl Gui {
         if action(
             ui,
             rect(x + w * 0.5 + 3., y + 52., w * 0.5 - 3., 32.),
-            "Load 20 ha demo",
+            "Paths & ponds",
             false,
         ) {
             if self.unfinished_patch(&ctx) {
                 return;
             }
-            self.try_example(&ctx);
-            self.fit_view(view);
+            self.open_ground();
             return;
         }
         let mut selected = self.planner.selected;
@@ -144,6 +223,7 @@ impl Gui {
         let mut row = control(ui, rect(x, y + 94., w, 32.), "layers");
         ComboBox::from_id_salt("patches")
             .width(w - 78.)
+            .truncate()
             .selected_text(
                 selected
                     .map(label)
@@ -246,14 +326,16 @@ impl Gui {
             INK,
             true,
         );
-        if action(ui, rect(x + w - 76., y + 171., 76., 27.), "Save mix", false) {
-            self.planner.naming = Some(format!("Mix {}", self.planner.custom.len() + 1));
+        let request_name = action(ui, rect(x + w - 76., y + 171., 76., 27.), "Save mix", false);
+        if request_name {
+            self.planner.naming = Some(String::new());
         }
         let mut recipe = self.planner.recipe.clone();
         let original = recipe.clone();
         let mut row = control(ui, rect(x, y + 203., w, 31.), "template");
         ComboBox::from_id_salt("recipe")
             .width(w)
+            .truncate()
             .selected_text(
                 if self
                     .planner
@@ -269,7 +351,10 @@ impl Gui {
             )
             .show_ui(&mut row, |ui| {
                 for t in self.planner.templates.iter().chain(&self.planner.custom) {
-                    if ui.selectable_label(t == &recipe, &t.name).clicked() {
+                    if let Err(message) = t.validate(&self.catalog) {
+                        ui.add_enabled(false, Button::new(format!("{}  ·  unavailable", t.name)))
+                            .on_disabled_hover_text(message);
+                    } else if ui.selectable_label(t == &recipe, &t.name).clicked() {
                         recipe = t.clone();
                     }
                 }
@@ -277,28 +362,50 @@ impl Gui {
         if let Some(name) = &mut self.planner.naming {
             let mut save = false;
             let mut cancel = false;
-            Window::new("Save planting template")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+            let modal = Modal::new(Id::unique("save_mix"))
+                .frame(
+                    Frame::window(ui.style())
+                        .inner_margin(20.)
+                        .corner_radius(12),
+                )
                 .show(&ctx, |ui| {
+                    ui.set_width(300.);
+                    ui.spacing_mut().item_spacing.y = 9.;
+                    ui.heading("Save planting template");
                     ui.label("Name for reuse in other designs");
-                    ui.text_edit_singleline(name);
+                    let field = ui.add(
+                        TextEdit::singleline(name)
+                            .desired_width(f32::INFINITY)
+                            .hint_text("Name this mix")
+                            .background_color(PALE)
+                            .margin(vec2(8., 6.)),
+                    );
+                    if request_name {
+                        field.request_focus();
+                    }
+                    let unique = !name.trim().is_empty()
+                        && !self
+                            .planner
+                            .templates
+                            .iter()
+                            .chain(&self.planner.custom)
+                            .any(|t| t.name == name.trim());
+                    if !unique && !name.trim().is_empty() {
+                        ui.colored_label(Color32::DARK_RED, "Choose a unique name.");
+                    }
                     ui.horizontal(|ui| {
-                        let unique = !name.trim().is_empty()
-                            && !self
-                                .planner
-                                .templates
-                                .iter()
-                                .chain(&self.planner.custom)
-                                .any(|t| t.name == name.trim());
+                        cancel = ui.add_sized([92., 32.], Button::new("Cancel")).clicked();
                         save = ui
-                            .add_enabled(unique, Button::new("Save template"))
-                            .clicked();
-                        cancel = ui.button("Cancel").clicked();
-                        if !unique {
-                            ui.label("Choose a unique name.");
-                        }
+                            .add_enabled(
+                                unique,
+                                Button::new(RichText::new("Save template").color(WHITE))
+                                    .fill(GREEN)
+                                    .min_size(vec2(200., 32.)),
+                            )
+                            .clicked()
+                            || unique
+                                && field.lost_focus()
+                                && ui.input(|i| i.key_pressed(Key::Enter));
                     });
                 });
             if save {
@@ -308,7 +415,7 @@ impl Gui {
                 self.planner.custom.push(t);
                 self.planner.naming = None;
             }
-            if cancel {
+            if cancel || modal.should_close() {
                 self.planner.naming = None;
             }
         }
@@ -344,34 +451,13 @@ impl Gui {
             true,
         );
         let mut row = control(ui, picker, "species");
-        ComboBox::from_id_salt("add")
-            .width(94.)
-            .selected_text("+  Add")
-            .show_ui(&mut row, |ui| {
-                let mut last = None;
-                for s in &self.catalog.plants {
-                    if last != Some(s.group) {
-                        ui.strong(format!("{:?}", s.group));
-                        last = Some(s.group);
-                    }
-                    let exists = recipe.mix.iter().any(|(id, _)| id == &s.id);
-                    if ui
-                        .add_enabled(
-                            !exists,
-                            Button::selectable(
-                                exists,
-                                format!("{}   ·   {}", s.name, s.scientific),
-                            ),
-                        )
-                        .clicked()
-                    {
-                        recipe.mix.insert(0, (s.id.clone(), 10));
-                        if recipe.density == 0. {
-                            recipe.density = 0.1;
-                        }
-                    }
-                }
-            });
+        let previous_count = recipe.mix.len();
+        add_species(
+            &mut row,
+            &self.catalog,
+            &mut recipe,
+            &mut self.planner.species_filter,
+        );
         let sum = recipe.mix.iter().map(|(_, v)| *v as f32).sum::<f32>();
         let mut start = x;
         for (id, v) in &recipe.mix {
@@ -401,88 +487,102 @@ impl Gui {
             );
         }
         let multiple = recipe.mix.len() > 1;
-        ScrollArea::vertical()
+        let mut scroll = ScrollArea::vertical()
             .id_salt(("mix", selected))
             .scroll_bar_visibility(scroll_area::ScrollBarVisibility::AlwaysVisible)
-            .auto_shrink([false, false])
-            .show(&mut child, |ui| {
-                for (j, (id, weight)) in recipe.mix.iter_mut().enumerate() {
-                    let Some(s) = self.catalog.get(id) else {
-                        continue;
-                    };
-                    let (r, _) = ui.allocate_exact_size(vec2(w, 34.), Sense::hover());
-                    if !ui.is_rect_visible(r) {
-                        continue;
-                    }
-                    let p = ui.painter().clone();
-                    let at = r.left_center();
-                    p.image(
-                        self.thumbs[id].id(),
-                        Rect::from_center_size(at + vec2(15., 0.), Vec2::splat(30.)),
-                        rect(0., 0., 1., 1.),
-                        WHITE,
-                    );
-                    let name = p.with_clip_rect(p.clip_rect().intersect(rect(
-                        x + 34.,
-                        r.top(),
-                        w - 138.,
-                        34.,
-                    )));
-                    left(&name, at + vec2(35., -1.), &s.name, 13., INK, true);
-                    let count = selected.map(|i| {
-                        self.plan.counts[i][self
-                            .catalog
-                            .plants
-                            .iter()
-                            .position(|v| v.id == s.id)
-                            .unwrap()]
-                    });
-                    let inspect = ui
-                        .interact(
-                            rect(x, r.top(), w - 100., 34.),
-                            ui.scope_id().with(("species", j)),
-                            Sense::click(),
+            .auto_shrink([false, false]);
+        if recipe.mix.len() > previous_count || recipe.name != original.name {
+            scroll = scroll.vertical_scroll_offset(0.);
+        }
+        scroll.show(&mut child, |ui| {
+            for (j, (id, weight)) in recipe.mix.iter_mut().enumerate() {
+                let Some(s) = self.catalog.get(id) else {
+                    continue;
+                };
+                let (r, _) = ui.allocate_exact_size(vec2(w, 34.), Sense::hover());
+                if !ui.is_rect_visible(r) {
+                    continue;
+                }
+                let p = ui.painter().clone();
+                let at = r.left_center();
+                p.image(
+                    self.thumbs[id].id(),
+                    Rect::from_center_size(at + vec2(15., 0.), Vec2::splat(30.)),
+                    rect(0., 0., 1., 1.),
+                    WHITE,
+                );
+                let extra = if *weight >= 1_000 { 14. } else { 0. };
+                let name = p.with_clip_rect(p.clip_rect().intersect(rect(
+                    x + 34.,
+                    r.top(),
+                    w - 142. - extra,
+                    34.,
+                )));
+                let font = FontId::new(13., FontFamily::Name("strong".into()));
+                let mut job = egui::text::LayoutJob::simple_singleline(s.name.clone(), font, INK);
+                job.wrap = egui::text::TextWrapping::truncate_at_width(w - 144. - extra);
+                let text = name.layout_job(job);
+                name.galley(at + vec2(35., -text.size().y * 0.5), text, INK);
+                let count = selected.map(|i| {
+                    self.plan.counts[i][self
+                        .catalog
+                        .plants
+                        .iter()
+                        .position(|v| v.id == s.id)
+                        .unwrap()]
+                });
+                let inspect = ui
+                    .interact(
+                        rect(x, r.top(), w - 100. - extra, 34.),
+                        ui.scope_id().with(("species", j)),
+                        Sense::click(),
+                    )
+                    .on_hover_text(format!(
+                        "{}  ·  {}\n{}\nClick to study",
+                        s.name,
+                        s.scientific,
+                        count.map_or_else(
+                            || s.signature.clone(),
+                            |n| format!("{} plants in this patch", quantity(n))
                         )
-                        .on_hover_text(format!(
-                            "{}  ·  {}\n{}\nClick to study",
-                            s.name,
-                            s.scientific,
-                            count.map_or_else(
-                                || s.signature.clone(),
-                                |n| format!("{} plants in this patch", quantity(n))
-                            )
-                        ));
-                    if inspect.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                        self.study = Some(study::Study::new(id, 87));
-                        self.playing = false;
-                    }
-                    super::super::style::label(
+                    ));
+                if inspect.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                    self.study = Some(study::Study::new(id, 87));
+                    self.playing = false;
+                }
+                let share = 100. * (*weight as f32) / sum;
+                super::super::style::label(
+                    &p,
+                    pos2(x + w - 78. - extra, at.y),
+                    if share < 0.5 {
+                        "<1%".into()
+                    } else {
+                        format!("{share:.0}%")
+                    },
+                    12.,
+                    MUTED,
+                    false,
+                    Align2::RIGHT_CENTER,
+                );
+                let field = rect(x + w - 73. - extra, r.top() + 4., 42. + extra, 26.);
+                let mut row = control(ui, field, id);
+                row.add(DragValue::new(weight).range(1..=u16::MAX))
+                    .on_hover_text("Relative weight. Drag or click to type.");
+                let cut = rect(x + w - 30., r.top() + 4., 25., 26.);
+                if multiple {
+                    let resp = hit(ui, cut, ("delete", j)).on_hover_text("Remove from mix");
+                    icon(
                         &p,
-                        pos2(x + w - 78., at.y),
-                        format!("{:.0}%", 100. * (*weight as f32) / sum),
-                        12.,
-                        MUTED,
-                        false,
-                        Align2::RIGHT_CENTER,
+                        cut.center(),
+                        Icon::Close,
+                        if resp.hovered() { GREEN } else { MUTED },
                     );
-                    let mut row = control(ui, rect(x + w - 73., r.top() + 4., 42., 26.), id);
-                    row.add(DragValue::new(weight).range(1..=999))
-                        .on_hover_text("Relative weight. Drag or click to type.");
-                    let cut = rect(x + w - 30., r.top() + 4., 25., 26.);
-                    if multiple {
-                        let resp = hit(ui, cut, ("delete", j)).on_hover_text("Remove from mix");
-                        icon(
-                            &p,
-                            cut.center(),
-                            Icon::Close,
-                            if resp.hovered() { GREEN } else { MUTED },
-                        );
-                        if resp.clicked() {
-                            remove = Some(j);
-                        }
+                    if resp.clicked() {
+                        remove = Some(j);
                     }
                 }
-            });
+            }
+        });
         if let Some(j) = remove {
             recipe.mix.remove(j);
         }
@@ -490,15 +590,11 @@ impl Gui {
         if recipe != original || selected.is_some_and(|i| self.park.patches[i].recipe != recipe) {
             if let Err(e) = recipe.validate(&self.catalog) {
                 self.notify(&ctx, e);
-            } else if ctx.input(|i| i.pointer.primary_down()) || ctx.egui_wants_keyboard_input() {
-                self.planner.recipe = recipe;
-            } else if let Some(i) = selected {
-                let mut patch = self.park.patches[i].clone();
-                patch.recipe = recipe;
-                self.planner.recipe = self.park.patches[i].recipe.clone();
-                self.commit_patch(&ctx, patch, Some(i));
             } else {
                 self.planner.recipe = recipe;
+                if !ctx.input(|i| i.pointer.primary_down()) && !ctx.egui_wants_keyboard_input() {
+                    self.commit_pending_recipe(&ctx);
+                }
             }
         }
         let fy = r.bottom() - 88.;
@@ -547,13 +643,20 @@ impl Gui {
         let mut row = control(ui, rect(x, fy + 44., w, 30.), "export_csv");
         let mut export = None;
         ComboBox::from_id_salt("export")
-            .selected_text("Export planting list   ·   CSV")
+            .selected_text("Export plan or planting list")
             .width(w)
             .show_ui(&mut row, |ui| {
-                if ui.button("Quantities by patch and species").clicked() {
+                if ui.button("Labeled site plan  ·  PNG").clicked() && !self.unfinished_patch(&ctx)
+                {
+                    self.export_plan_png(&ctx);
+                }
+                if ui
+                    .button("Quantities by patch and species  ·  CSV")
+                    .clicked()
+                {
                     export = Some(false)
                 }
-                if ui.button("Every plant with coordinates").clicked() {
+                if ui.button("Every plant with coordinates  ·  CSV").clicked() {
                     export = Some(true)
                 }
             });

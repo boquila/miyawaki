@@ -1,11 +1,15 @@
 mod care;
 mod compare;
 mod controls;
+mod files;
 mod graphics;
+mod ground;
 mod library;
+mod plan_sheet;
 mod planner;
 mod profile;
 mod project;
+mod recovery;
 mod scale;
 mod scenarios;
 mod seasons;
@@ -20,7 +24,7 @@ use crate::{
     camera::Camera,
     catalog::{Catalog, Group, LAST_YEAR, Season, Species},
     mesh::{self, Scene},
-    park::{BENCH, Design, History, PATCH, Park},
+    park::{BENCH, Design, DesignView, History, PATCH, Park},
     planting::{Patch, Plan, Point, Recipe, Site},
     render::Renderer,
 };
@@ -30,8 +34,9 @@ use style::*;
 
 pub struct Gui {
     park: Park,
-    history: History,
+    history: History<project::View>,
     planner: planner::Planner,
+    ground: ground::Editor,
     plan: Plan,
     project: Option<project::Draft>,
     catalog: Catalog,
@@ -39,11 +44,13 @@ pub struct Gui {
     thumbs: HashMap<String, TextureHandle>,
     tab: Option<Group>,
     search: String,
+    library_search: library::Search,
     year: f32,
     season: Season,
     comparison: Option<compare::Comparison>,
     study: Option<study::Study>,
     export: Option<std::path::PathBuf>,
+    export_plan: bool,
     export_result: Option<std::sync::mpsc::Receiver<String>>,
     playing: bool,
     god: Camera,
@@ -71,7 +78,7 @@ pub struct Gui {
     message: Option<(String, f64)>,
     capture: Option<String>,
     frames: u32,
-    restore_failed: bool,
+    recovery: recovery::Recovery,
 }
 
 impl Gui {
@@ -109,32 +116,35 @@ impl Gui {
                 Catalog { plants: Vec::new() }
             })
         });
-        let mut restore_failed = false;
-        let mut park = Park::demo();
-        park.items
-            .retain(|i| i.id == BENCH || catalog.get(&i.id).is_some());
-        if let Some(saved) = storage
-            .filter(|_| capture.is_none())
-            .and_then(|s| eframe::get_value::<Park>(s, "park"))
-        {
-            if let Err(e) = saved.validate(&catalog) {
-                restore_failed = true;
-                message = Some((
-                    format!(
-                        "Autosave paused. {e}. Restore the catalog and restart to recover your park."
-                    ),
-                    30.,
-                ));
-            } else {
-                park = saved;
-            }
-        }
-        let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
-        let season_name = std::env::var("MIYAWAKI_SEASON").unwrap_or_default();
+        let (recovery, saved) = recovery::Recovery::load(storage, &catalog);
         let restored = storage
-            .filter(|_| capture.is_none() && !restore_failed)
+            .filter(|_| saved.is_some())
             .and_then(|s| eframe::get_value::<(Season, f32)>(s, "preview"))
+            .filter(|(_, year)| year.is_finite())
             .unwrap_or((Season::Spring, 6.));
+        let has_saved_park = saved.is_some();
+        let park = saved.unwrap_or_else(|| {
+            scenarios::native()
+                .and_then(|demo| {
+                    demo.validate(&catalog)?;
+                    Ok(demo)
+                })
+                .unwrap_or_else(|e| {
+                    message = Some((e, 15.));
+                    Park::empty()
+                })
+        });
+        // Sample launch flags must never replace a normal interactive autosave.
+        let sample = capture.is_some() || profile.is_some() || cfg!(test) && storage.is_none();
+        let launch_option = |key| {
+            if sample {
+                std::env::var(key).unwrap_or_default()
+            } else {
+                String::new()
+            }
+        };
+        let view = launch_option("MIYAWAKI_VIEW");
+        let season_name = launch_option("MIYAWAKI_SEASON");
         let season = Season::ALL
             .into_iter()
             .find(|s| format!("{s:?}").eq_ignore_ascii_case(&season_name))
@@ -142,9 +152,13 @@ impl Gui {
         let planner = planner::Planner::new(&catalog, storage, &mut message);
         let care = care::Panel::new(catalog, &mut message);
         let catalog = care.model.scenario(&care.reference, park.care);
+        if recovery.has_new() {
+            message = Some(("An autosave could not be opened. A copy is available under Park settings → Recover autosaves.".into(),30.));
+        }
         let mut app = Self {
             care,
             planner,
+            ground: Default::default(),
             plan: Plan::default(),
             project: None,
             park,
@@ -153,10 +167,12 @@ impl Gui {
             thumbs: HashMap::new(),
             tab: Some(Group::Tree),
             search: String::new(),
+            library_search: Default::default(),
             season,
             comparison: None,
             study: None,
             export: None,
+            export_plan: view == "plan" && capture.is_some(),
             export_result: None,
             year: view
                 .parse::<f32>()
@@ -201,17 +217,23 @@ impl Gui {
             message,
             capture,
             frames: 0,
-            restore_failed,
+            recovery,
         };
         app.god = Camera::fit(app.park.site);
-        app.person = scenarios::garden_camera(app.park.garden);
+        app.person = Camera::walker();
+        if let Some(view) = storage
+            .filter(|_| has_saved_park)
+            .and_then(|s| eframe::get_value(s, "design_view"))
+        {
+            app.restore_view(view);
+        }
         if matches!(
             view.as_str(),
-            "site" | "forest" | "dense" | "grove" | "trail"
+            "site" | "plan" | "forest" | "dense" | "grove" | "trail"
         ) {
-            let mut p = planner::example().unwrap_or_else(|_| Park::empty());
+            let mut p = scenarios::reserve().unwrap_or_else(|_| Park::empty());
             if view == "dense" {
-                p.path = false;
+                p.surfaces.clear();
                 if let Some(recipe) = p.patches.last().map(|b| b.recipe.clone()) {
                     p.patches[0].recipe = recipe;
                 }
@@ -311,6 +333,16 @@ impl Gui {
         if view == "gallery" {
             app.gallery = true;
         }
+        if view == "paths" {
+            app.scenario(scenarios::Example::Lagoon).unwrap();
+            app.open_ground();
+        }
+        if view == "people" && app.capture.is_some() {
+            app.change_view(true);
+        }
+        if view == "help" {
+            app.help = true;
+        }
         if view == "dimensions" {
             app.scale.dimensions = true;
             app.set_people();
@@ -353,10 +385,15 @@ impl Gui {
             }
             app.study = Some(study);
         }
+        if let Some(storage) = storage.filter(|_| has_saved_park) {
+            app.resume_drawing(storage);
+            app.resume_ground_draft(storage);
+        }
         app.thumbnails(ctx);
         app
     }
     fn thumbnails(&mut self, ctx: &Context) {
+        self.library_search = Default::default();
         self.thumbs.clear();
         let options = TextureOptions::LINEAR;
         // Library portraits describe the reference species independently of the site.
@@ -403,7 +440,9 @@ impl Gui {
     fn change_view(&mut self, walk: bool) {
         self.cancel();
         self.care.close();
-        if self.planner.active && !walk {
+        let departure = self.god;
+        self.close_ground();
+        if self.planner.active {
             self.god = self
                 .planner
                 .previous_view
@@ -411,22 +450,45 @@ impl Gui {
         }
         self.planner.close();
         self.comparison = None;
-        if walk
-            && !self.walking
-            && self.park.site.scale() > 1.
-            && self.park.garden == crate::terrain::garden::Garden::Meadow
-        {
-            self.person.focus.x = self.god.focus.x;
-            self.person.focus.z = self.god.focus.z;
-            self.person.yaw = self.god.yaw;
+        if walk && !self.walking && self.park.site.scale() > 1. {
+            let site = self.park.site;
+            self.person.focus.x = departure.focus.x.clamp(-site.x(), site.x());
+            self.person.focus.z = departure.focus.z.clamp(-site.z(), site.z());
+            self.person.yaw = departure.yaw;
+            // Keep the walk near a zoomed-in design. At whole-site scale
+            // enter on a nearby path with room to look ahead.
+            let layout = crate::terrain::garden::Layout::new(&self.park.surfaces);
+            let eye = self.person.focus;
+            let in_water =
+                layout.material(eye.x, eye.z) == Some(crate::terrain::garden::Kind::Water);
+            if (in_water || departure.zoom * site.scale() <= 1.05)
+                && let Some(([x, z], direction, _, _)) =
+                    layout.nearest_path(eye.x, eye.z + site.z().min(9.) * 0.8)
+            {
+                self.person.focus.x = x.clamp(-site.x(), site.x());
+                self.person.focus.z = z.clamp(-site.z(), site.z());
+                self.person.yaw = if direction.cos() >= 0. {
+                    direction
+                } else {
+                    direction + std::f32::consts::PI
+                };
+            }
         }
+        let place_people = walk && !self.walking && self.scale.people.is_some();
         self.walking = walk;
+        if place_people {
+            self.scale.people = None;
+            self.set_people();
+        }
     }
     fn edit(&mut self) {
         self.history.record(&self.park);
         self.dirty = true;
     }
     fn step(&mut self, redo: bool) {
+        if self.ground.step(redo) {
+            return;
+        }
         if self.planner.drawing {
             let p = &mut self.planner;
             let (src, dst) = if redo {
@@ -445,7 +507,9 @@ impl Gui {
             self.history.undo.back()
         };
         let Some(next) = next else { return };
-        let same_site = next.site == self.park.site && next.garden == self.park.garden;
+        let current_view = next.view.is_some().then(|| project::View::capture(self));
+        let next = &next.park;
+        let same_site = next.site == self.park.site;
         let keep_brush = same_site
             && self.brush.is_some()
             && (next.items.starts_with(&self.park.items)
@@ -460,7 +524,10 @@ impl Gui {
         });
         let old = self.park.site;
         let old_care = self.park.care;
-        self.history.step(&mut self.park, redo);
+        if let Some(view) = self.history.step(&mut self.park, redo, current_view) {
+            view.restore(self);
+            return;
+        }
         if old_care != self.park.care {
             self.care.remember(Some(old_care));
             self.apply_care();
@@ -468,9 +535,13 @@ impl Gui {
         if self.park.site != old {
             self.scale = Default::default();
             self.planner.previous_view = None;
+            if self.ground.active {
+                self.ground.previous = Some(Camera::fit(self.park.site));
+            }
             self.god = Camera::fit(self.park.site);
-            self.person = scenarios::garden_camera(self.park.garden);
+            self.person = Camera::walker();
         }
+        self.ground.after_history(&self.park);
         self.choose_patch(patch);
         self.planner.fit = self.park.site != old;
         if keep_brush {
@@ -482,6 +553,13 @@ impl Gui {
         self.dirty = true;
     }
     fn unfinished_patch(&mut self, ctx: &Context) -> bool {
+        if self.ground.unfinished() {
+            self.notify(
+                ctx,
+                "Finish drawing first, or choose Cancel to discard the points.",
+            );
+            return true;
+        }
         if self.planner.drawing && !self.planner.points.is_empty() {
             self.notify(
                 ctx,
@@ -492,14 +570,15 @@ impl Gui {
         false
     }
     fn replace(&mut self, p: Park) {
-        self.edit();
+        self.history
+            .push(&self.park, Some(project::View::capture(self)));
         self.park = p;
         self.care.remember(None);
         self.scale = Default::default();
         self.apply_care();
         self.change_view(false);
         self.god = Camera::fit(self.park.site);
-        self.person = scenarios::garden_camera(self.park.garden);
+        self.person = Camera::walker();
         self.playing = false;
         self.project = None;
     }
@@ -509,18 +588,51 @@ impl Gui {
         }
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("Park design", &["json"])
-            .set_file_name(format!("{}.json", self.park.name))
+            .set_file_name(format!("{}.json", files::file_stem(&self.park.name)))
             .save_file()
         {
             let result = serde_json::to_string_pretty(&Design {
                 park: self.park.clone(),
+                view: Some(self.design_view()),
                 season: self.season,
                 year: Some(self.year),
             })
             .map_err(|e| e.to_string())
-            .and_then(|data| std::fs::write(&path, data).map_err(|e| e.to_string()));
+            .and_then(|data| files::write_bytes(&path, data.as_bytes()).map_err(|e| e.to_string()));
             self.notify(ctx, result.err().unwrap_or_else(|| "Design saved".into()));
         }
+    }
+    fn design_view(&self) -> DesignView {
+        let camera = self
+            .planner
+            .previous_view
+            .or(self.ground.previous)
+            .unwrap_or(self.god);
+        DesignView {
+            yaw: camera.yaw,
+            tilt: camera.tilt,
+            people: self.scale.people.is_some(),
+        }
+    }
+    fn restore_view(&mut self, view: DesignView) {
+        if view.yaw.is_finite() && view.tilt.is_finite() {
+            self.god.yaw = view.yaw;
+            self.god.tilt = view.tilt.clamp(0.16, 1.569);
+        }
+        if view.people {
+            self.set_people();
+        }
+    }
+    fn open_design(&mut self, design: Design) {
+        self.replace(design.park);
+        self.season = design.season;
+        self.set_year(design.year.unwrap_or(6.));
+        if let Some(view) = design.view {
+            self.restore_view(view);
+        }
+        self.grid = false;
+        self.care.tab = care::editor::Tab::Plan;
+        self.care.summer = 2;
     }
     fn open_file(&mut self, ctx: &Context) {
         if self.unfinished_patch(ctx) {
@@ -539,9 +651,7 @@ impl Gui {
                 .and_then(|p| p.park.validate(&self.catalog).map(|_| p));
             match result {
                 Ok(p) => {
-                    self.replace(p.park);
-                    self.season = p.season;
-                    self.set_year(p.year.unwrap_or(6.));
+                    self.open_design(p);
                 }
                 Err(e) => self.notify(ctx, e),
             }
@@ -574,10 +684,10 @@ impl Gui {
                 self.thumbnails(ctx);
                 self.history
                     .undo
-                    .retain(|p| p.validate(&self.catalog).is_ok());
+                    .retain(|p| p.park.validate(&self.catalog).is_ok());
                 self.history
                     .redo
-                    .retain(|p| p.validate(&self.catalog).is_ok());
+                    .retain(|p| p.park.validate(&self.catalog).is_ok());
                 if self
                     .brush
                     .as_ref()
@@ -603,7 +713,8 @@ impl Gui {
         self.playing = !self.playing;
     }
     fn clean_capture(&self) -> bool {
-        (self.capture.is_some() || self.frames > 0) && std::env::var_os("MIYAWAKI_CLEAN").is_some()
+        (self.capture.is_some() || self.frames > 0)
+            && (self.export_plan || std::env::var_os("MIYAWAKI_CLEAN").is_some())
     }
     fn capture(&mut self, ctx: &Context) {
         if self.capture.is_some() {
@@ -642,9 +753,24 @@ impl Gui {
 
 impl eframe::App for Gui {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        if self.frames == 0 && !self.restore_failed && self.profile.is_none() {
+        if self.frames == 0 && self.capture.is_none() && self.profile.is_none() {
+            self.recovery.save(storage);
+            self.save_drawing(storage);
+            self.save_ground_draft(storage);
             self.graphics.save(storage);
-            eframe::set_value(storage, "park", &self.park);
+            eframe::set_value(storage, "design_view", &self.design_view());
+            // A typed field can still have focus when the window closes.
+            let mut pending = None;
+            if let Some(i) = self.planner.selected
+                && self.park.patches[i].recipe != self.planner.recipe
+            {
+                let mut park = self.park.clone();
+                park.patches[i].recipe = self.planner.recipe.clone();
+                if park.validate(&self.catalog).is_ok() {
+                    pending = Some(park);
+                }
+            }
+            eframe::set_value(storage, "park", pending.as_ref().unwrap_or(&self.park));
             eframe::set_value(storage, "custom", &self.planner.custom);
             eframe::set_value(storage, "preview", &(self.season, self.year));
         }
@@ -688,20 +814,41 @@ impl Gui {
             self.capture(&ctx);
             return;
         }
-        self.shortcuts(&ctx);
+        if self.export.is_none() && self.export_result.is_none() {
+            if self.planner.active
+                && !self.care.open
+                && ctx.input(|i| {
+                    i.pointer.any_click() || i.modifiers.command && i.key_pressed(Key::S)
+                })
+                && !self.commit_pending_recipe(&ctx)
+            {
+                ui.disable();
+            } else {
+                self.shortcuts(&ctx);
+            }
+        }
         let full = ui.max_rect();
         if let Some(rx) = &self.export_result
             && let Ok(status) = rx.try_recv()
         {
             self.export_result = None;
+            self.export_plan = false;
             self.notify(&ctx, status);
         }
         // The GL backend can read pixels on a later pass. Keep overlays hidden
         // until it has actually delivered the requested frame.
         let clean_capture = self.clean_capture();
         if self.export.is_some() || self.export_result.is_some() || clean_capture {
+            let original = self.god;
+            let people = self.scale.people;
+            if self.export_plan {
+                self.god = plan_sheet::camera(full, self.park.site);
+                self.scale.people = None;
+            }
             let camera = if self.walking { self.person } else { self.god };
             self.build_scene(full);
+            self.god = original;
+            self.scale.people = people;
             self.renderer.paint(
                 ui.painter(),
                 full,
@@ -714,6 +861,9 @@ impl Gui {
                     preview: mesh::Mesh::default(),
                 },
             );
+            if self.export_plan {
+                self.plan_sheet(ui.painter(), full, camera);
+            }
             if clean_capture {
                 self.capture(&ctx);
                 return;
@@ -725,14 +875,17 @@ impl Gui {
             let (send, recv) = std::sync::mpsc::channel();
             self.export_result = Some(recv);
             ctx.request_screenshot(move |img| {
-                let result = image::save_buffer_with_format(
-                    path,
-                    bytemuck::cast_slice(&img.pixels),
-                    img.width() as u32,
-                    img.height() as u32,
-                    image::ColorType::Rgba8,
-                    image::ImageFormat::Png,
-                );
+                let result = files::write_atomic(&path, |out| {
+                    use image::ImageEncoder;
+                    image::codecs::png::PngEncoder::new(out)
+                        .write_image(
+                            bytemuck::cast_slice(&img.pixels),
+                            img.width() as u32,
+                            img.height() as u32,
+                            image::ExtendedColorType::Rgba8,
+                        )
+                        .map_err(std::io::Error::other)
+                });
                 let _ = send
                     .send(result.map_or_else(|e| e.to_string(), |_| "Park view exported".into()));
             });
@@ -753,6 +906,8 @@ impl Gui {
             if self.care.open {
                 self.plan.sync(&self.park, &self.catalog);
                 self.care_panel(ui, bar);
+            } else if self.ground.active {
+                self.ground_panel(ui, bar);
             } else if self.planner.active {
                 self.planner_panel(ui, bar)
             } else if self.swap.is_some() {

@@ -12,7 +12,7 @@ def package(binary, archive):
     if binary.name != APP or not binary.is_file():
         raise ValueError(f"Expected a native {APP} binary")
     files = {APP: binary, "README.md": ROOT / "README.md"}
-    for pattern in ("data/*.json", "docs/*.md", "assets/*.svg", "assets/screenshots/*.png"):
+    for pattern in ("data/*.json", "data/scenarios/*.json", "docs/*.md", "assets/*.svg", "assets/screenshots/*.png"):
         for path in sorted(ROOT.glob(pattern)):
             files[path.relative_to(ROOT).as_posix()] = path
 
@@ -34,7 +34,7 @@ def package(binary, archive):
             raise ValueError("Use .zip or .tar.gz")
         extracted = Path(work) / "Miyawaki"
         for name in (APP, "data/plants.json", "data/templates.json", "data/reserva-central.json",
-                     "data/establishment.json", "docs/establishment.md",
+                     "data/scenarios/native.json", "data/establishment.json", "docs/establishment.md",
                      "docs/guide.md", "assets/screenshots/park.png"):
             if not (extracted / name).is_file():
                 raise FileNotFoundError(name)

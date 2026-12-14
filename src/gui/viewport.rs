@@ -44,7 +44,7 @@ impl Gui {
         let p = ui.painter().with_clip_rect(r);
         let site = self.park.site;
         let was_planning = self.planner.active;
-        if self.planner.active && self.planner.fit {
+        if (self.planner.active || self.ground.active) && self.planner.fit {
             self.fit_view(r);
             self.planner.fit = false;
         }
@@ -71,6 +71,7 @@ impl Gui {
                 && self.swap.is_none())
             && self.project.is_none()
             && !self.help
+            && !self.ground.active
             && !self.planner.drawing
         {
             let camera = if self.walking { self.person } else { self.god };
@@ -111,7 +112,9 @@ impl Gui {
                 self.person.tilt = (self.person.tilt + delta.y * 0.005).clamp(-1.45, 1.45);
             }
         } else {
-            if (!self.planner.active || self.care.open) && response.secondary_clicked() {
+            if (!self.planner.active && !self.ground.active || self.care.open)
+                && response.secondary_clicked()
+            {
                 self.cancel();
             }
             if let Some(pos) = cursor {
@@ -122,7 +125,10 @@ impl Gui {
                         (self.god.zoom * (scroll * 0.003).exp()).clamp(0.55 / site.scale(), 9.);
                     self.pan(world - self.god.ground(r, pos));
                 }
-                if !measuring && (!self.planner.active || self.care.open) && response.clicked() {
+                if !measuring
+                    && (!self.planner.active && !self.ground.active || self.care.open)
+                    && response.clicked()
+                {
                     self.scale.ruler = None;
                     let at = self.god.ground(r, pos);
                     if let Some(id) = self.brush.clone() {
@@ -177,10 +183,10 @@ impl Gui {
             if response.dragged()
                 && let Some(pos) = response.interact_pointer_pos()
             {
-                if self.planner.active
+                if (self.planner.active || self.ground.active)
                     && !shift
                     && response.dragged_by(PointerButton::Primary)
-                    && (self.planner.drawing || self.planner.drag.is_some())
+                    && (self.ground.active || self.planner.drawing || self.planner.drag.is_some())
                 {
                     // Drawing and boundary edits own this drag.
                 } else if let (Some(offset), Some(i)) = (self.moving, self.selected) {
@@ -306,6 +312,9 @@ impl Gui {
         if self.planner.active && !self.care.open {
             self.draw_patches(ui, r, cursor);
         }
+        if self.ground.active && !self.care.open {
+            self.ground_map(ui, r, &response);
+        }
         self.overlay(ui, r, camera, comparison);
         if self.care.open {
             let preview = self.care.previewing();
@@ -343,6 +352,7 @@ impl Gui {
         }
         if !measuring
             && self.scale.ruler.is_none()
+            && !self.ground.active
             && !self.planner.drawing
             && self.planner.drag.is_none()
             && (!self.planner.active || self.god.zoom > 0.22)
@@ -515,7 +525,12 @@ impl Gui {
                 text,
                 INK,
             );
-            if self.planner.active || site.scale() > 1. || self.grid || self.scale.dimensions {
+            if self.planner.active
+                || self.ground.active
+                || site.scale() > 1.
+                || self.grid
+                || self.scale.dimensions
+            {
                 let ppm = r.height() / camera.height(r);
                 let scale = [0.1, 0.2, 0.5, 1., 2., 5., 10., 20., 50., 100., 200., 500.]
                     .into_iter()
@@ -654,6 +669,9 @@ impl Gui {
                 self.selected = placed;
                 ui.ctx().request_repaint();
             }
+            return;
+        }
+        if self.ground.active && !self.care.open {
             return;
         }
         let hint = if self.walking {

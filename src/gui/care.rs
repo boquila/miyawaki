@@ -447,8 +447,12 @@ impl Gui {
                 .set_file_name("care-costs.csv")
                 .save_file()
             {
-                let result =
-                    std::fs::write(path, edit.estimate().csv(self.park.pricing, bed, inv.woody));
+                let result = files::write_bytes(
+                    &path,
+                    edit.estimate()
+                        .csv(self.park.pricing, bed, inv.woody)
+                        .as_bytes(),
+                );
                 self.notify(
                     ui.ctx(),
                     result

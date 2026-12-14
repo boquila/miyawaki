@@ -1,165 +1,557 @@
-//! Shared geometry for drawing, locating visitors and excluding planting points.
-use super::{Mesh, Random, Site, Vec3, path_profile, vec3};
+//! Paths and ponds are authored as control points. The editor, planting
+//! exclusions, visitor placement and rendered mesh all sample the same curves.
+use super::{Mesh, Random, Site, vec3};
+use crate::planting::{self, Point};
+use glam::{Vec2, vec2};
 use serde::{Deserialize, Serialize};
-use std::f32::consts::TAU;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Garden {
-    #[default]
-    Meadow,
-    Lagoon,
-    Plaza,
-    Boardwalk,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kind {
+    Gravel,
+    Stone,
+    Timber,
+    Water,
 }
 
-pub fn deck(z: f32) -> f32 {
-    2.8 * (z * 0.39).sin()
-}
-fn shore(a: f32) -> f32 {
-    4.05 + 0.38 * (a * 3.).sin() + 0.16 * (a * 5.).cos()
-}
-
-impl Garden {
-    pub fn excludes(self, path: bool, site: Site, x: f32, z: f32) -> bool {
+impl Kind {
+    fn height(self) -> f32 {
         match self {
-            Self::Meadow => {
-                let (mid, w) = path_profile(z, site);
-                path && (x - mid).abs() < w * 1.09 + 0.16
-            }
-            Self::Lagoon => {
-                let u = x / 1.36;
-                let r = u.hypot(z);
-                (r < 4.9 && r < shore(z.atan2(u)) + 0.26)
-                    || path && ((r - 7.15).abs() < 1.13 || (z > 7. && x.abs() < 1.31))
-            }
-            Self::Plaza => {
-                let r = x.hypot(z);
-                path && ((2.20..6.52).contains(&r) || r >= 6. && x.abs().min(z.abs()) < 1.3)
-            }
-            Self::Boardwalk => path && (x - deck(z)).abs() < 1.65,
+            Self::Water => 0.006,
+            Self::Gravel => 0.012,
+            Self::Stone => 0.016,
+            Self::Timber => 0.025,
         }
     }
+}
 
-    pub fn surface(self, m: &mut Mesh, site: Site, path: bool) {
-        let stone = [192, 166, 124];
-        let pale = [231, 209, 173];
-        let edge = [153, 125, 86];
-        match self {
-            Self::Meadow => {}
-            Self::Boardwalk if path => {
-                let n = (site.depth / 0.18).ceil() as usize;
-                let point = |i: usize, x: f32, y: f32| {
-                    let z = site.depth * i as f32 / n as f32 - site.z();
-                    vec3(deck(z) + x, y, z)
-                };
-                for i in 0..n {
-                    let wood = [
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Surface {
+    pub kind: Kind,
+    pub points: Vec<Point>,
+    pub width: f32,
+    pub closed: bool,
+    pub smooth: bool,
+}
+
+impl Surface {
+    pub(crate) fn is_loop(&self) -> bool {
+        self.closed || self.kind == Kind::Water
+    }
+}
+
+pub fn validate(surfaces: &[Surface], site: Site) -> Result<(), String> {
+    if surfaces.len() > 256 {
+        return Err("A site can have up to 256 paths and ponds.".into());
+    }
+    for s in surfaces {
+        let minimum = if s.is_loop() { 3 } else { 2 };
+        if !(minimum..=128).contains(&s.points.len()) {
+            return Err(format!("Use {minimum} to 128 points for this shape."));
+        }
+        if !s.width.is_finite() || (s.kind != Kind::Water && !(0.5..=12.).contains(&s.width)) {
+            return Err("Use a path width between 0.5 and 12 metres.".into());
+        }
+        if !s.points.iter().all(|&p| site.contains(p)) {
+            return Err("Keep path and pond points inside the site.".into());
+        }
+        if s.points.windows(2).any(|p| p[0] == p[1])
+            || s.is_loop() && s.points.first() == s.points.last()
+        {
+            return Err("Move adjacent points apart.".into());
+        }
+        if s.kind == Kind::Water && !planting::simple(&s.points) {
+            return Err("Draw a pond of at least 0.25 m² without crossing its banks.".into());
+        }
+    }
+    Ok(())
+}
+
+/// Interpolating cubic with a shared tangent at each control. Limit the
+/// tangent to the shorter adjacent edge so a long leg can't kink a short one.
+/// A closed outline omits the duplicate last point, like planting polygons.
+pub fn outline(s: &Surface) -> Vec<Point> {
+    let n = s.points.len();
+    if !s.smooth || n < 2 {
+        return s.points.clone();
+    }
+    let closed = s.is_loop();
+    let at = |i: usize| Vec2::from(s.points[i % n]);
+    let tangent = |i: usize| {
+        if !closed && i == 0 {
+            return at(1) - at(0);
+        }
+        if !closed && i == n - 1 {
+            return at(i) - at(i - 1);
+        }
+        let a = at(i) - at(i + n - 1);
+        let b = at(i + 1) - at(i);
+        ((a + b) * 0.5).clamp_length_max(a.length().min(b.length()))
+    };
+    let mut result = Vec::with_capacity(n * 8);
+    for i in 0..if closed { n } else { n - 1 } {
+        let (p, q, u, v) = (at(i), at(i + 1), tangent(i), tangent(i + 1));
+        result.push(p.to_array());
+        for j in 1..8 {
+            let t = j as f32 * 0.125;
+            let a = 1. - t;
+            result.push((p.lerp(q, t * t * (3. - 2. * t)) + a * t * (u * a - v * t)).into());
+        }
+    }
+    if !closed {
+        result.push(s.points[n - 1]);
+    }
+    result
+}
+
+#[derive(Clone, Copy)]
+struct Segment {
+    start: Vec2,
+    end_z: f32,
+    delta: Vec2,
+    inv_len_sq: f32,
+}
+impl Segment {
+    fn new(start: Vec2, end: Vec2) -> Self {
+        let delta = end - start;
+        Self {
+            start,
+            end_z: end.y,
+            delta,
+            inv_len_sq: delta.length_squared().max(1e-12).recip(),
+        }
+    }
+    fn nearest(self, p: Vec2) -> Vec2 {
+        self.start + self.delta * ((p - self.start).dot(self.delta) * self.inv_len_sq).clamp(0., 1.)
+    }
+    fn x_at(self, z: f32) -> f32 {
+        self.start.x + self.delta.x * ((z - self.start.y) / self.delta.y)
+    }
+}
+
+struct Shape {
+    kind: Kind,
+    half: f32,
+    closed: bool,
+    points: Vec<Vec2>,
+    min: Vec2,
+    max: Vec2,
+    // Bucket edges by z so a 20 ha planting plan need only test segments
+    // near the current row. A bank crossing uses these same edges.
+    rows: Vec<Vec<Segment>>,
+    scale: f32,
+}
+
+impl Shape {
+    fn new(s: &Surface) -> Self {
+        let points: Vec<Vec2> = outline(s).into_iter().map(Vec2::from).collect();
+        let min = points.iter().copied().fold(Vec2::MAX, Vec2::min);
+        let max = points.iter().copied().fold(Vec2::MIN, Vec2::max);
+        let half = if s.kind == Kind::Water {
+            0.
+        } else {
+            s.width * 0.5
+        };
+        let margin = half + 0.5;
+        // A horizontal path fits in just one bin. Splitting more finely
+        // than the planting margin would only duplicate segment tests.
+        let count = (((max.y - min.y) / margin).ceil() as usize).clamp(1, points.len().min(128));
+        let mut shape = Self {
+            kind: s.kind,
+            half,
+            closed: s.is_loop(),
+            points,
+            min,
+            max,
+            rows: vec![Vec::new(); count],
+            scale: count as f32 / (max.y - min.y).max(0.01),
+        };
+        for i in 0..shape.segments() {
+            let (a, b) = shape.ends(i);
+            let start = shape.row(a.y.min(b.y) - margin);
+            let end = shape.row(a.y.max(b.y) + margin);
+            let segment = Segment::new(a, b);
+            for row in &mut shape.rows[start..=end] {
+                row.push(segment);
+            }
+        }
+        shape
+    }
+    fn segments(&self) -> usize {
+        self.points.len() - usize::from(!self.closed)
+    }
+    fn ends(&self, i: usize) -> (Vec2, Vec2) {
+        (self.points[i], self.points[(i + 1) % self.points.len()])
+    }
+    fn row(&self, z: f32) -> usize {
+        (((z - self.min.y) * self.scale) as usize).min(self.rows.len() - 1)
+    }
+    fn covers(&self, p: Vec2, clearance: f32) -> bool {
+        let r = self.half + clearance;
+        if p.x < self.min.x - r
+            || p.x > self.max.x + r
+            || p.y < self.min.y - r
+            || p.y > self.max.y + r
+        {
+            return false;
+        }
+        let mut inside = false;
+        for &edge in &self.rows[self.row(p.y)] {
+            if edge.nearest(p).distance_squared(p) <= r * r {
+                return true;
+            }
+            if self.kind == Kind::Water
+                && (edge.start.y > p.y) != (edge.end_z > p.y)
+                && p.x < edge.x_at(p.y)
+            {
+                inside = !inside;
+            }
+        }
+        inside
+    }
+}
+
+pub struct Layout(Vec<Shape>);
+
+impl Layout {
+    pub fn new(surfaces: &[Surface]) -> Self {
+        Self(
+            surfaces
+                .iter()
+                .filter(|s| s.points.len() >= 2)
+                .map(Shape::new)
+                .collect(),
+        )
+    }
+
+    pub fn excludes(&self, x: f32, z: f32) -> bool {
+        self.blocked(x, z, 0.16)
+    }
+
+    pub(super) fn blocked(&self, x: f32, z: f32, clearance: f32) -> bool {
+        self.0.iter().any(|s| s.covers(vec2(x, z), clearance))
+    }
+
+    pub(crate) fn material(&self, x: f32, z: f32) -> Option<Kind> {
+        self.0
+            .iter()
+            .filter(|s| s.covers(vec2(x, z), 0.))
+            .map(|s| s.kind)
+            .max_by(|a, b| a.height().total_cmp(&b.height()))
+    }
+
+    /// Nearest centerline point, heading from +Z, half width and floor level.
+    pub fn nearest_path(&self, x: f32, z: f32) -> Option<(Point, f32, f32, f32)> {
+        let p = vec2(x, z);
+        let mut best = f32::INFINITY;
+        let mut result = None;
+        for s in self.0.iter().filter(|s| s.kind != Kind::Water) {
+            for i in 0..s.segments() {
+                let (a, b) = s.ends(i);
+                let nearest = Segment::new(a, b).nearest(p);
+                let dist = nearest.distance_squared(p);
+                if dist < best {
+                    best = dist;
+                    result = Some((
+                        nearest.into(),
+                        (b.x - a.x).atan2(b.y - a.y),
+                        s.half,
+                        s.kind.height(),
+                    ));
+                }
+            }
+        }
+        result
+    }
+
+    pub(super) fn draw(&self, m: &mut Mesh, site: Site, gravel: [u8; 3]) {
+        let bounds = vec2(site.x(), site.z());
+        for shape in &self.0 {
+            if shape.kind == Kind::Water {
+                shape.pond(m, bounds);
+            } else {
+                shape.path(m, bounds, gravel);
+            }
+        }
+    }
+}
+
+fn lifted(at: Vec2, y: f32, bounds: Vec2) -> glam::Vec3 {
+    let v = at.clamp(-bounds, bounds);
+    vec3(v.x, y, v.y)
+}
+
+impl Shape {
+    // Miter the two sides together at joins, bounding sharp turns to keep
+    // corners from sending long spikes across neighboring beds.
+    fn rail(&self, i: usize) -> Vec2 {
+        let n = self.points.len();
+        let tangent = |j| {
+            let (a, b) = self.ends(j);
+            (b - a).normalize_or_zero().perp()
+        };
+        if !self.closed {
+            if i == 0 {
+                return tangent(0);
+            }
+            if i == n - 1 {
+                return tangent(i - 1);
+            }
+        }
+        let prev = tangent((i + n - 1) % n);
+        let next = tangent(i);
+        let bisector = (prev + next).normalize_or_zero();
+        bisector / bisector.dot(next).max(0.55)
+    }
+
+    fn path(&self, m: &mut Mesh, bounds: Vec2, gravel: [u8; 3]) {
+        let level = self.kind.height();
+        let edge = 0.09_f32.min(self.half * 0.16);
+        let inner = self.half - edge;
+        let mut plank = 0;
+        for i in 0..self.segments() {
+            let (a, b) = self.ends(i);
+            let u = self.rail(i);
+            let v = self.rail((i + 1) % self.points.len());
+            let point = |t: f32, w: f32, y: f32| lifted((a + u * w).lerp(b + v * w, t), y, bounds);
+            let mut strip = |from: f32, to: f32, left: f32, right: f32, y: f32, color| {
+                m.quad(
+                    point(from, left, y),
+                    point(from, right, y),
+                    point(to, right, y),
+                    point(to, left, y),
+                    color,
+                );
+            };
+            let border = if self.kind == Kind::Timber {
+                [153, 125, 86]
+            } else {
+                [175, 150, 106]
+            };
+            for sign in [-1., 1.] {
+                strip(0., 1., inner * sign, self.half * sign, level, border);
+            }
+            if self.kind == Kind::Gravel {
+                strip(0., 1., -inner, inner, level, gravel);
+                continue;
+            }
+            let timber = self.kind == Kind::Timber;
+            let unit = if timber { 0.18 } else { 0.85 };
+            let count = (a.distance(b) / unit).round().clamp(1., 128.) as usize;
+            if timber {
+                strip(0., 1., -inner, inner, level - 0.007, [112, 83, 60]);
+            }
+            for j in 0..count {
+                let t = j as f32 / count as f32;
+                let end = (j + 1) as f32 / count as f32;
+                if timber {
+                    let color = [
                         [188, 134, 85],
                         [202, 151, 98],
                         [197, 144, 89],
                         [207, 157, 107],
                         [188, 138, 88],
-                    ][i % 5];
-                    for (l, r, y, c) in [
-                        (-1.39, 1.39, 0.014, [112, 83, 60]),
-                        (-1.3, 1.3, 0.025, wood),
-                        (-1.4, -1.31, 0.033, edge),
-                        (1.31, 1.4, 0.033, edge),
-                    ] {
-                        let a = point(i, l, y);
-                        let b = point(i, r, y);
-                        let gap = if y == 0.025 { 0.95 } else { 1. };
-                        m.quad(
-                            a,
-                            b,
-                            b.lerp(point(i + 1, r, y), gap),
-                            a.lerp(point(i + 1, l, y), gap),
-                            c,
-                        );
+                    ][plank % 5];
+                    strip(t, end - 0.05 / count as f32, -inner, inner, level, color);
+                } else {
+                    let color = match plank % 14 {
+                        0 => [203, 177, 137],
+                        2 | 4 | 6 | 8 | 10 | 12 => [227, 205, 169],
+                        _ => [231, 209, 173],
+                    };
+                    strip(t, end, -inner, inner, level, color);
+                    if self.half > 1.5 {
+                        strip(t, end, -0.085, 0.085, level + 0.002, [192, 166, 124]);
                     }
+                }
+                plank += 1;
+            }
+        }
+    }
+
+    // Fill each horizontal band between adjacent vertex heights in pairs.
+    // A concave pond may have several disjoint spans at the same height.
+    fn pond(&self, m: &mut Mesh, bounds: Vec2) {
+        let level = Kind::Water.height();
+        let mut levels: Vec<_> = self.points.iter().map(|p| p.y).collect();
+        levels.sort_unstable_by(f32::total_cmp);
+        levels.dedup();
+        let mut spans = Vec::new();
+        for pair in levels.windows(2) {
+            let (lo, hi) = (pair[0], pair[1]);
+            spans.clear();
+            for &edge in &self.rows[self.row((lo + hi) * 0.5)] {
+                let a = edge.start.y;
+                let b = edge.end_z;
+                if a.min(b) < hi && a.max(b) > lo && edge.delta.y != 0. {
+                    spans.push((edge.x_at(lo), edge.x_at(hi)));
                 }
             }
-            Self::Lagoon => {
-                let mut rng = Random(4719);
-                for i in 0..144 {
-                    let a = i as f32 * TAU / 144.;
-                    let b = (i + 1) as f32 * TAU / 144.;
-                    let p = |v: f32, r: f32, h: f32| vec3(1.36 * r * v.cos(), h, r * v.sin());
-                    let lake = |v: f32, t: f32| p(v, shore(v) * t, 0.016);
-                    m.tri(lake(a, 0.), lake(a, 0.66), lake(b, 0.66), [64, 143, 143]);
-                    for (s, t, c) in [
-                        (0.66, 0.9, [78, 157, 153]),
-                        (0.9, 1., [102, 174, 157]),
-                        (1., 1.04, [167, 155, 122]),
-                    ] {
-                        m.quad(lake(a, s), lake(b, s), lake(b, t), lake(a, t), c);
-                    }
-                    if path {
-                        for (s, t, c) in
-                            [(6.17, 6.26, edge), (6.26, 8.04, pale), (8.04, 8.13, edge)]
-                        {
-                            m.quad(
-                                p(a, s, 0.013),
-                                p(b, s, 0.013),
-                                p(b, t, 0.013),
-                                p(a, t, 0.013),
-                                c,
-                            );
-                        }
-                    }
-                    let q = lake(a, rng.range(0.18, 0.98)) + Vec3::Y * 0.003;
-                    let axis = vec3(0.9, 0., -0.42) * rng.range(0.03, 0.33);
-                    m.tri(q - axis, q + axis, q + Vec3::Z * 0.025, [151, 203, 183]);
-                }
-                if path {
-                    strip(m, 7.13, site.z(), false, pale);
-                }
+            spans.sort_unstable_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
+            let water = |x, z| lifted(vec2(x, z), level, bounds);
+            for span in spans.as_chunks::<2>().0 {
+                m.quad(
+                    water(span[0].0, lo),
+                    water(span[1].0, lo),
+                    water(span[1].1, hi),
+                    water(span[0].1, hi),
+                    [64, 143, 143],
+                );
             }
-            Self::Plaza if path => {
-                for i in 0..112 {
-                    let a = i as f32 * TAU / 112.;
-                    let b = (i + 1) as f32 * TAU / 112.;
-                    let p = |v: f32, r: f32| vec3(r * v.cos(), 0.016, r * v.sin());
-                    for (s, t, base) in [
-                        (2.28, 2.44, edge),
-                        (2.44, 4.35, pale),
-                        (4.35, 4.54, stone),
-                        (4.54, 6.05, pale),
-                        (6.05, 6.32, edge),
-                    ] {
-                        let c = if i % 14 == 0 {
-                            stone
-                        } else if i % 2 == 0 {
-                            base.map(|v| v - 4)
-                        } else {
-                            base
-                        };
-                        m.quad(p(a, s), p(b, s), p(b, t), p(a, t), c);
-                    }
-                }
-                for sign in [-1., 1.] {
-                    strip(m, 6. * sign, site.x() * sign, true, pale);
-                    strip(m, 6. * sign, site.z() * sign, false, pale);
-                }
+        }
+        let mut rng = Random(4719);
+        let clockwise = (0..self.segments())
+            .map(|i| {
+                let (a, b) = self.ends(i);
+                a.perp_dot(b)
+            })
+            .sum::<f32>()
+            < 0.;
+        let direction = if clockwise { -1. } else { 1. };
+        let bank = (self.max - self.min).min_element().min(8.) * 0.075;
+        for i in 0..self.segments() {
+            let (a, b) = self.ends(i);
+            let u = self.rail(i) * bank * direction;
+            let v = self.rail((i + 1) % self.points.len()) * bank * direction;
+            for (l, r, color) in [
+                (-0.20, 0., [167, 155, 122]),
+                (0., 0.4, [102, 174, 157]),
+                (0.4, 1., [78, 157, 153]),
+            ] {
+                let y = level + 0.001;
+                m.quad(
+                    lifted(a + u * l, y, bounds),
+                    lifted(b + v * l, y, bounds),
+                    lifted(b + v * r, y, bounds),
+                    lifted(a + u * r, y, bounds),
+                    color,
+                );
             }
-            _ => {}
+        }
+        for _ in 0..(self.segments() * 2).clamp(36, 320) {
+            let at = vec2(
+                rng.range(self.min.x, self.max.x),
+                rng.range(self.min.y, self.max.y),
+            );
+            let axis = vec2(0.9, -0.42) * rng.range(0.03, 0.33);
+            if [at, at - axis, at + axis]
+                .into_iter()
+                .all(|p| self.covers(p, 0.))
+            {
+                let p = |v| lifted(v, level + 0.003, bounds);
+                m.tri(
+                    p(at - axis),
+                    p(at + axis),
+                    p(at + Vec2::Y * 0.025),
+                    [151, 203, 183],
+                );
+            }
         }
     }
 }
 
-fn strip(m: &mut Mesh, start: f32, end: f32, across: bool, color: [u8; 3]) {
-    let at = |x, z| {
-        if across {
-            vec3(z, 0.011, x)
-        } else {
-            vec3(x, 0.011, z)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn path() -> Surface {
+        Surface {
+            kind: Kind::Timber,
+            points: vec![[1., -9.], [1., 0.], [1., 9.]],
+            width: 2.,
+            closed: false,
+            smooth: true,
         }
-    };
-    for (a, b, c) in [
-        (-1.16, -1.08, [155, 127, 94]),
-        (-1.08, 1.08, color),
-        (1.08, 1.16, [155, 127, 94]),
-    ] {
-        m.quad(at(a, start), at(b, start), at(b, end), at(a, end), c);
+    }
+
+    #[test]
+    fn path_geometry_drives_visitor_heading_and_planting_clearance() {
+        let mut s = path();
+        assert_eq!(
+            outline(&s).iter().step_by(8).copied().collect::<Vec<_>>(),
+            s.points
+        );
+        let layout = Layout::new(std::slice::from_ref(&s));
+        assert_eq!(layout.nearest_path(3., 1.), Some(([1., 1.], 0., 1., 0.025)));
+        assert!(layout.excludes(2.15, 8.9));
+        assert!(!layout.excludes(2.17, 8.9));
+        s.width = 4.;
+        s.kind = Kind::Stone;
+        let edited = Layout::new(&[s]);
+        assert!(edited.excludes(2.17, 8.9));
+        assert_eq!(edited.material(2.17, 8.9), Some(Kind::Stone));
+    }
+
+    #[test]
+    fn concave_pond_fills_only_water_for_either_winding() {
+        let mut s = Surface {
+            kind: Kind::Water,
+            points: vec![
+                [-4., -4.],
+                [4., -4.],
+                [4., 4.],
+                [1., 4.],
+                [1., 0.],
+                [-1., 0.],
+                [-1., 4.],
+                [-4., 4.],
+            ],
+            width: 2.,
+            closed: false,
+            smooth: false,
+        };
+        for _ in 0..2 {
+            s.points.reverse();
+            validate(std::slice::from_ref(&s), Site::default()).unwrap();
+            let layout = Layout::new(std::slice::from_ref(&s));
+            assert!(layout.excludes(0., -2.));
+            assert!(layout.excludes(-3., 2.));
+            assert!(layout.excludes(3., 2.));
+            assert!(!layout.excludes(0., 2.));
+            assert!(layout.nearest_path(0., 0.).is_none());
+            let mut mesh = Mesh::default();
+            layout.draw(&mut mesh, Site::default(), [0; 3]);
+            let area: f32 = mesh
+                .vertices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .filter(|t| t[0][1] == Kind::Water.height())
+                .map(|t| {
+                    let p = |i: usize| vec2(t[i][0], t[i][2]);
+                    (p(0) - p(1)).perp_dot(p(0) - p(2)).abs() * 0.5
+                })
+                .sum();
+            assert_eq!(area, planting::area(&s.points));
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_control_points_and_widths() {
+        let invalid = |s| validate(&[s], Site::default()).is_err();
+        assert!(invalid(Surface {
+            width: f32::NAN,
+            ..path()
+        }));
+        assert!(invalid(Surface {
+            width: 12.1,
+            ..path()
+        }));
+        assert!(invalid(Surface {
+            points: vec![[0.; 2]; 2],
+            ..path()
+        }));
+        assert!(invalid(Surface {
+            points: vec![[0.; 2], [0., f32::INFINITY]],
+            ..path()
+        }));
+        assert!(invalid(Surface {
+            points: vec![[0.; 2], [0., 1.]],
+            closed: true,
+            ..path()
+        }));
+        assert!(invalid(Surface {
+            kind: Kind::Water,
+            ..path()
+        }));
     }
 }

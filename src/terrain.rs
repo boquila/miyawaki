@@ -7,22 +7,10 @@ use crate::{
 use glam::{Vec3, vec3};
 
 pub mod garden;
-use garden::Garden;
-pub fn path_x(z: f32) -> f32 {
-    -2.35 * (z * 0.43).cos()
-}
-
-pub fn path_profile(z: f32, site: Site) -> (f32, f32) {
-    let scale = (site.depth / 18.).min(site.width / 12.).clamp(1., 24.);
-    let t = z / scale;
-    (
-        path_x(t) * scale,
-        (1. + (t * 0.43).sin().powi(2) * 0.4) * scale.powf(0.20),
-    )
-}
+pub mod presets;
 
 pub fn build(m: &mut Mesh, park: &Park) {
-    let (path, site) = (park.path, park.site);
+    let site = park.site;
     let (half_w, half_d) = (site.x(), site.z());
     let (turf, blade, tip, gravel) = match m.season {
         Season::Spring => (
@@ -91,37 +79,15 @@ pub fn build(m: &mut Mesh, park: &Park) {
             last = h;
         }
     }
-    park.garden.surface(m, site, path);
-    if path && park.garden == Garden::Meadow {
-        let pt = |z: f32, t: f32| {
-            vec3(
-                path_profile(z, site).0 + t * path_profile(z, site).1,
-                0.012,
-                z,
-            )
-        };
-        for i in 0..(16. * half_d).ceil() as usize {
-            let a = i as f32 * 0.125 - half_d;
-            let b = (a + 0.125).min(half_d);
-            for (l, r, color) in [
-                (-1., 1., gravel),
-                (-1.09, -1., [175, 150, 106]),
-                (1., 1.09, [175, 150, 106]),
-            ] {
-                m.quad(pt(a, l), pt(a, r), pt(b, r), pt(b, l), color);
-            }
-        }
-    }
-    // Speckled gravel, tiny turf blades and a few field stones give scale at eye level.
+    let layout = garden::Layout::new(&park.surfaces);
+    layout.draw(m, site, gravel);
+    // Speckled gravel and tiny turf blades give scale at eye level.
     for _ in 0..3900 {
         let x = random.range(-half_w + 0.08, half_w - 0.08);
         let z = random.range(-half_d + 0.08, half_d - 0.08);
         let center = vec3(x, 0., z);
-        if park.garden != Garden::Meadow && park.garden.excludes(path, site, x, z) {
-            continue;
-        }
-        let (middle, half) = path_profile(z, site);
-        if path && park.garden == Garden::Meadow && (x - middle).abs() < half * 1.04 {
+        let surface = layout.material(x, z);
+        if surface == Some(garden::Kind::Gravel) {
             let r = random.range(0.012, 0.05);
             let p = center + Vec3::Y * 0.017;
             m.tri(
@@ -134,7 +100,7 @@ pub fn build(m: &mut Mesh, park: &Park) {
                     [232, 211, 175]
                 },
             );
-        } else {
+        } else if surface.is_none() {
             let h = random.range(0.035, 0.145);
             let color = if h > 0.09 { blade } else { tip };
             for i in -1..=1 {
@@ -144,47 +110,6 @@ pub fn build(m: &mut Mesh, park: &Park) {
                     center + Vec3::X * 0.024,
                     center + v,
                     color,
-                );
-            }
-        }
-    }
-    if site != Site::default() {
-        return;
-    }
-    for (x, z) in [
-        (-6., -1.6),
-        (5., 4.7),
-        (-1.6, 6.),
-        (7., -2.),
-        (-8., 4.8),
-        (-0.9, -4.8),
-    ] {
-        for j in 0..4 {
-            let p = vec3(
-                x + random.range(-0.55, 0.55),
-                0.,
-                z + random.range(-0.45, 0.45),
-            );
-            let radius = 0.48 - j as f32 * 0.095;
-            let step = std::f32::consts::TAU / 7.;
-            let ring =
-                |i: i32| vec3((step * i as f32).cos(), 0., (step * i as f32).sin() * 0.8) * radius;
-            let top = p + vec3(0.12, 0.58, 0.07) * radius;
-            for i in 0..7 {
-                let a = ring(i);
-                let b = ring(i + 1);
-                m.quad(
-                    p + a,
-                    p + b,
-                    top + b * 0.55,
-                    top + a * 0.55,
-                    [163, 161, 139],
-                );
-                m.tri(
-                    top + a * 0.55,
-                    top + b * 0.55,
-                    top + Vec3::Y * radius * 0.12,
-                    [179, 176, 154],
                 );
             }
         }

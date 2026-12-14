@@ -2,6 +2,67 @@
 //! project dialog must never change the park or its undo history.
 use super::*;
 
+// Only captured at a design boundary. Normal edits never rewind the camera.
+pub(super) struct View {
+    god: Camera,
+    person: Camera,
+    walking: bool,
+    grid: bool,
+    scale: scale::Scale,
+    year: f32,
+    season: Season,
+    plan: Option<(Option<Camera>, Option<usize>)>,
+    ground: Option<(Option<Camera>, Option<usize>)>,
+}
+
+impl View {
+    pub fn capture(g: &Gui) -> Self {
+        Self {
+            god: g.god,
+            person: g.person,
+            walking: g.walking,
+            grid: g.grid,
+            scale: g.scale,
+            year: g.year,
+            season: g.season,
+            ground: g
+                .ground
+                .active
+                .then_some((g.ground.previous, g.ground.selected)),
+            plan: g
+                .planner
+                .active
+                .then_some((g.planner.previous_view, g.planner.selected)),
+        }
+    }
+
+    pub fn restore(self, g: &mut Gui) {
+        g.change_view(false);
+        g.god = self.god;
+        g.person = self.person;
+        g.walking = self.walking;
+        g.grid = self.grid;
+        g.scale = self.scale;
+        g.year = self.year;
+        g.season = self.season;
+        g.playing = false;
+        g.care.remember(None);
+        g.apply_care();
+        if let Some((previous, selected)) = self.ground {
+            g.open_ground();
+            g.ground.previous = previous;
+            g.ground.selected = selected;
+            g.planner.fit = false;
+        }
+        if let Some((previous, selected)) = self.plan {
+            g.open_planner();
+            g.planner.previous_view = previous;
+            g.planner.fit = false;
+            g.choose_patch(selected);
+        }
+    }
+}
+
 pub(super) struct Draft {
     pub new: bool,
     pub name: String,
@@ -22,7 +83,7 @@ impl Draft {
                 park.name.clone()
             },
             site: park.site,
-            path: park.path,
+            path: false,
             graphics: graphics.clone(),
             error: None,
             catalog_status: None,
@@ -86,14 +147,11 @@ impl Draft {
                 }
             }
         });
-        ui.checkbox(
-            &mut self.path,
-            if self.new {
-                "Include a walking path"
-            } else {
-                "Show paths"
-            },
-        );
+        if self.new {
+            ui.checkbox(&mut self.path, "Include a walking path");
+        } else {
+            ui.small("Edit paths and ponds from the asset library.");
+        }
     }
 }
 
@@ -121,7 +179,9 @@ impl Gui {
         } else {
             draft.name.trim().to_owned()
         };
-        next.path = draft.path;
+        if draft.new && draft.path {
+            next.surfaces = vec![crate::terrain::presets::walking_path(next.site)];
+        }
         next.validate(&self.catalog)?;
         self.graphics = draft.graphics.clone();
         if draft.new {
@@ -141,10 +201,13 @@ impl Gui {
             self.clear_stem();
             if resized {
                 self.planner.previous_view = None;
+                if self.ground.active {
+                    self.ground.previous = Some(Camera::fit(self.park.site));
+                }
                 self.scale = Default::default();
                 self.god = Camera::fit(self.park.site);
-                self.person = scenarios::garden_camera(self.park.garden);
-                self.planner.fit = self.planner.active;
+                self.person = Camera::walker();
+                self.planner.fit = self.planner.active || self.ground.active;
             }
         }
         Ok(())
@@ -155,6 +218,7 @@ impl Gui {
             return;
         };
         let mut accept = false;
+        let mut recovered = None;
         let mut cancel = false;
         let mut reload = !draft.new && ctx.input(|i| i.key_pressed(Key::F5));
         let id = Id::unique(("project_dialog", draft.new));
@@ -185,15 +249,18 @@ impl Gui {
                 if !draft.new {
                     ui.separator();
                     draft.graphics.controls(ui);
+                    recovered = self
+                        .recovery
+                        .options(ui, &self.catalog, &mut draft.catalog_status);
                     CollapsingHeader::new("Catalog data")
                         .open(reload.then_some(true))
                         .show(ui, |ui| {
                             ui.small("Edit the JSON files in the data folder.");
                             reload |= ui.button("Reload catalog  (F5)").clicked();
-                            if let Some(msg) = &draft.catalog_status {
-                                ui.label(msg);
-                            }
                         });
+                    if let Some(msg) = &draft.catalog_status {
+                        ui.label(msg);
+                    }
                 }
                 let error = draft.site.check().err().or_else(|| draft.error.clone());
                 if let Some(msg) = &error {
@@ -220,7 +287,9 @@ impl Gui {
                     accept = ui.add_enabled(error.is_none(), primary).clicked();
                 });
             });
-        if reload {
+        if let Some(design) = recovered {
+            self.open_design(design);
+        } else if reload {
             self.reload(ctx);
             draft.catalog_status = self.message.take().map(|(msg, _)| msg);
             self.project = Some(draft);

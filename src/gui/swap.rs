@@ -1,4 +1,4 @@
-use super::library::search_key;
+use super::library::{fitted_name, name_rank, search_key};
 use super::*;
 
 #[derive(Default)]
@@ -7,11 +7,11 @@ pub(super) struct Picker {
     opened: bool,
     keyboard: bool,
     cursor: usize,
-    results: Vec<(bool, bool, usize)>,
+    results: Vec<(u8, bool, usize)>,
 }
 
 impl Picker {
-    // Order prefix matches before substrings, then prefer the current group.
+    // Order exact matches before prefixes and substrings, then prefer the current group.
     // Search only when the text changes, never on a camera or timeline tick.
     fn filter(&mut self, catalog: &Catalog, current: &Species) {
         self.cursor = 0;
@@ -21,20 +21,14 @@ impl Picker {
             if s.id == current.id {
                 continue;
             }
-            let mut prefix = true;
-            if !query.is_empty() {
-                let name = search_key(&s.name);
-                let scientific = search_key(&s.scientific);
-                prefix = name.starts_with(&query) || scientific.starts_with(&query);
-                if !prefix
-                    && !name.contains(&query)
-                    && !scientific.contains(&query)
-                    && !s.id.contains(&query)
-                {
-                    continue;
-                }
-            }
-            self.results.push((!prefix, s.group != current.group, i));
+            let rank = if query.is_empty() {
+                0
+            } else if let Some(rank) = name_rank(&query, &s.name, &s.scientific, &s.id) {
+                rank
+            } else {
+                continue;
+            };
+            self.results.push((rank, s.group != current.group, i));
         }
         self.results.sort_unstable();
     }
@@ -86,7 +80,16 @@ impl Gui {
             return;
         }
         let search = rect(x, y + 259., w, 37.);
-        p.rect(search, 7, PALE, Stroke::new(1., LINE), StrokeKind::Inside);
+        let search_id = ui.scope_id().with("swap_search");
+        let focus = ui.ctx().memory(|m| m.has_focus(search_id));
+        p.rect(
+            search,
+            7,
+            PALE,
+            Stroke::new(1., if focus { GREEN } else { LINE }),
+            StrokeKind::Inside,
+        );
+        let search_hit = hit(ui, search, "swap_padding");
         icon(
             &p,
             search.left_center() + vec2(16., 0.),
@@ -96,7 +99,7 @@ impl Gui {
         let field = ui.place(
             search.shrink2(vec2(29., 5.)),
             TextEdit::singleline(&mut picker.query)
-                .id(ui.scope_id().with("swap_search"))
+                .id(search_id)
                 .hint_text("Name or scientific name")
                 .font(FontId::proportional(13.))
                 .frame(Frame::NONE),
@@ -113,7 +116,11 @@ impl Gui {
             picker.query.clear();
         }
         let reset = !picker.opened || field.changed() || clear;
-        if !picker.opened || clear {
+        if !picker.opened
+            || clear
+            || search_hit.clicked()
+            || ui.input(|i| i.modifiers.command && i.key_pressed(Key::F))
+        {
             field.request_focus();
             picker.opened = true;
         }
@@ -135,75 +142,99 @@ impl Gui {
             picker.cursor = picker.cursor.saturating_sub(1);
         }
         let mut choice = None;
-        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            choice = results.get(picker.cursor).map(|r| r.2);
-            if choice.is_none() {
-                field.request_focus();
-            }
-        }
+        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         let list = rect(x - 3., y + 307., w + 8., bounds.height() - 315.);
         let mut child = ui.new_child(UiBuilder::new().id_salt("swap_list").max_rect(list));
         child.set_clip_rect(list);
         child.spacing_mut().scroll = egui::style::ScrollStyle::thin();
         child.spacing_mut().item_spacing.y = 1.;
         if results.is_empty() {
+            let query = search_key(&picker.query);
+            let same =
+                name_rank(&query, &current.name, &current.scientific, &current.id) == Some(0);
             center(
                 &p,
                 list.center_top() + vec2(0., 35.),
-                "No matching plants",
+                if same {
+                    "This is the current plant"
+                } else {
+                    "No matching plants"
+                },
                 13.,
                 MUTED,
                 false,
             );
         }
-        ScrollArea::vertical()
+        let mut scroll = ScrollArea::vertical()
+            .animated(false)
             .auto_shrink([false, false])
-            .show(&mut child, |ui| {
-                for (row, &(_, _, i)) in results.iter().enumerate() {
-                    let r = ui.allocate_space(vec2(ui.available_width() - 3., 54.)).1;
-                    if row == picker.cursor && (reset || up || down) {
-                        ui.scroll_to_rect(r, reset.then_some(Align::TOP));
-                    }
-                    if !ui.is_rect_visible(r) {
-                        continue;
-                    }
-                    let s = &self.catalog.plants[i];
-                    let resp = hit(ui, r, ("replace_with", i));
-                    let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r));
-                    if !picker.keyboard && resp.hovered() {
+            .id_salt("swap_results");
+        if reset {
+            scroll = scroll.vertical_scroll_offset(0.);
+        }
+        scroll.show(&mut child, |ui| {
+            // Resolve pointer selection before painting so only one row is highlighted.
+            let top = ui.cursor().top();
+            let row_height = 54. + ui.spacing().item_spacing.y;
+            if !picker.keyboard && !enter {
+                if let Some(pos) = ui.input(|i| i.pointer.hover_pos())
+                    && list.contains(pos)
+                {
+                    let row = ((pos.y - top) / row_height) as usize;
+                    if row < results.len() {
                         picker.cursor = row;
                     }
-                    let active = row == picker.cursor;
-                    if active {
-                        p.rect_filled(r, 7, TINT);
-                    }
-                    p.image(
-                        self.thumbs[&s.id].id(),
-                        Rect::from_center_size(r.left_center() + vec2(26., 0.), Vec2::splat(48.)),
-                        rect(0., 0., 1., 1.),
-                        WHITE,
-                    );
-                    left(
-                        &p,
-                        r.left_center() + vec2(56., -9.),
-                        &s.name,
-                        13.5,
-                        if active { GREEN } else { INK },
-                        true,
-                    );
-                    left(
-                        &p,
-                        r.left_center() + vec2(56., 9.),
-                        &s.scientific,
-                        11.5,
-                        MUTED,
-                        false,
-                    );
-                    if resp.clicked() {
-                        choice = Some(i);
-                    }
                 }
-            });
+                let y = top + row_height * picker.cursor as f32;
+                if y + 54. <= list.top() || y >= list.bottom() {
+                    picker.cursor = (((list.top() - top) / row_height).ceil() as usize)
+                        .min(results.len().saturating_sub(1));
+                }
+            }
+            for (row, &(_, _, i)) in results.iter().enumerate() {
+                let r = ui.allocate_space(vec2(ui.available_width() - 3., 54.)).1;
+                if row == picker.cursor && (up || down) {
+                    ui.scroll_to_rect(r, None);
+                }
+                if !ui.is_rect_visible(r) {
+                    continue;
+                }
+                let s = &self.catalog.plants[i];
+                let resp = hit(ui, r, ("replace_with", i));
+                let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r));
+                let active = row == picker.cursor;
+                if active {
+                    p.rect_filled(r, 7, TINT);
+                }
+                p.image(
+                    self.thumbs[&s.id].id(),
+                    Rect::from_center_size(r.left_center() + vec2(26., 0.), Vec2::splat(48.)),
+                    rect(0., 0., 1., 1.),
+                    WHITE,
+                );
+                compare::fit_left(
+                    &p,
+                    r.left_center() + vec2(56., -9.),
+                    r.width() - 59.,
+                    &s.name,
+                    13.5,
+                    if active { GREEN } else { INK },
+                    true,
+                );
+                compare::fit_left(
+                    &p,
+                    r.left_center() + vec2(56., 9.),
+                    r.width() - 59.,
+                    &s.scientific,
+                    11.5,
+                    MUTED,
+                    false,
+                );
+                if resp.clicked() {
+                    choice = Some(i);
+                }
+            }
+        });
         let card = rect(x, y + 56., w, 190.);
         p.rect_filled(card, 10, PALE);
         let comparison = results
@@ -226,9 +257,7 @@ impl Gui {
                     rect(0., 0., 1., 1.),
                     WHITE,
                 );
-                let name_size =
-                    ((w * 0.5 - 9.) / (s.name.chars().count() as f32 * 0.54)).clamp(10., 14.);
-                center(&p, at + vec2(0., 116.), &s.name, name_size, INK, true);
+                fitted_name(&p, at + vec2(0., 116.), w * 0.5 - 9., &s.name, false);
                 let (h, d) = s.size(self.year);
                 for (j, m) in [h, d].into_iter().enumerate() {
                     center(
@@ -246,6 +275,12 @@ impl Gui {
         center(&p, mid + vec2(0., 65.), "→", 19., MUTED, true);
         center(&p, mid + vec2(0., 146.), "Height", 11.8, MUTED, false);
         center(&p, mid + vec2(0., 169.), "Spread", 11.8, MUTED, false);
+        if enter {
+            choice = results.get(picker.cursor).map(|r| r.2);
+            if choice.is_none() {
+                field.request_focus();
+            }
+        }
         if let Some(species) = choice {
             field.surrender_focus();
             self.swap_species(species);
@@ -254,4 +289,23 @@ impl Gui {
             self.swap = Some(picker);
         }
     }
+}
+
+#[test]
+fn swap_finds_an_exact_name_before_another_species_genus() {
+    let catalog = Catalog::embedded();
+    let mut picker = Picker {
+        query: "alstroemeria".into(),
+        ..Default::default()
+    };
+    picker.filter(&catalog, catalog.get("quillay").unwrap());
+    assert_eq!(catalog.plants[picker.results[0].2].name, "Alstroemeria");
+    picker.query = "arrayan".into();
+    picker.filter(&catalog, catalog.get("arrayan").unwrap());
+    assert!(
+        picker
+            .results
+            .iter()
+            .all(|&(_, _, i)| catalog.plants[i].id != "arrayan")
+    );
 }
