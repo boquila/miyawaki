@@ -14,7 +14,7 @@ def package(binary, archive):
         raise ValueError(f"Expected a native {APP} binary")
     files = {APP: binary, "README.md": ROOT / "README.md"}
     for pattern in ("data/*.json", "data/scenarios/*.json", "docs/*.md", "docs/review.html",
-                    "assets/*.svg", "assets/screenshots/*.png"):
+                    "scripts/audit_plants.py", "assets/*.svg", "assets/screenshots/*.png"):
         for path in sorted(ROOT.glob(pattern)):
             files[path.relative_to(ROOT).as_posix()] = path
     for folder in sorted((ROOT / "data/plants").iterdir()):

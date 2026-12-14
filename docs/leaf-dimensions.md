@@ -1,6 +1,10 @@
-# Tree leaf dimensions
+# Tree and shrub leaf dimensions
 
-All 34 tree records in [the plant library](../data/plants) have a representative leaf length. Thirty-one have a matching full width. The three blanks in the table are intentional. The figures describe individual leaves, separate from the [ten-year height and crown curves](growth-research.md).
+All 34 tree records in [the plant library](../data/plants) have a representative leaf length. Thirty-one have a matching full width. The three blanks in the table are intentional. The figures describe individual leaves, separate from the [height and crown curves](growth-research.md).
+
+## Shrubs
+
+Nineteen of the 20 shrubs have a documented leaf length. Fourteen also have a full width. Palo rosado still lacks a defensible length. Use the [field audit](plant-audit.md) to find the ranges and sources by filtering for `Shrub` and `growth.leaf_length_cm` or `growth.leaf_width_cm`. In close views, paired dimensions determine the proportions of the blade after removing the petiole. Shrub foliage still scales with crown size for visibility. A single length cannot determine the aspect ratio.
 
 ## Correct a measurement
 
@@ -14,7 +18,7 @@ For example, the published range for frangel gives a length of 6.5 cm and a full
 }
 ```
 
-## Published ranges and catalog inputs
+## Published tree ranges and catalog inputs
 
 Each pair is **length × full width**. The first pair retains the source units. The second uses centimetres. For each dimension independently, take the midpoint of the ordinary range, or use the single reported value. Divide millimetres by ten and multiply inches by 2.54. Inch conversions are rounded to two decimal places. Midpoints are design choices. They need not equal population means or dimensions of a single specimen. Some field guides report the entire leaf without specifying whether the petiole was included. The renderer can shorten blades on short shoots and group leaves in distant crowns.
 

@@ -35,7 +35,7 @@ The close-ups distinguish the [four cream tepals in a tube on avellano](https://
 |---|---|
 | ![Arrayán berries](../assets/screenshots/arrayan.png) | ![Quillay follicles](../assets/screenshots/quillay.png) |
 
-The fruit studies distinguish [dark berries on arrayán](https://cifag.cl/wp-content/uploads/2022/10/ARBOLES_URBANOS_DE_CHILE.pdf#page=222), the [five woody follicles of quillay](https://www.corma.cl/wp-content/uploads/2024/04/Guia-de-Campo-Arboles-de-Santiago-2023-para-PDF-baja-1.pdf#page=82), [red drupes on peumo](https://www.chilebosque.cl/fac/fac_cryptocarya_alba.html) and the [pale fruit of boldo](https://fundacionphilippi.cl/wp-content/uploads/2018/10/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo1.pdf#page=51). The seasons are illustrative. The number of fruits on each branch and their size relative to the leaves are visual choices.
+The fruit studies distinguish [dark berries on arrayán](https://cifag.cl/wp-content/uploads/2022/10/ARBOLES_URBANOS_DE_CHILE.pdf#page=222), the [five woody follicles of quillay](https://www.corma.cl/wp-content/uploads/2024/04/Guia-de-Campo-Arboles-de-Santiago-2023-para-PDF-baja-1.pdf#page=82), [red drupes on peumo](https://www.chilebosque.cl/fac/fac_cryptocarya_alba.html) and the [pale fruit of boldo](https://fundacionphilippi.cl/wp-content/uploads/2018/10/guia-de-campo_plantas-silvestres-comestibles-y-medicinales-de-chile-y-otras-partes-del-mundo1.pdf#page=51). Seasonal windows use regional accounts where available. See the [catalog audit](plant-audit.md) for conflicts and assumptions. The number of fruits on each branch and their size relative to the leaves are visual choices.
 
 ### Four fruit forms to compare
 
@@ -43,7 +43,7 @@ The fruit studies distinguish [dark berries on arrayán](https://cifag.cl/wp-con
 |---|---|
 | ![Espino with thick, dark pods](../assets/screenshots/espino-pods.png) | ![Notro with a single follicle at year 12](../assets/screenshots/notro.png) |
 
-Open **Specimen study** at year 10. The park and specimen views use the same [fruit parameters](plants.md). The seasonal bins indicate when a trait can occur within that season. Local timing varies, and the aspect ratios and colors are illustrative.
+Open **Specimen study** at year 10. The park and specimen views use the same [fruit parameters](plants.md). The seasonal bins indicate when a trait can occur within that season. Local timing varies. Some proportions use published dimensions. The per-plant evidence records identify those calculations. Colors are illustrative.
 
 | Tree | What to look for |
 |---|---|
@@ -60,7 +60,7 @@ The upper row shows arrayán, quillay, peumo and boldo. The lower row shows coig
 
 - [Arrayán](https://www.chilebosque.cl/fac/fac_luma_apiculata.html) has peeling cinnamon bark, light exposed areas and brown side twigs. Its multiple stems spread near the ground. [Quillay](https://www.corma.cl/wp-content/uploads/2024/04/Guia-de-Campo-Arboles-de-Santiago-2023-para-PDF-baja-1.pdf#page=82) carries a spreading crown on a more upright grey trunk.
 - [Peumo](https://www.corma.cl/wp-content/uploads/2024/04/Guia-de-Campo-Arboles-de-Santiago-2023-para-PDF-baja-1.pdf#page=69) has ascending primary branches and somewhat drooping secondary branches. The lighter undersides of [slightly wavy blades](https://expedientes.mma.gob.cl/storage/2025/05/30/expedientes/pdf/doc_6_20250530141839.pdf#page=243) show through dark foliage. [Boldo](https://www.chilebosque.cl/fac/fac_peumus_boldus.html) keeps more low branches and carries blunt, paired leaves with rolled edges.
-- [Coigüe](https://chilebosque.cl/fac/fac_nothofagus_dombeyi.html) has strong horizontal branches. [Lenga](https://www.chilebosque.cl/fac/fac_nothofagus_pumilio.html) has thick ascending branches and rounded pairs of teeth. [Roble](https://www.chilebosque.cl/fac/fac_nothofagus_obliqua.html) has a pale smooth juvenile trunk and asymmetric leaves with irregular double teeth. The park models young trees, so the bark stays pale through year ten. Ñirre has a more sinuous leader.
+- [Coigüe](https://chilebosque.cl/fac/fac_nothofagus_dombeyi.html) has strong horizontal branches. [Lenga](https://www.chilebosque.cl/fac/fac_nothofagus_pumilio.html) has thick ascending branches and rounded pairs of teeth. [Roble](https://www.chilebosque.cl/fac/fac_nothofagus_obliqua.html) has a pale smooth juvenile trunk and asymmetric leaves with irregular double teeth. The park models young trees, so the bark stays pale through year twenty. Ñirre has a more sinuous leader.
 
 The [architecture controls](architecture.md) express these descriptions. The numeric amounts of branch curvature, foliage depth, bark contrast and droop are art direction. The sources establish qualitative traits and do not calibrate those coefficients.
 
