@@ -44,11 +44,16 @@ impl Gui {
         let p = ui.painter().with_clip_rect(r);
         let site = self.park.site;
         let was_planning = self.planner.active;
+        let was_ground = self.ground.active;
         if (self.planner.active || self.ground.active) && self.planner.fit {
             self.fit_view(r);
             self.planner.fit = false;
         }
-        if response.clicked() || response.drag_started() || ui.input(|i| i.key_pressed(Key::I)) {
+        if response.clicked()
+            || response.secondary_clicked()
+            || response.drag_started()
+            || ui.input(|i| i.key_pressed(Key::I))
+        {
             self.build_scene(r);
         }
         let cursor = response.hover_pos();
@@ -112,9 +117,14 @@ impl Gui {
                 self.person.tilt = (self.person.tilt + delta.y * 0.005).clamp(-1.45, 1.45);
             }
         } else {
-            if (!self.planner.active && !self.ground.active || self.care.open)
-                && response.secondary_clicked()
-            {
+            let editing = !self.planner.active && !self.ground.active && !self.care.open;
+            let quick_edit = editing
+                && !measuring
+                && self.scale.ruler.is_none()
+                && self.brush.is_none()
+                && self.swap.is_none()
+                && response.secondary_clicked();
+            if (editing || self.care.open) && response.secondary_clicked() && !quick_edit {
                 self.cancel();
             }
             if let Some(pos) = cursor {
@@ -125,10 +135,7 @@ impl Gui {
                         (self.god.zoom * (scroll * 0.003).exp()).clamp(0.55 / site.scale(), 9.);
                     self.pan(world - self.god.ground(r, pos));
                 }
-                if !measuring
-                    && (!self.planner.active && !self.ground.active || self.care.open)
-                    && response.clicked()
-                {
+                if !measuring && (editing || self.care.open) && (response.clicked() || quick_edit) {
                     self.scale.ruler = None;
                     let at = self.god.ground(r, pos);
                     if let Some(id) = self.brush.clone() {
@@ -142,17 +149,32 @@ impl Gui {
                             }
                         }
                     } else {
-                        let pick = self.scene.pick(
-                            &self.park,
-                            &self.catalog,
-                            self.god.pick_tolerance(r),
-                            self.god.ray(r, pos),
-                        );
+                        let pick = self.pick_at(r, pos);
                         self.swap = None;
                         self.selected = pick.filter(|&i| i < self.park.items.len());
                         self.selected_stem = pick
                             .and_then(|k| k.checked_sub(self.park.items.len()))
                             .map(|i| self.scene.generated[i]);
+                        if quick_edit {
+                            if self.selection_species().is_some() {
+                                self.open_swap(ui.ctx());
+                            } else if pick.is_none() {
+                                let point = [at.x, at.z];
+                                if let Some(i) = self.surface_at(point, 0.) {
+                                    self.open_ground();
+                                    self.ground.selected = Some(i);
+                                } else if let Some(i) = self
+                                    .park
+                                    .patches
+                                    .iter()
+                                    .rposition(|b| crate::planting::contains(&b.points, point))
+                                {
+                                    self.open_planner();
+                                    self.choose_patch(Some(i));
+                                }
+                                ui.ctx().request_repaint();
+                            }
+                        }
                     }
                 }
             }
@@ -162,23 +184,22 @@ impl Gui {
                 }
                 self.planner_input(ui, r, &response);
             }
-            if !measuring
-                && !self.care.open
+            let copy = ui.input(|i| i.modifiers.command);
+            if editing
+                && !measuring
+                && self.brush.is_none()
                 && self.swap.is_none()
                 && self.scale.ruler.is_none()
                 && response.drag_started_by(PointerButton::Primary)
                 && !shift
-                && let Some(i) = self.selected
+                && (copy || self.selected.is_some())
                 && let Some(pos) = ui.input(|i| i.pointer.press_origin())
-                && self.scene.pick(
-                    &self.park,
-                    &self.catalog,
-                    self.god.pick_tolerance(r),
-                    self.god.ray(r, pos),
-                ) == Some(i)
+                && let Some(i) = self.pick_at(r, pos)
+                && (copy || Some(i) == self.selected)
             {
-                self.moving = Some(self.park.items[i].center() - self.god.ground(r, pos));
                 self.edit();
+                let i = if copy { self.copy_at(i) } else { i };
+                self.moving = Some(self.park.items[i].center() - self.god.ground(r, pos));
             }
             if response.dragged()
                 && let Some(pos) = response.interact_pointer_pos()
@@ -308,7 +329,8 @@ impl Gui {
         if self.planner.active && !self.care.open {
             self.draw_patches(ui, r, cursor);
         }
-        if self.ground.active && !self.care.open {
+        // A right-click that opened this tool must not also remove a corner.
+        if was_ground && self.ground.active && !self.care.open {
             self.ground_map(ui, r, &response);
         }
         self.overlay(ui, r, camera, comparison);
@@ -409,21 +431,39 @@ impl Gui {
                     rect(0., 0., 1., 1.),
                     WHITE,
                 );
-                left(&p, at + vec2(72., -21.), &species.name, 15., INK, true);
-                left(
+                let width = bounds.width() - 81.;
+                compare::fit_left(
+                    &p,
+                    at + vec2(72., -21.),
+                    width,
+                    &species.name,
+                    15.,
+                    INK,
+                    true,
+                );
+                compare::fit_left(
                     &p,
                     at + vec2(72., 0.),
+                    width,
                     &species.scientific,
                     12.5,
                     MUTED,
                     false,
                 );
-                left(
+                compare::fit_left(
                     &p,
                     at + vec2(72., 20.),
-                    format!(
-                        "{}   ·   I to study",
-                        species.status(self.season, self.year)
+                    width,
+                    &format!(
+                        "{}  ·  {}",
+                        species.status(self.season, self.year),
+                        if self.walking {
+                            "Click to study"
+                        } else if self.planner.active || self.care.open || self.swap.is_some() {
+                            "I to study"
+                        } else {
+                            "Right-click to swap"
+                        }
                     ),
                     12.,
                     GREEN,
@@ -434,6 +474,38 @@ impl Gui {
         if self.dirty {
             ui.ctx().request_repaint();
         }
+    }
+
+    fn pick_at(&self, r: Rect, pos: Pos2) -> Option<usize> {
+        self.scene.pick(
+            &self.park,
+            &self.catalog,
+            self.god.pick_tolerance(r),
+            self.god.ray(r, pos),
+        )
+    }
+
+    // A copy becomes a new placement, even when taken from a generated patch.
+    // Keep the original rotation and let Park assign a new variation seed.
+    fn copy_at(&mut self, i: usize) -> usize {
+        let (id, x, z, yaw) = if let Some(item) = self.park.items.get(i) {
+            (item.id.clone(), item.x, item.z, item.yaw)
+        } else {
+            let stem = self.scene.generated[i - self.park.items.len()];
+            let id = self.catalog.plants[stem.species].id.clone();
+            (id, stem.at[0], stem.at[1], stem.yaw())
+        };
+        let index = self.park.items.len();
+        self.park.add(&id, x, z, yaw);
+        self.clear_stem();
+        self.selected = Some(index);
+        index
+    }
+
+    fn open_swap(&mut self, ctx: &Context) {
+        self.swap = Some(swap::Picker::default());
+        self.playing = false;
+        ctx.request_repaint();
     }
 
     pub(super) fn selection_center(&self) -> Option<Vec3> {
@@ -718,15 +790,18 @@ impl Gui {
                 "Click a patch to edit   ·   Drag to pan   ·   Double-click to visit"
             }
         } else if self.selected_stem.is_some() {
-            "Swap a single plant    ·    Edit patch to change the mix"
+            "Ctrl-drag to copy one plant    ·    Edit patch to change the mix"
         } else if self.selected.is_some() {
-            "Drag to move    ·    R to rotate    ·    Ctrl+D to copy"
+            "Drag to move    ·    Ctrl-drag to copy    ·    R to rotate"
         } else if self.scale.dimensions {
             "Alt-click two points to measure   ·   Esc clears the ruler"
-        } else if self.park.items.is_empty() && self.park.patches.is_empty() {
+        } else if self.park.items.is_empty()
+            && self.park.patches.is_empty()
+            && self.park.surfaces.is_empty()
+        {
             "Choose a plant on the left, then click the ground"
         } else {
-            "Click to select   ·   Drag to orbit   ·   Right drag to pan   ·   Scroll to zoom"
+            "Click to select  ·  Right-click to edit  ·  Drag to orbit  ·  Right-drag to pan"
         };
         if (self.selected.is_some() || self.selected_stem.is_some())
             && r.height() < 470.
@@ -735,7 +810,7 @@ impl Gui {
             return;
         }
         if self.walking || self.planner.active || self.god.zoom * self.park.site.scale() > 1.15 {
-            let bg = Rect::from_center_size(pos, vec2(424., 34.));
+            let bg = Rect::from_center_size(pos, vec2(478., 34.));
             p.rect_filled(bg, 17, Color32::from_black_alpha(150));
             center(p, pos, hint, 13., WHITE, true);
         } else {
@@ -930,8 +1005,9 @@ impl Gui {
             center(p, button.center(), "Compare", 13., GREEN, true);
             compare = resp.clicked();
             let swap = rect(x + 119., y + 229., 112., 30.);
-            let resp = hit(ui, swap, "swap_selected")
-                .on_hover_text("Change just this plant and keep its location");
+            let resp = hit(ui, swap, "swap_selected").on_hover_text(
+                "Change just this plant. You can also right-click a plant on the map.",
+            );
             p.rect_filled(swap, 7, if resp.hovered() { INK } else { GREEN });
             center(
                 p,
@@ -943,9 +1019,7 @@ impl Gui {
             );
             icon(p, swap.right_center() - vec2(16., 0.), Icon::Down, WHITE);
             if resp.clicked() {
-                self.swap = Some(swap::Picker::default());
-                self.playing = false;
-                ui.ctx().request_repaint();
+                self.open_swap(ui.ctx());
             }
         }
         if let Some(year) = scrub {

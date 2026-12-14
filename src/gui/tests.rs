@@ -167,7 +167,7 @@ fn patch_drawing_rules_history_and_study() {
         original.patches[0].recipe.density
     );
     assert_eq!(undo + 1, t.gui.history.undo.len());
-    t.click(65., 412.);
+    t.click(31., 412.);
     assert!(t.gui.study.is_some());
     t.click(325., 35.);
     assert!(t.gui.study.as_ref().unwrap().blind);
@@ -549,9 +549,9 @@ fn annual_water_clicks_and_depth_drags_are_undoable() {
     let sizes = |g: &Gui| g.catalog.get("arrayan").unwrap().height_m;
     let h = sizes(&t.gui);
     t.click(243., 247.);
-    assert_eq!(t.gui.care.summer, 9);
+    assert_eq!(t.gui.year, 10.);
     t.click(76., 247.);
-    assert_eq!(t.gui.care.summer, 2);
+    assert_eq!(t.gui.year, 3.);
     t.click(192., 368.);
     let watered = sizes(&t.gui);
     assert_eq!(watered[2], h[2]);
@@ -1171,7 +1171,14 @@ fn year_twenty_irrigation_and_timeline_survive_reopening() {
     t.click(165., 302.);
     t.click(225., 269.);
     t.click(243., 277.);
-    assert_eq!(t.gui.care.summer, 19);
+    assert_eq!(t.gui.year, 20.);
+    t.click(687., 712.);
+    assert_eq!(t.gui.year, 8.);
+    t.click(190., 334.);
+    let summers = t.gui.park.care.schedule.unwrap();
+    assert!(summers[7].dry && !summers[19].dry);
+    t.gui.step(false);
+    t.click(976., 712.);
     t.click(190., 334.);
     let sizes = |g: &Gui| g.catalog.get("arrayan").unwrap().height_m;
     let dry = sizes(&t.gui);
@@ -1211,4 +1218,159 @@ fn overview_follows_mature_trees_until_the_designer_zooms() {
     t.click(976., 712.);
     assert_eq!(t.gui.god.zoom, 2.);
     assert_eq!(t.gui.god.focus, initial.focus);
+}
+
+impl Harness {
+    fn right_drag(&mut self, from: Pos2, to: Pos2) {
+        for (pos, pressed) in [(from, true), (to, false)] {
+            self.frame(vec![Event::PointerMoved(pos)]);
+            self.frame(vec![Event::PointerButton {
+                pos,
+                button: PointerButton::Secondary,
+                pressed,
+                modifiers: self.modifiers,
+            }]);
+        }
+        self.frame(vec![]);
+    }
+
+    fn copy_drag(&mut self, from: Pos2, to: Pos2) {
+        self.modifiers = Modifiers::COMMAND;
+        self.pointer(from.x, from.y, true);
+        self.frame(vec![Event::PointerMoved(to)]);
+        self.pointer(to.x, to.y, false);
+        self.modifiers = Modifiers::NONE;
+        self.frame(vec![]);
+    }
+}
+
+#[test]
+fn map_shortcuts_swap_in_two_clicks_and_preserve_cancel_and_pan() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("quillay", 0., 0., 1.24);
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    let pos = pos2(650., 360.);
+    t.click(65., 267.);
+    t.right_drag(pos, pos);
+    assert!(t.gui.brush.is_none() && t.gui.swap.is_none());
+    t.right_drag(pos, pos);
+    assert!(t.gui.swap.is_some());
+    assert_eq!(t.gui.park, park);
+    t.click(112., 398.);
+    assert_eq!(t.gui.park.items[0].id, "arrayan");
+    t.gui.step(false);
+    assert_eq!(t.gui.park, park);
+    let focus = t.gui.god.focus;
+    t.right_drag(pos, pos + vec2(90., 20.));
+    assert!(t.gui.swap.is_none());
+    assert_ne!(t.gui.god.focus, focus);
+}
+
+#[test]
+fn map_shortcuts_copy_in_one_drag_without_changing_original_or_camera() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("quillay", 0., 0., 1.24);
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    let yaw = t.gui.god.yaw;
+    t.copy_drag(pos2(650., 360.), pos2(735., 400.));
+    assert_eq!(t.gui.god.yaw, yaw);
+    assert_eq!(t.gui.selected, Some(1));
+    assert_eq!(t.gui.park.items.len(), 2);
+    let copy = &t.gui.park.items[1];
+    assert_eq!(copy.id, "quillay");
+    assert_eq!(copy.yaw, 1.24);
+    assert_ne!(copy.center(), park.items[0].center());
+    assert_eq!(t.gui.park.items[0], park.items[0]);
+    t.gui.step(false);
+    assert_eq!(t.gui.park, park);
+}
+
+#[test]
+fn map_shortcuts_copy_a_patch_plant_as_an_independent_placement() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.patches.push(Patch {
+        prior_spacing: None,
+        swaps: vec![],
+        seed: 123,
+        points: crate::planting::rectangle([-5., -4.], [5., 4.]),
+        recipe: Recipe {
+            name: "Grove".into(),
+            mix: vec![("quillay".into(), 1)],
+            density: 0.1,
+            cluster_m: 0.,
+        },
+    });
+    t.gui.replace(park.clone());
+    t.gui.set_year(0.);
+    t.frame(vec![]);
+    let stem = t.gui.plan.plants[0];
+    let r = rect(276., 66., 748., 606.);
+    let pos = t.gui.god.screen(r, glam::vec3(stem.at[0], 0., stem.at[1])) - vec2(0., 3.);
+    t.right_drag(pos, pos);
+    assert!(t.gui.swap.is_some());
+    assert_eq!(t.gui.selected_stem, Some(stem));
+    t.click(207., 94.);
+    t.copy_drag(pos, pos + vec2(-50., 30.));
+    assert_eq!(t.gui.selected, Some(0));
+    assert!(t.gui.selected_stem.is_none());
+    assert_eq!(t.gui.park.patches, park.patches);
+    assert_eq!(t.gui.park.items[0].id, "quillay");
+    assert_eq!(t.gui.park.items[0].yaw, stem.yaw());
+    t.gui.step(false);
+    assert_eq!(t.gui.park, park);
+}
+
+#[test]
+fn map_shortcuts_select_visible_boardwalk_pond_or_patch_without_editing() {
+    use crate::terrain::garden::{Kind, Surface};
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.surfaces = vec![
+        Surface {
+            kind: Kind::Timber,
+            points: vec![[-5., 0.], [0., 0.], [5., 0.]],
+            width: 1.5,
+            closed: false,
+            smooth: false,
+        },
+        Surface {
+            kind: Kind::Water,
+            points: crate::planting::rectangle([-4., -4.], [4., 4.]),
+            width: 2.,
+            closed: true,
+            smooth: false,
+        },
+    ];
+    park.patches.push(Patch {
+        prior_spacing: None,
+        swaps: vec![],
+        seed: 42,
+        points: park.site.corners(),
+        recipe: Recipe {
+            name: "Clearing".into(),
+            mix: vec![],
+            density: 0.,
+            cluster_m: 0.,
+        },
+    });
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    let r = rect(276., 66., 748., 606.);
+    let camera = t.gui.god;
+    for (x, z, expected) in [(0., 0., Some(0)), (0., 2.5, Some(1)), (7., 0., None)] {
+        let pos = camera.screen(r, glam::vec3(x, 0., z));
+        t.right_drag(pos, pos);
+        assert_eq!(t.gui.ground.selected, expected);
+        assert_eq!(t.gui.ground.active, expected.is_some());
+        assert_eq!(t.gui.planner.selected, expected.is_none().then_some(0));
+        assert_eq!(t.gui.park, park);
+        t.click(244., 94.);
+        assert!(!t.gui.ground.active && !t.gui.planner.active);
+        assert_eq!(t.gui.god.tilt, camera.tilt);
+    }
 }

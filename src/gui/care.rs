@@ -5,6 +5,26 @@ use crate::{
 };
 use std::sync::Weak;
 
+#[test]
+fn a_summer_click_previews_the_year_without_changing_the_plan() {
+    let mut t = super::tests::Harness::new();
+    t.gui.set_year(8.);
+    t.click(399., 738.);
+    t.click(225., 269.);
+    assert_eq!(t.gui.year, 8.);
+    let original = t.gui.park.clone();
+    let steps = t.gui.history.undo.len();
+    t.click(243., 277.);
+    assert_eq!(t.gui.year, 20.);
+    t.gui.set_year(4.);
+    t.gui.playing = true;
+    t.click(243., 277.);
+    assert!(!t.gui.playing);
+    assert_eq!(t.gui.year, 20.);
+    assert_eq!(t.gui.park, original);
+    assert_eq!(t.gui.history.undo.len(), steps);
+}
+
 const BLUE: Color32 = Color32::from_rgb(0, 104, 151);
 const SKY: Color32 = Color32::from_rgb(219, 244, 253);
 
@@ -19,7 +39,6 @@ pub(super) struct Panel {
     ghost: Option<(Weak<Scene>, Arc<Vec<Vertex>>)>,
     pub tab: Tab,
     evidence_origin: Tab,
-    pub summer: usize,
     dragging: bool,
     counts: Vec<usize>,
 }
@@ -47,7 +66,6 @@ impl Panel {
             ghost: None,
             tab: Tab::Plan,
             evidence_origin: Tab::Plan,
-            summer: 2,
             dragging: false,
             counts: Vec::new(),
         }
@@ -415,7 +433,9 @@ impl Gui {
             child.spacing_mut().item_spacing = vec2(4., 6.);
             child.style_mut().visuals.widgets.inactive.weak_bg_fill = PALE;
             child.style_mut().visuals.widgets.hovered.weak_bg_fill = TINT;
-            let mut index = self.care.summer;
+            // Both the main timeline and year buttons edit the displayed
+            // growing season. At planting the first summer is still ahead.
+            let mut index = (self.year.ceil() as usize).saturating_sub(1);
             ScrollArea::vertical()
                 .id_salt(("care_scroll", page, self.park.prior_care.is_some()))
                 .auto_shrink([false, false])
@@ -438,7 +458,6 @@ impl Gui {
                         Tab::Plan => unreachable!(),
                     }
                 });
-            self.care.summer = index;
         }
         let (action, hovered) = (edit.action, edit.hovered);
         if action == Action::Export {
@@ -490,6 +509,9 @@ impl Gui {
             }
         }
         if next_page != page {
+            if next_page == Tab::Water {
+                self.playing = false;
+            }
             self.care.tab = next_page;
             self.care.preview(None);
             ui.ctx().request_repaint();
@@ -501,6 +523,11 @@ impl Gui {
     }
 
     fn care_action(&mut self, ctx: &Context, action: Action) {
+        if let Action::ViewSummer(index) = action {
+            self.playing = false;
+            self.set_year((index + 1) as f32);
+            return;
+        }
         if let Action::Pricing(p, dragging) = action {
             if !self.care.dragging {
                 self.history.record(&self.park);
@@ -510,6 +537,7 @@ impl Gui {
             return;
         }
         if let Action::Care(c, dragging) = action {
+            self.playing = false;
             if let Err(e) = c.validate(self.park.site.area()) {
                 self.notify(ctx, e);
                 return;
@@ -540,7 +568,7 @@ impl Gui {
         let mut next = self.park.clone();
         match action {
             Action::None | Action::Export | Action::Pricing(..) => return,
-            Action::Care(..) => unreachable!(),
+            Action::Care(..) | Action::ViewSummer(_) => unreachable!(),
             Action::Reset => {
                 next.finish_method(true);
                 next.care = Care {

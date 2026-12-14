@@ -14,7 +14,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn height(self) -> f32 {
+    pub(crate) fn height(self) -> f32 {
         match self {
             Self::Water => 0.006,
             Self::Gravel => 0.012,

@@ -48,12 +48,25 @@ fn control(ui: &mut Ui, r: Rect, id: &str) -> Ui {
 
 // Keep search in place while scrolling a long catalog. Only a choice (or a
 // click outside the popup) should dismiss it, never a click in the text field.
-fn add_species(ui: &mut Ui, catalog: &Catalog, recipe: &mut Recipe, filter: &mut Option<String>) {
-    let button = ui.add_sized([94., 28.], Button::new("+  Add"));
-    let opened = Popup::menu(&button)
+fn choose_species(
+    button: &Response,
+    catalog: &Catalog,
+    thumbs: &HashMap<String, TextureHandle>,
+    recipe: &Recipe,
+    replace: Option<&Species>,
+    filter: &mut Option<String>,
+) -> Option<String> {
+    if button.clicked() {
+        *filter = None;
+    }
+    let mut choice = None;
+    Popup::menu(button)
         .width(320.)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
+            if let Some(s) = replace {
+                ui.strong(format!("Replace {} in this mix", s.name));
+            }
             let first_frame = filter.is_none();
             let term = filter.get_or_insert_default();
             let search = ui.add(
@@ -73,19 +86,21 @@ fn add_species(ui: &mut Ui, catalog: &Catalog, recipe: &mut Recipe, filter: &mut
                 .iter()
                 .enumerate()
                 .filter_map(|(i, s)| {
+                    if replace.is_some() && recipe.mix.iter().any(|(id, _)| id == &s.id) {
+                        return None;
+                    }
                     if query.is_empty() {
-                        Some((0, i))
+                        Some((u8::from(replace.is_some_and(|old| old.group != s.group)), i))
                     } else {
                         name_rank(&query, &s.name, &s.scientific, &s.id).map(|rank| (rank, i))
                     }
                 })
                 .collect();
-            if !query.is_empty() {
+            if !query.is_empty() || replace.is_some() {
                 matches.sort_unstable();
             }
             let mut first_available = true;
             let mut group = None;
-            let mut choice = None;
             let mut list = ScrollArea::vertical().max_height(207.);
             if search.changed() || first_frame {
                 list = list.vertical_scroll_offset(0.);
@@ -107,11 +122,15 @@ fn add_species(ui: &mut Ui, catalog: &Catalog, recipe: &mut Recipe, filter: &mut
                             !exists,
                             Button::selectable(
                                 !query.is_empty() && !exists && first_available,
-                                format!("{}   ·   {}", s.name, s.scientific),
-                            ),
+                                (
+                                    Image::new((thumbs[&s.id].id(), Vec2::splat(25.))),
+                                    format!("{}   ·   {}", s.name, s.scientific),
+                                ),
+                            )
+                            .min_size(vec2(ui.available_width(), 31.)),
                         )
                         .on_disabled_hover_text("Already in this mix");
-                    if row.clicked() || (enter && !exists && first_available) {
+                    if row.clicked() || (enter && !query.is_empty() && !exists && first_available) {
                         choice = Some(s.id.clone());
                     }
                     first_available &= exists;
@@ -122,20 +141,14 @@ fn add_species(ui: &mut Ui, catalog: &Catalog, recipe: &mut Recipe, filter: &mut
                     ui.label("All matches are already in this mix.");
                 }
             });
-            if let Some(id) = choice {
-                recipe.mix.insert(0, (id, 10));
-                if recipe.density == 0. {
-                    recipe.density = 0.1;
-                }
+            if choice.is_some() {
                 search.surrender_focus();
                 ui.close();
             } else if enter {
                 search.request_focus();
             }
         });
-    if opened.is_none() {
-        *filter = None;
-    }
+    choice
 }
 impl Gui {
     fn csv(&mut self, ctx: &Context, positions: bool) {
@@ -168,12 +181,6 @@ impl Gui {
         let y = r.top();
         let w = r.width() - 34.;
         let ctx = ui.ctx().clone();
-        let view = rect(
-            r.right(),
-            66.,
-            ui.max_rect().right() - r.right(),
-            r.height() - 96.,
-        );
         p.line_segment([r.right_top(), r.right_bottom()], Stroke::new(1., LINE));
         left(&p, pos2(x, y + 29.), "Patch planner", 20., INK, true);
         if tool(
@@ -222,7 +229,7 @@ impl Gui {
         };
         let mut row = control(ui, rect(x, y + 94., w, 32.), "layers");
         ComboBox::from_id_salt("patches")
-            .width(w - 78.)
+            .width(if selected.is_some() { w - 39. } else { w })
             .truncate()
             .selected_text(
                 selected
@@ -240,15 +247,6 @@ impl Gui {
         }
         if selected != self.planner.selected {
             self.choose_patch(selected);
-        }
-        if tool(
-            ui,
-            rect(x + w - 73., y + 94., 32., 32.),
-            Icon::Fit,
-            "North-up plan",
-            false,
-        ) {
-            self.fit_view(view);
         }
         if selected.is_some()
             && tool(
@@ -452,12 +450,20 @@ impl Gui {
         );
         let mut row = control(ui, picker, "species");
         let previous_count = recipe.mix.len();
-        add_species(
-            &mut row,
+        let add = row.add_sized([94., 28.], Button::new("+  Add"));
+        if let Some(id) = choose_species(
+            &add,
             &self.catalog,
-            &mut recipe,
+            &self.thumbs,
+            &recipe,
+            None,
             &mut self.planner.species_filter,
-        );
+        ) {
+            recipe.mix.insert(0, (id, 10));
+            if recipe.density == 0. {
+                recipe.density = 0.1;
+            }
+        }
         let sum = recipe.mix.iter().map(|(_, v)| *v as f32).sum::<f32>();
         let mut start = x;
         for (id, v) in &recipe.mix {
@@ -512,17 +518,20 @@ impl Gui {
                     WHITE,
                 );
                 let extra = if *weight >= 1_000 { 14. } else { 0. };
-                let name = p.with_clip_rect(p.clip_rect().intersect(rect(
-                    x + 34.,
-                    r.top(),
-                    w - 142. - extra,
-                    34.,
-                )));
+                let name = rect(x + 31., r.top() + 2., w - 138. - extra, 30.);
+                let swap = hit(ui, name, ("replace", j, id.as_str()));
+                let tint = if swap.hovered() || Popup::menu(&swap).is_open() {
+                    p.rect_filled(name, 6, TINT);
+                    GREEN
+                } else {
+                    INK
+                };
                 let font = FontId::new(13., FontFamily::Name("strong".into()));
-                let mut job = egui::text::LayoutJob::simple_singleline(s.name.clone(), font, INK);
-                job.wrap = egui::text::TextWrapping::truncate_at_width(w - 144. - extra);
-                let text = name.layout_job(job);
-                name.galley(at + vec2(35., -text.size().y * 0.5), text, INK);
+                let mut job = egui::text::LayoutJob::simple_singleline(s.name.clone(), font, tint);
+                job.wrap = egui::text::TextWrapping::truncate_at_width(name.width() - 20.);
+                let text = p.layout_job(job);
+                p.galley(at + vec2(35., -text.size().y * 0.5), text, tint);
+                icon(&p, name.right_center() - vec2(8., 0.), Icon::Down, MUTED);
                 let count = selected.map(|i| {
                     self.plan.counts[i][self
                         .catalog
@@ -533,7 +542,7 @@ impl Gui {
                 });
                 let inspect = ui
                     .interact(
-                        rect(x, r.top(), w - 100. - extra, 34.),
+                        rect(x, r.top(), 30., 34.),
                         ui.scope_id().with(("species", j)),
                         Sense::click(),
                     )
@@ -549,6 +558,25 @@ impl Gui {
                 if inspect.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                     self.study = Some(study::Study::new(id, 87));
                     self.playing = false;
+                }
+                let swap = swap.on_hover_text(format!(
+                    "{}  ·  {}\n{}Replace in this mix and keep the same weight.",
+                    s.name,
+                    s.scientific,
+                    count.map_or_else(String::new, |n| format!(
+                        "{} plants in this patch\n",
+                        quantity(n)
+                    )),
+                ));
+                if let Some(next) = choose_species(
+                    &swap,
+                    &self.catalog,
+                    &self.thumbs,
+                    &original,
+                    Some(s),
+                    &mut self.planner.species_filter,
+                ) {
+                    *id = next;
                 }
                 let share = 100. * (*weight as f32) / sum;
                 super::super::style::label(
@@ -583,6 +611,9 @@ impl Gui {
                 }
             }
         });
+        if !Popup::is_any_open(&ctx) {
+            self.planner.species_filter = None;
+        }
         if let Some(j) = remove {
             recipe.mix.remove(j);
         }

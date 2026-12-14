@@ -304,7 +304,7 @@ impl Gui {
                     ),
                     (
                         "Edit",
-                        "Click an item, then drag to move it. R rotates, Ctrl+D copies and Delete removes it.",
+                        "Select and drag to move. Ctrl-drag a plant or bench to copy it. R rotates and Delete removes it.",
                     ),
                     (
                         "Look around",
@@ -322,6 +322,10 @@ impl Gui {
                     (
                         "Plant an area",
                         "Choose a mix and click Draw patch. Drag a rectangle or click corners and press Enter.",
+                    ),
+                    (
+                        "Change a species",
+                        "Click a name to replace it throughout the mix. Click its picture to study it.",
                     ),
                     (
                         "Correct a corner",
@@ -364,7 +368,7 @@ impl Gui {
                 &[
                     (
                         "Swap one plant",
-                        "Select it and click Swap plant. Hover a replacement to compare sizes, then click to apply it.",
+                        "Right-click a plant or select it and click Swap plant. Hover to compare sizes and click a replacement.",
                     ),
                     (
                         "Compare two",

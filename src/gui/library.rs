@@ -408,17 +408,8 @@ impl Gui {
                     let at = card.right_top() + vec2(-15., 15.);
                     p.circle_filled(at, 10., GREEN);
                     center(p, at, if idx == 0 { "A" } else { "B" }, 11.5, WHITE, true);
-                } else {
-                    icon(
-                        p,
-                        card.right_top() + vec2(-14., 14.),
-                        Icon::Plus,
-                        if response.hovered() || active {
-                            GREEN
-                        } else {
-                            Color32::from_rgb(132, 153, 140)
-                        },
-                    );
+                } else if !active && (response.hovered() || target && keys) {
+                    icon(p, card.right_top() + vec2(-14., 14.), Icon::Plus, GREEN);
                 }
                 fitted_name(
                     p,
@@ -491,8 +482,9 @@ impl Gui {
             w - footer.width() - 6.,
             32.,
         );
-        let response =
-            hit(ui, paths, "edit_paths").on_hover_text("Draw and edit paths, boardwalks and ponds");
+        let response = hit(ui, paths, "edit_paths").on_hover_text(
+            "Draw paths and ponds. Right-click a path or pond in the park to edit it directly.",
+        );
         p.rect_filled(paths, 8, if response.hovered() { TINT } else { PALE });
         center(&p, paths.center(), "Paths & ponds", 13.6, GREEN, true);
         if response.clicked() {
@@ -500,7 +492,7 @@ impl Gui {
             return;
         }
         let open = rect(x, r.bottom() - 91., w, 39.);
-        let resp = hit(ui, open, "planner").on_hover_text("Draw areas and edit planting rules");
+        let resp = hit(ui, open, "planner").on_hover_text("Draw areas and edit planting rules. Right-click open ground in a patch to edit it directly.");
         p.rect_filled(open, 9, if resp.hovered() { INK } else { GREEN });
         icon(&p, open.left_center() + vec2(23., 0.), Icon::Patch, WHITE);
         left(

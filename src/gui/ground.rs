@@ -158,11 +158,21 @@ impl Gui {
     fn ground_pick(&self, r: Rect, pos: Pos2) -> Option<usize> {
         let at = self.god.ground(r, pos);
         let delta = at.distance(self.god.ground(r, pos + vec2(8., 0.)));
-        let hit = |s: &Surface| touches(s, [at.x, at.z], delta);
         self.ground
             .selected
-            .filter(|&i| hit(&self.park.surfaces[i]))
-            .or_else(|| self.park.surfaces.iter().rposition(hit))
+            .filter(|&i| touches(&self.park.surfaces[i], [at.x, at.z], delta))
+            .or_else(|| self.surface_at([at.x, at.z], delta))
+    }
+
+    // At crossings, pick what the designer sees, e.g. a boardwalk over water.
+    pub(super) fn surface_at(&self, at: Point, tolerance: f32) -> Option<usize> {
+        self.park
+            .surfaces
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| touches(s, at, tolerance))
+            .max_by(|(_, a), (_, b)| a.kind.height().total_cmp(&b.kind.height()))
+            .map(|(i, _)| i)
     }
 
     fn ground_input(&mut self, ui: &Ui, r: Rect, resp: &Response) {

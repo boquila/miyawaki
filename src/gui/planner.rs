@@ -678,6 +678,75 @@ mod tests {
     }
 
     #[test]
+    fn species_name_replaces_in_place_and_thumbnail_studies() {
+        let mut t = planner();
+        let original = t.gui.park.clone();
+        let planted = t.gui.plan.plants.clone();
+        let steps = t.gui.history.undo.len();
+        t.click(78., 414.);
+        assert!(Popup::is_any_open(&t.ctx));
+        t.key(Key::Enter, true);
+        t.key(Key::Enter, false);
+        assert_eq!(t.gui.park, original);
+        assert_eq!(t.gui.history.undo.len(), steps);
+        assert!(Popup::is_any_open(&t.ctx));
+        t.frame(vec![Event::Text("Luma apiculata".into())]);
+        t.key(Key::Enter, true);
+        t.key(Key::Enter, false);
+        t.frame(vec![]);
+        assert!(!Popup::is_any_open(&t.ctx));
+        let mut expected = original.clone();
+        expected.patches[0].recipe.mix[0].0 = "arrayan".into();
+        assert_eq!(t.gui.park, expected);
+        assert_eq!(t.gui.history.undo.len(), steps + 1);
+        assert_eq!(planted.len(), t.gui.plan.plants.len());
+        for (a, b) in planted.iter().zip(t.gui.plan.plants.iter()) {
+            assert_eq!((a.at, a.seed), (b.at, b.seed));
+            let id = t.gui.catalog.plants[a.species].id.as_str();
+            assert_eq!(
+                t.gui.catalog.plants[b.species].id,
+                if id == "quillay" { "arrayan" } else { id }
+            );
+        }
+        t.gui.step(false);
+        assert_eq!(t.gui.park, original);
+        t.click(30., 414.);
+        assert!(t.gui.study.is_some());
+    }
+
+    #[test]
+    fn two_click_species_change_keeps_the_mix_weight() {
+        let mut t = planner();
+        let original = t.gui.park.clone();
+        t.click(90., 414.);
+        let output = t.ctx.run_ui(
+            RawInput {
+                screen_rect: Some(rect(0., 0., 1024., 768.)),
+                ..Default::default()
+            },
+            |ui| t.gui.show(ui),
+        );
+        let target = output
+            .shapes
+            .iter()
+            .find_map(|s| {
+                if let Shape::Text(line) = &s.shape
+                    && line.galley.text().contains("Luma apiculata")
+                    && s.clip_rect.contains(line.pos)
+                {
+                    return Some(line.pos + vec2(12., 6.));
+                }
+                None
+            })
+            .expect("first available tree visible without scrolling");
+        t.click(target.x, target.y);
+        let mut expected = original;
+        expected.patches[0].recipe.mix[0].0 = "arrayan".into();
+        assert_eq!(t.gui.park, expected);
+        assert!(!Popup::is_any_open(&t.ctx));
+    }
+
+    #[test]
     fn valid_custom_weights_are_not_clamped_on_open() {
         let mut t = planner();
         t.gui.park.patches[0].recipe.mix[0].1 = 1200;

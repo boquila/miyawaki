@@ -13,6 +13,7 @@ pub(in crate::gui) enum Tab {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Action {
     None,
+    ViewSummer(usize),
     Care(Care, bool),
     Pricing(crate::budget::Pricing, bool),
     Export,
@@ -610,7 +611,23 @@ impl<'a> Editor<'a> {
         let c = self.park.care;
         let mut plan = self.model.schedule(c);
         self.weather(ui);
-        heading(ui, "Edit a summer  ·  Blue = irrigated");
+        let legend = row(ui, 19.);
+        left(
+            ui.painter(),
+            legend.left_center(),
+            "Edit a year",
+            13.,
+            INK,
+            true,
+        );
+        let dry = Color32::from_rgb(180, 103, 23);
+        let key = legend.right_center() - vec2(108., 0.);
+        ui.painter()
+            .rect_filled(Rect::from_center_size(key, vec2(10., 3.)), 1, dry);
+        left(ui.painter(), key + vec2(10., 0.), "Dry", 12., INK, false);
+        let water = Rect::from_center_size(legend.right_center() - vec2(33., 0.), vec2(66., 19.));
+        ui.painter().rect_filled(water, 6, SKY);
+        center(ui.painter(), water.center(), "Irrigated", 12., BLUE, true);
         for group in 0..2 {
             let b = row(ui, 25.);
             for j in 0..10 {
@@ -618,7 +635,7 @@ impl<'a> Editor<'a> {
                 let r = cell(b, j, 10);
                 let resp = chip(ui, r, &(i + 1).to_string(), false, plan[i].irrigate)
                     .on_hover_text(format!(
-                        "Year {} · {} · {}",
+                        "Year {} · {} · {}\nClick to edit and view this year.",
                         i + 1,
                         if plan[i].dry {
                             "Dry summer"
@@ -633,6 +650,12 @@ impl<'a> Editor<'a> {
                     ));
                 if resp.clicked() {
                     *index = i;
+                    self.action = Action::ViewSummer(i);
+                }
+                if plan[i].dry {
+                    let mark = r.center_bottom() - vec2(0., 4.);
+                    ui.painter()
+                        .rect_filled(Rect::from_center_size(mark, vec2(9., 2.)), 1, dry);
                 }
                 if *index == i {
                     ui.painter()
@@ -669,37 +692,44 @@ impl<'a> Editor<'a> {
                 next == plan,
             );
         }
-        for dose in [true, false] {
-            let b = row(ui, 25.);
-            left(
-                ui.painter(),
-                b.left_center(),
-                if dose {
-                    "L per tree or shrub / week"
+        if s.irrigate {
+            for dose in [true, false] {
+                let b = row(ui, 25.);
+                left(
+                    ui.painter(),
+                    b.left_center(),
+                    if dose {
+                        "L per tree or shrub / week"
+                    } else {
+                        "Weeks watered"
+                    },
+                    12.,
+                    INK,
+                    true,
+                );
+                let d = rect(b.right() - 62., b.top(), 62., b.height());
+                let resp = if dose {
+                    ui.place(
+                        d,
+                        DragValue::new(&mut s.litres)
+                            .speed(0.1)
+                            .range(0.01..=1000.)
+                            .max_decimals(2),
+                    )
                 } else {
-                    "Weeks watered"
-                },
-                12.,
-                INK,
-                true,
-            );
-            let d = rect(b.right() - 62., b.top(), 62., b.height());
-            let resp = if dose {
-                ui.place(
-                    d,
-                    DragValue::new(&mut s.litres)
-                        .speed(0.1)
-                        .range(0.01..=1000.)
-                        .max_decimals(2),
-                )
-            } else {
-                ui.place(d, DragValue::new(&mut s.weeks).range(1..=52))
-            };
-            plan[i] = s;
-            self.edit(&resp, with_schedule(c, plan));
-            if !s.irrigate {
-                resp.on_hover_text("Saved for this year. Choose Irrigate to use this amount.");
+                    ui.place(d, DragValue::new(&mut s.weeks).range(1..=52))
+                };
+                plan[i] = s;
+                self.edit(&resp, with_schedule(c, plan));
             }
+        } else if self.woody > 0 {
+            note(
+                ui,
+                format!(
+                    "If irrigated, each tree or shrub gets {} L per week for {} weeks.",
+                    s.litres, s.weeks
+                ),
+            );
         }
         let delivered = s.delivered() as f64 * self.woody as f64;
         value(
@@ -711,7 +741,11 @@ impl<'a> Editor<'a> {
         let response = gain(i).filter(|_| self.woody > 0);
         value(
             ui,
-            "Height gain with irrigation",
+            if s.irrigate {
+                "Height gain vs no irrigation"
+            } else {
+                "Potential height gain"
+            },
             match response {
                 Some((gain, _)) if gain > 0. && gain < 0.001 => "<0.1 cm".into(),
                 Some((gain, _)) if gain > 0. => format!("+{:.1} cm", gain * 100.),
@@ -741,9 +775,7 @@ impl<'a> Editor<'a> {
             let coverage = if s.irrigate {
                 format!("Covers {percent:.0}% of the assumed deficit.")
             } else {
-                format!(
-                    "Irrigation is off. This dose would cover {percent:.0}% of the assumed deficit."
-                )
+                format!("Would cover {percent:.0}% of the assumed deficit.")
             };
             let basis = if extrapolated {
                 "Includes extrapolation."
@@ -751,16 +783,16 @@ impl<'a> Editor<'a> {
                 "Uses species proxies."
             };
             note(ui, format!("{coverage} {basis}"));
+            if percent < 100. {
+                note(
+                    ui,
+                    format!(
+                        "Full coverage assumes {} L per week for {} weeks.",
+                        self.model.litres_per_plant_week, self.model.dry_weeks[i]
+                    ),
+                );
+            }
         }
-        note(
-            ui,
-            format!(
-                "Year {} compares this dose with none. Full coverage assumes {} L per week for {} weeks.",
-                i + 1,
-                self.model.litres_per_plant_week,
-                self.model.dry_weeks[i]
-            ),
-        );
     }
 
     pub fn changes(&mut self, ui: &mut Ui, catalog: &Catalog) {

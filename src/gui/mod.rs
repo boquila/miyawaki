@@ -321,7 +321,7 @@ impl Gui {
                 app.apply_care();
             }
             app.care.open = true;
-            app.year = 5.;
+            app.year = if view == "water" { 3. } else { 5. };
             app.history = History::default();
         }
         if view == "new" && app.capture.is_some() {
@@ -650,7 +650,6 @@ impl Gui {
         }
         self.grid = false;
         self.care.tab = care::editor::Tab::Plan;
-        self.care.summer = 2;
     }
     fn open_file(&mut self, ctx: &Context) {
         if self.unfinished_patch(ctx) {
