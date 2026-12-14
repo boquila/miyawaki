@@ -1,16 +1,18 @@
 # Plan by area
 
-Choose **Patch planner → 20 ha example** to explore the five-patch [Reserva Central design](../data/reserva-central.json). The example opens as one undoable edit. Choose **Ctrl+Z** to restore your previous layout. To start from a blank site, click the project name, choose dimensions or the **20 ha** preset and select **New empty park**. **Resize site** keeps existing positions and rejects dimensions that would cut them off.
+For a blank site, click **New park**, name it, choose dimensions or the **20 ha** preset and select **Create park**. Sites of at least one hectare open in Patch planner. **Site size → Apply changes** keeps existing positions and rejects dimensions that would cut them off.
+
+Choose **Patch planner → Load 20 ha demo** to explore the five-patch [Reserva Central design](../data/reserva-central.json). The example opens as one undoable edit. Choose **Ctrl+Z** to restore your previous layout.
 
 ![A 500 by 400 metre site with a walking path, woodlands, meadow and two denser groves](../assets/screenshots/site.png)
 
 ## Draw and adjust
 
-1. Click **Draw patch** to start a new boundary using the current mix. Select a template, then drag a rectangle. For a polygon, click the corners and press Enter or click the first corner. Backspace removes the last point. Esc cancels the draft.
+1. Click **Draw patch** to start a new boundary using the current mix. Select a template, then drag a rectangle. For a polygon, click the corners and press Enter or click the first corner. **Ctrl+Z**, Backspace or a right-click removes the last corner. **Ctrl+Y** restores it. Finish the shape before saving or switching tools. Esc cancels the draft.
 2. Select a patch by clicking inside its boundary or choosing its number in the menu. The menu also reaches areas hidden by other patches. **Changes to the mix now edit that patch.** Choose **New patch** from the list or **Draw patch** before changing the template for another area.
-3. Drag a white corner to reshape a selected patch. Drag its green number and area badge to move it. **Ctrl-drag** the badge to copy it. Use **Remix** to change the random seed. Delete removes a selected patch. Undo and redo include the rules and geometry.
-4. **Fill site** creates a top patch covering the whole site. Later patches take priority, so a clearing cuts out earlier planting. The displayed area measures the polygon. The plant count reflects the path and all later boundaries. Manual placements stay independent and can overlap patches.
-5. Scroll to zoom, right-drag to pan and drag away from the handles to orbit. The fit button returns to the north-up plan. The scale bar measures horizontal distance. Grid spacing adapts to zoom.
+3. Drag a white corner to reshape a selected patch. Drag a green **+** to add a corner. Zoom in for shorter edges. Right-click a corner to remove it. A patch needs at least three corners. Drag its green number and area badge to move it. **Ctrl-drag** the badge to copy it. Use **Remix** to change the random seed. Delete removes a selected patch. Undo and redo include the rules and geometry.
+4. **Fill site** creates a patch over the whole site. When patches already exist this button reads **Cover site**. Fully covered patches under a full-site rectangle are dimmed. Remove or reshape the rectangle to reveal them. Later patches take priority, so a clearing cuts out earlier planting. The displayed area measures the polygon. The plant count reflects the path and all later boundaries. Manual placements stay independent and can overlap patches.
+5. Scroll to zoom. Drag away from the handles to pan, or right-drag while drawing. Close the planner to return to the previous camera. The fit button returns to the north-up plan. The scale bar measures horizontal distance. Grid spacing adapts to zoom.
 6. Double-click the plan to see that location in 3D. On large sites **Walk** starts at the overhead focus. Click a plant while walking or hover it and press **I** to inspect the full specimen. Esc returns you to the previous view.
 
 In God view, click a generated plant and choose **Swap plant** to change one individual. The design saves the choice by stem seed in the patch's `swaps` list. Quantities and CSV exports include the change. The mix weights stay the same. Resizing a patch or changing density can move or hide a stem. **Remix** generates new seeds and clears individual swaps. A copied patch also starts with fresh seeds.
