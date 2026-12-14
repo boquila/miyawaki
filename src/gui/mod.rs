@@ -5,6 +5,7 @@ mod graphics;
 mod library;
 mod planner;
 mod profile;
+mod project;
 mod scale;
 mod scenarios;
 mod seasons;
@@ -32,7 +33,7 @@ pub struct Gui {
     history: History,
     planner: planner::Planner,
     plan: Plan,
-    dimensions: Site,
+    project: Option<project::Draft>,
     catalog: Catalog,
     care: care::Panel,
     thumbs: HashMap<String, TextureHandle>,
@@ -51,6 +52,7 @@ pub struct Gui {
     grid: bool,
     scale: scale::Scale,
     brush: Option<String>,
+    last_placed: Option<usize>,
     rotation: f32,
     selected: Option<usize>,
     selected_stem: Option<crate::planting::Plant>,
@@ -62,7 +64,7 @@ pub struct Gui {
     renderer: Renderer,
     graphics: graphics::Graphics,
     profile: Option<profile::Profile>,
-    settings: bool,
+
     gallery: bool,
     previews: Vec<TextureHandle>,
     help: bool,
@@ -144,7 +146,7 @@ impl Gui {
             care,
             planner,
             plan: Plan::default(),
-            dimensions: park.site,
+            project: None,
             park,
             history: History::default(),
             catalog,
@@ -180,6 +182,7 @@ impl Gui {
             grid: false,
             scale: Default::default(),
             brush: None,
+            last_placed: None,
             rotation: 0.,
             selected: None,
             selected_stem: None,
@@ -191,7 +194,7 @@ impl Gui {
             graphics: graphics::Graphics::new(storage),
             profile,
             renderer: Renderer::default(),
-            settings: false,
+
             gallery: false,
             previews: Vec::new(),
             help: false,
@@ -299,6 +302,12 @@ impl Gui {
             app.year = 5.;
             app.history = History::default();
         }
+        if view == "new" && app.capture.is_some() {
+            app.new_park();
+        }
+        if view == "placing" && app.capture.is_some() {
+            app.brush = Some("arrayan".into());
+        }
         if view == "gallery" {
             app.gallery = true;
         }
@@ -381,6 +390,7 @@ impl Gui {
     }
     fn cancel(&mut self) {
         self.brush = None;
+        self.last_placed = None;
         self.selected = None;
         self.clear_stem();
         self.moving = None;
@@ -394,7 +404,10 @@ impl Gui {
         self.cancel();
         self.care.close();
         if self.planner.active && !walk {
-            self.god = Camera::fit(self.park.site);
+            self.god = self
+                .planner
+                .previous_view
+                .unwrap_or_else(|| Camera::fit(self.park.site));
         }
         self.planner.close();
         self.comparison = None;
@@ -414,6 +427,37 @@ impl Gui {
         self.dirty = true;
     }
     fn step(&mut self, redo: bool) {
+        if self.planner.drawing {
+            let p = &mut self.planner;
+            let (src, dst) = if redo {
+                (&mut p.future, &mut p.points)
+            } else {
+                (&mut p.points, &mut p.future)
+            };
+            if let Some(point) = src.pop() {
+                dst.push(point);
+            }
+            return;
+        }
+        let next = if redo {
+            self.history.redo.last()
+        } else {
+            self.history.undo.back()
+        };
+        let Some(next) = next else { return };
+        let same_site = next.site == self.park.site && next.garden == self.park.garden;
+        let keep_brush = same_site
+            && self.brush.is_some()
+            && (next.items.starts_with(&self.park.items)
+                || self.park.items.starts_with(&next.items));
+        let selected = self.selected.filter(|&i| {
+            same_site
+                && self.park.items.len() == next.items.len()
+                && self.park.items[i].seed == next.items[i].seed
+        });
+        let patch = self.planner.selected.filter(|&i| {
+            same_site && next.patches.len() == self.park.patches.len() && i < next.patches.len()
+        });
         let old = self.park.site;
         let old_care = self.park.care;
         self.history.step(&mut self.park, redo);
@@ -423,13 +467,29 @@ impl Gui {
         }
         if self.park.site != old {
             self.scale = Default::default();
+            self.planner.previous_view = None;
             self.god = Camera::fit(self.park.site);
             self.person = scenarios::garden_camera(self.park.garden);
         }
-        self.choose_patch(None);
+        self.choose_patch(patch);
         self.planner.fit = self.park.site != old;
-        self.cancel();
+        if keep_brush {
+            self.last_placed = None;
+        } else {
+            self.cancel();
+            self.selected = selected;
+        }
         self.dirty = true;
+    }
+    fn unfinished_patch(&mut self, ctx: &Context) -> bool {
+        if self.planner.drawing && !self.planner.points.is_empty() {
+            self.notify(
+                ctx,
+                "Finish the patch first, or choose Cancel to discard its corners.",
+            );
+            return true;
+        }
+        false
     }
     fn replace(&mut self, p: Park) {
         self.edit();
@@ -441,9 +501,12 @@ impl Gui {
         self.god = Camera::fit(self.park.site);
         self.person = scenarios::garden_camera(self.park.garden);
         self.playing = false;
-        self.settings = false;
+        self.project = None;
     }
     fn save_file(&mut self, ctx: &Context) {
+        if self.unfinished_patch(ctx) {
+            return;
+        }
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("Park design", &["json"])
             .set_file_name(format!("{}.json", self.park.name))
@@ -460,6 +523,9 @@ impl Gui {
         }
     }
     fn open_file(&mut self, ctx: &Context) {
+        if self.unfinished_patch(ctx) {
+            return;
+        }
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("Park design", &["json"])
             .pick_file()
@@ -518,6 +584,7 @@ impl Gui {
                     .is_some_and(|id| self.catalog.get(id).is_none())
                 {
                     self.brush = None;
+                    self.last_placed = None;
                 }
                 self.dirty = true;
                 self.notify(ctx, format!("Loaded {} plants", self.catalog.plants.len()));
@@ -688,6 +755,8 @@ impl Gui {
                 self.care_panel(ui, bar);
             } else if self.planner.active {
                 self.planner_panel(ui, bar)
+            } else if self.swap.is_some() {
+                self.swap_picker(ui, bar);
             } else {
                 self.library(ui, bar)
             }

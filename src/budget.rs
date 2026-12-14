@@ -52,7 +52,7 @@ pub struct Line {
     pub rate: u64,
 }
 impl Line {
-    fn cost(&self) -> f64 {
+    pub(crate) fn cost(&self) -> f64 {
         (self.qty * self.rate as f64).round()
     }
 }

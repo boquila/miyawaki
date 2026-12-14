@@ -277,6 +277,13 @@ impl Inventory {
     }
 }
 impl Gui {
+    pub(super) fn close_care(&mut self) {
+        self.care.close();
+        if self.planner.active {
+            self.cancel();
+        }
+    }
+
     pub(super) fn apply_care(&mut self) {
         self.catalog = self
             .care
@@ -308,7 +315,7 @@ impl Gui {
             "Return to design",
             false,
         ) {
-            self.care.close();
+            self.close_care();
             ui.ctx().request_repaint();
             return;
         }
@@ -420,7 +427,8 @@ impl Gui {
                             edit.area(ui, area);
                         }
                         Tab::Water => edit.water(ui, &mut index, |i| {
-                            inv.water_gain(&self.care, selected, care, i)
+                            (!selected.is_some_and(|s| s.group == Group::Flower))
+                                .then(|| inv.water_gain(&self.care, selected, care, i))
                         }),
                         Tab::Changes => edit.changes(ui, &self.catalog),
                         Tab::Budget => edit.costs(ui),

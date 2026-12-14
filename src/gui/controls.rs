@@ -7,7 +7,8 @@ impl Gui {
         left(p, pos2(60., 32.), "Miyawaki", 23., INK, true);
         p.line_segment([pos2(185., 18.), pos2(185., 48.)], Stroke::new(1., LINE));
         let project = rect(196., 5., 161., 31.);
-        let resp = hit(ui, project, "project").on_hover_text("Park settings and catalog");
+        let resp = hit(ui, project, "project")
+            .on_hover_text("Rename park, resize site or change graphics");
         if resp.hovered() {
             p.rect_filled(project, 7, PALE);
         }
@@ -29,20 +30,27 @@ impl Gui {
             true,
         );
         icon(p, pos2(341., 20.), Icon::Down, MUTED);
-        let link = rect(196., 36., 161., 25.);
-        let browse = hit(ui, link, "gallery");
-        if browse.hovered() {
-            p.rect_filled(link, 6, TINT);
+        let browse = rect(196., 34., 80., 28.);
+        let create = rect(278., 34., 84., 28.);
+        for (area, title) in [(browse, "Scenarios"), (create, "+ New park")] {
+            let response = hit(ui, area, title);
+            if response.hovered() {
+                p.rect_filled(area, 6, TINT);
+            }
+            center(p, area.center() - vec2(0., 1.), title, 13., GREEN, true);
+            if response.clicked() && !self.unfinished_patch(ui.ctx()) {
+                if area == create {
+                    self.new_park();
+                } else {
+                    self.gallery = true;
+                    self.playing = false;
+                }
+                ui.ctx().request_repaint();
+            }
         }
-        left(p, pos2(206., 47.), "Scenarios   →", 13., GREEN, true);
-        if browse.clicked() {
-            self.gallery = true;
-            self.playing = false;
-            ui.ctx().request_repaint();
-        }
-        if resp.clicked() {
-            self.dimensions = self.park.site;
-            self.settings = true;
+        p.line_segment([pos2(277., 41.), pos2(277., 55.)], Stroke::new(1., LINE));
+        if resp.clicked() && !self.unfinished_patch(ui.ctx()) {
+            self.open_settings();
         }
         let switch = rect(w * 0.5 - 106., 12., 212., 42.);
         p.rect_filled(switch, 11, PALE);
@@ -53,7 +61,7 @@ impl Gui {
                 if walk { 95. } else { 109. },
                 34.,
             );
-            let active = self.walking == walk && self.comparison.is_none();
+            let active = self.walking == walk && self.comparison.is_none() && !self.planner.active;
             let response = hit(ui, area, text);
             let col = if active { GREEN } else { MUTED };
             if active {
@@ -61,18 +69,25 @@ impl Gui {
             }
             icon(p, area.left_center() + vec2(21., 0.), ico, col);
             left(p, area.left_center() + vec2(38., -1.), text, 14., col, true);
-            if response.clicked() {
+            if response.clicked() && !active && !self.unfinished_patch(ui.ctx()) {
                 self.change_view(walk);
             }
         }
         let x = w - 312.;
         for (redo, i, tip) in [(false, Icon::Undo, "Undo"), (true, Icon::Redo, "Redo")] {
             let button = rect(x + if redo { 40. } else { 0. }, 15., 36., 36.);
-            if if redo {
+            let unavailable = if self.planner.drawing {
+                if redo {
+                    self.planner.future.is_empty()
+                } else {
+                    self.planner.points.is_empty()
+                }
+            } else if redo {
                 self.history.redo.is_empty()
             } else {
                 self.history.undo.is_empty()
-            } {
+            };
+            if unavailable {
                 icon(p, button.center(), i, Color32::from_rgb(170, 185, 179));
             } else if tool(ui, button, i, tip, false) {
                 self.step(redo);
@@ -217,11 +232,12 @@ impl Gui {
             if !self.park.care.reference() {
                 p.circle_filled(b.left_center() - vec2(5., 0.), 3., GREEN);
             }
-            if response.clicked() {
+            if response.clicked() && !self.unfinished_patch(ui.ctx()) {
                 if self.care.open {
-                    self.care.close();
+                    self.close_care();
                 } else {
                     self.brush = None;
+                    self.last_placed = None;
                     self.moving = None;
                     self.planner.reset();
                     self.scale.ruler = None;
@@ -235,55 +251,7 @@ impl Gui {
     }
 
     pub(super) fn dialogs(&mut self, ctx: &Context) {
-        if self.settings {
-            let mut open = true;
-            Window::new("Park settings")
-                .open(&mut open)
-                .collapsible(false)
-                .resizable(false)
-                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-                .show(ctx, |ui| {
-                    ui.set_width(344.);
-                    ui.spacing_mut().item_spacing.y = 10.;
-                    ui.label("Design name");
-                    ui.text_edit_singleline(&mut self.park.name);
-                    self.site_controls(ui);
-                    let mut path = self.park.path;
-                    if ui.checkbox(&mut path, "Show paths").changed() {
-                        self.edit();
-                        self.park.path = path;
-                        self.clear_stem();
-                    }
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        if ui.button("New empty park").clicked() {
-                            if let Err(e) = self.dimensions.check() {
-                                self.notify(ctx, e)
-                            } else {
-                                self.replace(Park {
-                                    site: self.dimensions,
-                                    ..Park::empty()
-                                });
-                            }
-                        }
-                        if ui.button("Browse scenarios").clicked() {
-                            self.settings = false;
-                            self.gallery = true;
-                            self.playing = false;
-                            ctx.request_repaint();
-                        }
-                    });
-                    ui.separator();
-                    self.graphics.controls(ui);
-                    ui.separator();
-                    ui.label("Edit data/plants.json for traits, data/establishment.json for soil and water, and data/templates.json for planting rules.");
-                    if ui.button("Reload catalog  (F5)").clicked() {
-                        self.reload(ctx);
-                        self.settings = false;
-                    }
-                });
-            self.settings &= open;
-        }
+        self.project_dialog(ctx);
         if self.help {
             Window::new("Using Miyawaki").open(&mut self.help).collapsible(false).resizable(false)
               .anchor(Align2::CENTER_CENTER,Vec2::ZERO).show(ctx,|ui|{
@@ -292,7 +260,7 @@ impl Gui {
                 ui.heading("Design");
                 ui.label("Choose a library card, then click the ground to place it. Repeat to plant more. Right-click or press Esc to finish.");
                 ui.label("Select a plant and click Swap plant to replace it. Drag a manual placement to move it. R rotates, Delete removes. Ctrl+Z undoes an edit.");
-                ui.label("Drag to orbit, right-drag to pan and scroll to zoom. Use the park name to start over or toggle the path.");
+                ui.label("Drag to orbit, right-drag to pan and scroll to zoom. Use New park for a blank site. Click the park name to change the site or paths.");
                 ui.heading("Walk");
                 ui.label("Move with WASD or the arrow keys. Drag to look around. Press Esc to return to God view.");
                 ui.label("Use the camera button or Ctrl+E to export a clean PNG.");
@@ -307,18 +275,36 @@ impl Gui {
     }
 
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
+        let search = Id::unique("library_search");
+        if !self.walking
+            && !self.care.open
+            && !self.planner.active
+            && self.swap.is_none()
+            && self.project.is_none()
+            && !self.help
+        {
+            if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::F)) {
+                ctx.memory_mut(|m| m.request_focus(search));
+                return;
+            }
+            if ctx.input(|i| i.key_pressed(Key::Escape)) && ctx.memory(|m| m.has_focus(search)) {
+                self.search.clear();
+                ctx.memory_mut(|m| m.surrender_focus(search));
+                return;
+            }
+        }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
-            if self.settings || self.help {
-                self.settings = false;
+            if self.project.is_some() || self.help {
+                self.project = None;
                 self.help = false;
-            } else if self.swap.take().is_some() {
+            } else if self.planner.naming.take().is_some() || self.swap.take().is_some() {
                 ctx.request_repaint();
                 return;
             } else if !self.walking && self.scale.ruler.take().is_some() {
                 ctx.request_repaint();
             } else if self.care.open {
                 if self.care.tab == care::editor::Tab::Plan {
-                    self.care.close();
+                    self.close_care();
                 } else {
                     self.care.tab = self.care.parent();
                 }
@@ -329,7 +315,12 @@ impl Gui {
                 self.change_view(false);
             }
         }
-        if ctx.egui_wants_keyboard_input() || self.settings || self.help || self.swap.is_some() {
+        if ctx.egui_wants_keyboard_input()
+            || self.project.is_some()
+            || self.help
+            || self.swap.is_some()
+            || self.planner.naming.is_some()
+        {
             return;
         }
         let key = |k| ctx.input(|i| i.key_pressed(k));
@@ -349,6 +340,9 @@ impl Gui {
             if key(Key::Y) {
                 self.step(true);
             }
+            if key(Key::D) && !self.care.open && self.scale.ruler.is_none() {
+                self.place_copy();
+            }
             if key(Key::S) {
                 self.save_file(ctx);
             }
@@ -357,14 +351,17 @@ impl Gui {
             }
             return;
         }
-        if self.care.open && self.planner.active {
+        if self.care.open && !self.walking {
             return;
         }
         if self.planner.active {
             self.planner_keys(ctx);
             return;
         }
-        if key(Key::R) {
+        if self.scale.ruler.is_some() {
+            return;
+        }
+        if key(Key::R) && !self.walking {
             self.rotate();
         }
         if key(Key::Delete) || key(Key::Backspace) {
@@ -396,6 +393,14 @@ impl Gui {
             self.park.items[i].yaw += std::f32::consts::FRAC_PI_4;
         } else {
             self.rotation += std::f32::consts::FRAC_PI_4;
+        }
+    }
+    pub(super) fn place_copy(&mut self) {
+        if let Some(i) = self.selected.take() {
+            let item = &self.park.items[i];
+            self.rotation = item.yaw;
+            self.brush = Some(item.id.clone());
+            self.last_placed = None;
         }
     }
     pub(super) fn remove(&mut self) {

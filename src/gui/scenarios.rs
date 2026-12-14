@@ -361,6 +361,14 @@ impl Gui {
             false,
         );
         let back = rect(x + width - 148., y - 2., 148., 39.);
+        let new = back.translate(vec2(-160., 0.));
+        let resp = hit(ui, new, "blank_park");
+        p.rect_filled(new, 9, if resp.hovered() { INK } else { GREEN });
+        center(p, new.center(), "+ New park", 14., WHITE, true);
+        if resp.clicked() {
+            self.new_park();
+            ui.ctx().request_repaint();
+        }
         let resp = hit(ui, back, "close_gallery");
         p.rect_filled(back, 9, if resp.hovered() { LINE } else { WHITE });
         center(p, back.center(), "Back to design", 14., GREEN, true);

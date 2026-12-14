@@ -2,14 +2,14 @@ use super::*;
 
 fn action(ui: &Ui, r: Rect, name: &str, primary: bool) -> bool {
     let response = hit(ui, r, name);
-    if name == "Draw patch" {
-        response
-            .clone()
-            .on_hover_text("Start a new patch. You can change its template before drawing.");
-    }
-    if name == "Fill site" {
-        response.clone().on_hover_text("Add a patch over the entire site. It replaces earlier patches everywhere, leaving manual items in place. Undo restores the previous planting.");
-    }
+    let response = match name {
+        "Site size ›" => response.on_hover_text("Resize this site while keeping the existing planting."),
+        "Load 20 ha demo" => response.on_hover_text("Replace this design with a 500 × 400 m example with five patches. Undo restores your design."),
+        "Draw patch" => response.on_hover_text("Start a new patch with this mix. Drag a rectangle or click corners."),
+        "Fill site" | "Cover site" => response.on_hover_text("Plant this mix across the site. Earlier patches remain underneath. Manual placements stay in place."),
+        "Remix" => response.on_hover_text("Regenerate this patch with the same mix. This clears individual plant swaps."),
+        _ => response,
+    };
     let fill = match (primary, response.hovered()) {
         (true, true) => INK,
         (true, false) => GREEN,
@@ -42,51 +42,6 @@ fn control(ui: &mut Ui, r: Rect, id: &str) -> Ui {
     row
 }
 impl Gui {
-    pub(in crate::gui) fn site_controls(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            ui.label("Width");
-            ui.add(
-                DragValue::new(&mut self.dimensions.width)
-                    .range(24.0..=1000.)
-                    .suffix(" m"),
-            );
-            ui.label("Depth");
-            ui.add(
-                DragValue::new(&mut self.dimensions.depth)
-                    .range(18.0..=1000.)
-                    .suffix(" m"),
-            );
-            ui.label(surface(self.dimensions.area()));
-        });
-        ui.horizontal(|ui| {
-            if ui.button("24 × 18 m").clicked() {
-                self.dimensions = Site::default();
-            }
-            if ui.button("20 ha").clicked() {
-                self.dimensions = Site::LARGE;
-            }
-            if ui
-                .add_enabled(
-                    self.park.site != self.dimensions,
-                    Button::new("Resize site"),
-                )
-                .clicked()
-            {
-                let mut p = self.park.clone();
-                p.site = self.dimensions;
-                match p.validate(&self.catalog) {
-                    Ok(()) => self.replace(p),
-                    Err(e) => self.notify(ui.ctx(), e),
-                }
-            }
-        });
-        if let Err(e) = self.dimensions.check() {
-            ui.colored_label(Color32::DARK_RED, e);
-        }
-        if ui.button("Try a 20 ha design with five patches").clicked() {
-            self.try_example(ui.ctx());
-        }
-    }
     fn try_example(&mut self, ctx: &Context) {
         let p = match example() {
             Ok(p) => p,
@@ -148,28 +103,44 @@ impl Gui {
             "Return to asset library",
             false,
         ) {
-            self.planner.close();
-            self.fit_view(view);
+            if !self.unfinished_patch(&ctx) {
+                self.change_view(false);
+            }
             return;
         }
         let site = self.park.site;
-        let dims = format!("{} × {} m", site.width, site.depth);
-        if action(ui, rect(x, y + 52., w * 0.5 - 3., 32.), &dims, false) {
-            self.dimensions = site;
-            self.settings = true;
+        if action(
+            ui,
+            rect(x, y + 52., w * 0.5 - 3., 32.),
+            "Site size ›",
+            false,
+        ) && !self.unfinished_patch(&ctx)
+        {
+            self.open_settings();
         }
         if action(
             ui,
             rect(x + w * 0.5 + 3., y + 52., w * 0.5 - 3., 32.),
-            "20 ha example",
+            "Load 20 ha demo",
             false,
         ) {
+            if self.unfinished_patch(&ctx) {
+                return;
+            }
             self.try_example(&ctx);
             self.fit_view(view);
             return;
         }
         let mut selected = self.planner.selected;
-        let label = |i: usize| format!("{:02}   {}", i + 1, self.park.patches[i].recipe.name);
+        let covered = self.covered_count();
+        let label = |i: usize| {
+            format!(
+                "{:02}   {}{}",
+                i + 1,
+                if i < covered { "Covered · " } else { "" },
+                self.park.patches[i].recipe.name
+            )
+        };
         let mut row = control(ui, rect(x, y + 94., w, 32.), "layers");
         ComboBox::from_id_salt("patches")
             .width(w - 78.)
@@ -184,6 +155,9 @@ impl Gui {
                     ui.selectable_value(&mut selected, Some(i), label(i));
                 }
             });
+        if selected != self.planner.selected && self.unfinished_patch(&ctx) {
+            selected = self.planner.selected;
+        }
         if selected != self.planner.selected {
             self.choose_patch(selected);
         }
@@ -208,18 +182,6 @@ impl Gui {
             self.remove_patch();
             return;
         }
-        if selected.is_none()
-            && tool(
-                ui,
-                rect(x + w - 34., y + 94., 32., 32.),
-                Icon::Plus,
-                "Fit site and start drawing",
-                false,
-            )
-        {
-            self.fit_view(view);
-            self.planner.drawing = true;
-        }
         if let Some(i) = selected {
             let n: usize = self.plan.counts[i].iter().sum();
             ui.interact(
@@ -227,17 +189,23 @@ impl Gui {
                 ui.scope_id().with("net"),
                 Sense::hover(),
             )
-            .on_hover_text(
-                "Area includes overlaps. Count excludes the path and all later patch boundaries.",
-            );
+            .on_hover_text(if i<covered {
+                format!("Patch {} covers the whole site. Reshape or remove it to reveal earlier patches.",covered+1)
+            } else {
+                "Area includes overlaps. Count excludes the path and all later patch boundaries.".into()
+            });
             left(
                 &p,
                 pos2(x, y + 145.),
-                format!(
-                    "{}   ·   {} plants",
-                    surface(area(&self.park.patches[i].points)),
-                    quantity(n)
-                ),
+                if i < covered {
+                    format!("Covered by patch {}", covered + 1)
+                } else {
+                    format!(
+                        "{}   ·   {} plants",
+                        surface(area(&self.park.patches[i].points)),
+                        quantity(n)
+                    )
+                },
                 13.,
                 GREEN,
                 true,
@@ -252,7 +220,11 @@ impl Gui {
             left(
                 &p,
                 pos2(x, y + 145.),
-                "Choose a mix, then draw on the site.",
+                if self.planner.drawing {
+                    self.planner.drawing_hint()
+                } else {
+                    "Choose a mix, then click Draw patch."
+                },
                 13.,
                 MUTED,
                 false,
@@ -535,9 +507,15 @@ impl Gui {
             Stroke::new(1., LINE),
         );
         let draw = self.planner.drawing;
-        if action(
+        let primary = rect(x, fy, w * 0.55 - 3., 36.);
+        if draw && !planting::simple(&self.planner.points) {
+            p.rect_filled(primary, 8, LINE);
+            center(&p, primary.center(), "Finish shape", 13.3, MUTED, true);
+            ui.interact(primary,ui.scope_id().with("finish_disabled"),Sense::hover())
+                .on_hover_text("Place at least three corners around 0.25 m² or more without crossing the boundary.");
+        } else if action(
             ui,
-            rect(x, fy, w * 0.55 - 3., 36.),
+            primary,
             if draw { "Finish shape" } else { "Draw patch" },
             true,
         ) {
@@ -551,7 +529,13 @@ impl Gui {
         if action(
             ui,
             rect(x + w * 0.55 + 3., fy, w * 0.45 - 3., 36.),
-            if draw { "Cancel" } else { "Fill site" },
+            if draw {
+                "Cancel"
+            } else if self.park.patches.is_empty() {
+                "Fill site"
+            } else {
+                "Cover site"
+            },
             false,
         ) {
             if draw {
@@ -573,7 +557,9 @@ impl Gui {
                     export = Some(true)
                 }
             });
-        if let Some(positions) = export {
+        if let Some(positions) = export
+            && !self.unfinished_patch(&ctx)
+        {
             self.csv(&ctx, positions)
         }
     }

@@ -62,14 +62,26 @@ impl Gui {
             Icon::Search,
             MUTED,
         );
-        ui.place(
+        let field = ui.place(
             search.shrink2(vec2(32., 6.)),
             TextEdit::singleline(&mut self.search)
+                .id(Id::unique("library_search"))
                 .hint_text("Name, trait, season or mix")
                 .frame(Frame::NONE)
                 .desired_width(w - 64.)
                 .font(FontId::proportional(14.)),
         );
+        if hit(
+            ui,
+            rect(search.left(), search.top(), 31., search.height()),
+            "search_icon",
+        )
+        .on_hover_text("Search the library  (Ctrl+F)")
+        .clicked()
+        {
+            field.request_focus();
+        }
+        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         if !self.search.is_empty()
             && tool(
                 ui,
@@ -146,6 +158,7 @@ impl Gui {
         let mut child = ui.new_child(UiBuilder::new().max_rect(list));
         child.set_clip_rect(list);
         let mut choice = None;
+        let mut first = None;
         ScrollArea::vertical()
             .id_salt(("catalog", self.tab.map(|g| g as u8), query.is_empty()))
             .auto_shrink([false, false])
@@ -202,6 +215,9 @@ impl Gui {
                         tile,
                         row_h - gap,
                     );
+                    if j == 0 {
+                        first = Some(id);
+                    }
                     j += 1;
                     if !ui.is_rect_visible(card) {
                         continue;
@@ -314,6 +330,12 @@ impl Gui {
                 }
                 ui.allocate_space(vec2(w, ((j + 1) / 2) as f32 * row_h));
             });
+        if enter && !query.is_empty() {
+            choice = first.map(str::to_owned);
+            if choice.is_none() {
+                field.request_focus();
+            }
+        }
         let footer = rect(x, r.bottom() - 46., w, 32.);
         let open = rect(x, r.bottom() - 91., w, 39.);
         let resp = hit(ui, open, "planner")
@@ -395,7 +417,7 @@ impl Gui {
                 return;
             }
             self.comparison = None;
-            let turn_off = self.brush.as_ref() == Some(&id);
+            let turn_off = !enter && self.brush.as_ref() == Some(&id);
             self.cancel();
             if !turn_off {
                 self.brush = Some(id);

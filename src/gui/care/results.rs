@@ -255,6 +255,19 @@ fn delta(m: f32) -> String {
     }
 }
 
+// Choose a single metric for the whole comparison, including the planting
+// year and any years before the first difference between the two curves.
+fn width_only(before: &[(f32, f32)], after: &[(f32, f32)]) -> bool {
+    let mut width_changed = false;
+    for (&(h, d), &(new_h, new_d)) in before.iter().zip(after) {
+        if (h - new_h).abs() >= 0.001 {
+            return false;
+        }
+        width_changed |= (d - new_d).abs() >= 0.001;
+    }
+    width_changed
+}
+
 pub(super) struct Report<'a> {
     pub panel: &'a Panel,
     pub inv: &'a Inventory,
@@ -418,15 +431,15 @@ impl Report<'_> {
             );
             right(w - 7., 121., &water_line, 12.5, BLUE, true);
             if r.height() > 289. {
-                let width = compared && (h - hh).abs() < 0.001 && (d - dd).abs() > 0.001;
-                let metric = |cat, t| {
-                    let v = measures(cat, t);
-                    if width { v.1 } else { v.0 }
+                let sizes = |cat| {
+                    std::array::from_fn::<_, { LAST_YEAR + 1 }, _>(|i| measures(cat, i as f32))
                 };
-                let values =
-                    |cat| std::array::from_fn::<_, { LAST_YEAR + 1 }, _>(|i| metric(cat, i as f32));
-                let prev = values(a);
-                let current = values(b);
+                let now = sizes(b);
+                let before = if compared { sizes(a) } else { now };
+                let width = compared && width_only(&before, &now);
+                let metric = |(height, spread)| if width { spread } else { height };
+                let prev = before.map(metric);
+                let current = now.map(metric);
                 let graph = rect(x + 5., y + 167., w - 10., (r.height() - 259.).min(146.));
                 let max = current.iter().chain(&prev).copied().fold(0.01, f32::max);
                 let point = |i: f32, v: f32| {
@@ -439,14 +452,15 @@ impl Report<'_> {
                     p,
                     pos2(x, y + 151.),
                     if width {
-                        "Width over 10 years"
+                        "Canopy width · 10 years"
                     } else {
-                        "Height over 10 years"
+                        "Height · 10 years"
                     },
                     12.5,
                     MUTED,
                     true,
                 );
+                right(w, 151., &format!("0–{max:.2} m"), 11.7, MUTED, false);
                 for i in [0, 5, 10] {
                     let at = point(i as f32, 0.);
                     p.line_segment([at, point(i as f32, max)], Stroke::new(1., LINE));
@@ -464,9 +478,9 @@ impl Report<'_> {
                     line(&prev, MUTED, 1.8);
                 }
                 line(&current, color, 2.5);
-                let at = point(year, metric(b, year));
+                let at = point(year, metric((hh, dd)));
                 if compared {
-                    let prior = point(year, metric(a, year));
+                    let prior = point(year, metric((h, d)));
                     p.line_segment([at, prior], Stroke::new(1., MUTED));
                     p.circle_filled(prior, 3., MUTED);
                 }
@@ -485,11 +499,11 @@ impl Report<'_> {
                     if resp.is_pointer_button_down_on() || resp.clicked() {
                         scrub = Some(t);
                     }
-                    let v = metric(b, t);
+                    let v = current[t as usize];
                     let at = point(t, v);
                     p.circle_filled(at, 4., color);
                     let readout = if compared {
-                        format!("Year {t}   ·   {:.2} → {v:.2} m", metric(a, t))
+                        format!("Year {t}   ·   {:.2} → {v:.2} m", prev[t as usize])
                     } else {
                         format!("Year {t}   ·   {v:.2} m")
                     };
@@ -538,6 +552,19 @@ impl Report<'_> {
     }
 }
 const RUST: Color32 = Color32::from_rgb(157, 76, 28);
+
+#[test]
+fn growth_chart_uses_the_entire_comparison() {
+    let base = [(0.3, 0.1), (0.6, 0.2), (0.9, 0.3)];
+    let mut proposal = base;
+    assert!(!width_only(&base, &proposal));
+    // Soil preparation changes only spread after planting.
+    proposal[1].1 = 0.27;
+    assert!(width_only(&base, &proposal));
+    // A later height response takes precedence throughout the timeline.
+    proposal[2].0 = 1.1;
+    assert!(!width_only(&base, &proposal));
+}
 
 #[test]
 fn confidence_tracks_only_the_years_affected_by_this_edit() {

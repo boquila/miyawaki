@@ -23,7 +23,9 @@ pub(super) enum Action {
     Draw,
 }
 pub(super) fn volume(v: f64) -> String {
-    if v < 1. {
+    if v > 0. && v < 0.001 {
+        "<1 L".into()
+    } else if v < 1. {
         format!("{:.0} L", v * 1000.)
     } else if v >= 1000. {
         format!("{} m³", planner::quantity(v.round() as usize))
@@ -31,6 +33,14 @@ pub(super) fn volume(v: f64) -> String {
         format!("{v:.2} m³")
     }
 }
+#[test]
+fn sub_litre_amounts_stay_distinct_from_no_water() {
+    assert_eq!(volume(0.), "0 L");
+    assert_eq!(volume(0.0001), "<1 L");
+    assert_eq!(volume(0.001), "1 L");
+    assert_eq!(volume(1.), "1.00 m³");
+}
+
 pub(super) fn note(ui: &mut Ui, msg: impl Into<String>) {
     ui.add(Label::new(RichText::new(msg).size(12.).color(MUTED)).wrap());
 }
@@ -58,13 +68,16 @@ fn cell(r: Rect, i: usize, n: usize) -> Rect {
     let w = (r.width() + 4.) / n as f32;
     rect(r.left() + w * i as f32, r.top(), w - 4., r.height())
 }
-fn chip(ui: &Ui, b: Rect, text: &str, on: bool, preview: bool) -> Response {
+fn chip(ui: &Ui, b: Rect, text: &str, on: bool, watered: bool) -> Response {
     let resp = hit(ui, b, (ui.next_auto_id(), text));
-    let over = (resp.hovered() || preview) && !on;
+    // Blue is a saved irrigation state in the year grid. A pointer alone
+    // must not make an unwatered summer look irrigated.
     let (fg, bg) = if on {
         (GREEN, TINT)
-    } else if over {
+    } else if watered {
         (BLUE, SKY)
+    } else if resp.hovered() {
+        (INK, LINE)
     } else {
         (INK, PALE)
     };
@@ -263,7 +276,7 @@ impl<'a> Editor<'a> {
                 center(
                     p,
                     b.center(),
-                    "Over limit  ›",
+                    "Costs · over limit ›",
                     13.,
                     Color32::from_rgb(157, 76, 28),
                     true,
@@ -592,18 +605,32 @@ impl<'a> Editor<'a> {
         &mut self,
         ui: &mut Ui,
         index: &mut usize,
-        gain: impl FnOnce(usize) -> (f32, bool),
+        gain: impl FnOnce(usize) -> Option<(f32, bool)>,
     ) {
         let c = self.park.care;
         let mut plan = self.model.schedule(c);
         self.weather(ui);
-        heading(ui, "Edit one year   ·   Blue = watered");
+        heading(ui, "Edit a summer  ·  Blue = irrigated");
         for group in 0..2 {
             let b = row(ui, 25.);
             for j in 0..5 {
                 let i = group * 5 + j;
                 let r = cell(b, j, 5);
-                let resp = chip(ui, r, &(i + 1).to_string(), false, plan[i].irrigate);
+                let resp = chip(ui, r, &(i + 1).to_string(), false, plan[i].irrigate)
+                    .on_hover_text(format!(
+                        "Year {} · {} · {}",
+                        i + 1,
+                        if plan[i].dry {
+                            "Dry summer"
+                        } else {
+                            "Enough rain"
+                        },
+                        if plan[i].irrigate {
+                            "Irrigated"
+                        } else {
+                            "No irrigation"
+                        }
+                    ));
                 if resp.clicked() {
                     *index = i;
                 }
@@ -615,7 +642,7 @@ impl<'a> Editor<'a> {
         }
         let i = *index;
         let mut s = plan[i];
-        heading(ui, format!("Year {}", i + 1));
+        heading(ui, format!("Editing year {}", i + 1));
         let b = row(ui, 27.);
         for (j, name) in ["Enough rain", "Dry summer"].into_iter().enumerate() {
             let mut next = plan;
@@ -648,9 +675,9 @@ impl<'a> Editor<'a> {
                 ui.painter(),
                 b.left_center(),
                 if dose {
-                    "Litres / woody plant / week"
+                    "L per tree or shrub / week"
                 } else {
-                    "Weekly rounds"
+                    "Weeks watered"
                 },
                 12.,
                 INK,
@@ -670,28 +697,39 @@ impl<'a> Editor<'a> {
             };
             plan[i] = s;
             self.edit(&resp, with_schedule(c, plan));
+            if !s.irrigate {
+                resp.on_hover_text("Saved for this year. Choose Irrigate to use this amount.");
+            }
         }
         let delivered = s.delivered() as f64 * self.woody as f64;
         value(
             ui,
-            &format!("Year {} water", i + 1),
+            &format!("Site water · year {}", i + 1),
             volume(delivered / 1000.),
             BLUE,
         );
-        let (gain, extrapolated) = gain(i);
+        let response = gain(i).filter(|_| self.woody > 0);
         value(
             ui,
-            "Height if irrigated vs off",
-            if self.woody == 0 {
-                "—".into()
-            } else {
-                format!("+{:.1} cm", gain * 100.)
+            "Height gain with irrigation",
+            match response {
+                Some((gain, _)) if gain > 0. && gain < 0.001 => "<0.1 cm".into(),
+                Some((gain, _)) if gain > 0. => format!("+{:.1} cm", gain * 100.),
+                Some(_) => "0 cm".into(),
+                None => "—".into(),
             },
             BLUE,
         );
-        if !s.dry {
+        if self.woody == 0 {
+            note(ui, "Plant a tree or shrub to estimate irrigation.");
+        } else if response.is_none() {
+            note(
+                ui,
+                "Select a tree or shrub to see its response. Water totals cover all trees and shrubs.",
+            );
+        } else if !s.dry {
             note(ui, "Rain covers demand. Water changes the budget only.");
-        } else if self.woody > 0 {
+        } else if let Some((_, extrapolated)) = response {
             let percent = 100.
                 * self.model.relief(
                     i,
@@ -700,22 +738,24 @@ impl<'a> Editor<'a> {
                         ..s
                     },
                 );
-            note(
-                ui,
+            let coverage = if s.irrigate {
+                format!("Covers {percent:.0}% of the assumed deficit.")
+            } else {
                 format!(
-                    "This dose covers {percent:.0}% of the assumed deficit. {}",
-                    if extrapolated {
-                        "Includes extrapolation."
-                    } else {
-                        "Uses species proxies."
-                    }
-                ),
-            );
+                    "Irrigation is off. This dose would cover {percent:.0}% of the assumed deficit."
+                )
+            };
+            let basis = if extrapolated {
+                "Includes extrapolation."
+            } else {
+                "Uses species proxies."
+            };
+            note(ui, format!("{coverage} {basis}"));
         }
         note(
             ui,
             format!(
-                "Year {} compares this dose with none. Full dose in this model is {} L for {} weeks.",
+                "Year {} compares this dose with none. Full coverage assumes {} L per week for {} weeks.",
                 i + 1,
                 self.model.litres_per_plant_week,
                 self.model.dry_weeks[i]

@@ -7,21 +7,51 @@ mod panel;
 #[derive(Clone, Copy)]
 pub(super) enum Drag {
     Corner(usize),
+    Insert(usize),
     Move { origin: Point, copy: bool },
 }
 
+// Hit testing and drawing use the same projected handles, including the
+// closing edge. Leave enough room to grab either end of a short segment.
+fn handles(points: &[Pos2]) -> impl Iterator<Item = (Drag, Pos2)> + '_ {
+    let corners = points
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| (Drag::Corner(i), p));
+    let edges = points
+        .iter()
+        .copied()
+        .zip(points.iter().copied().cycle().skip(1))
+        .enumerate()
+        .filter(|&(_, (a, b))| points.len() < 128 && a.distance(b) >= 38.)
+        .map(|(i, (a, b))| (Drag::Insert(i + 1), a.lerp(b, 0.5)));
+    corners.chain(edges)
+}
+
+fn handle_at(points: &[Pos2], pos: Pos2) -> Option<Drag> {
+    handles(points)
+        .filter_map(|(kind, p)| {
+            let d = p.distance_sq(pos);
+            (d < 12. * 12.).then_some((kind, d))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(kind, _)| kind)
+}
+
 pub(super) struct Planner {
+    pub(super) previous_view: Option<Camera>,
     pub active: bool,
     pub fit: bool,
     pub drawing: bool,
     pub templates: Vec<Recipe>,
     pub custom: Vec<Recipe>,
     pub(super) recipe: Recipe,
-    selected: Option<usize>,
-    points: Vec<Point>,
+    pub(super) selected: Option<usize>,
+    pub(super) points: Vec<Point>,
+    pub(super) future: Vec<Point>,
     pub drag: Option<Drag>,
     box_start: Option<Point>,
-    naming: Option<String>,
+    pub(super) naming: Option<String>,
 }
 impl Planner {
     pub fn new(
@@ -46,6 +76,7 @@ impl Planner {
             .and_then(|s| eframe::get_value::<Vec<Recipe>>(s, "custom"))
             .unwrap_or_default();
         Self {
+            previous_view: None,
             recipe: templates[0].clone(),
             templates,
             custom,
@@ -54,6 +85,7 @@ impl Planner {
             drawing: false,
             selected: None,
             points: vec![],
+            future: vec![],
             drag: None,
             box_start: None,
             naming: None,
@@ -67,15 +99,26 @@ impl Planner {
     }
     pub fn reset(&mut self) {
         self.points.clear();
+        self.future.clear();
         self.drawing = false;
         self.drag = None;
         self.box_start = None;
     }
     pub fn close(&mut self) {
+        self.previous_view = None;
         self.reset();
         self.selected = None;
         self.active = false;
         self.naming = None;
+    }
+    fn drawing_hint(&self) -> &'static str {
+        match self.points.len() {
+            0 => "Drag a box or click the first corner.",
+            1 => "Click at least two more corners.",
+            2 => "Add one more corner to close.",
+            _ if !planting::simple(&self.points) => "Check crossed edges or small area.",
+            _ => "Click the first corner or press Enter.",
+        }
     }
 }
 pub fn quantity(n: usize) -> String {
@@ -98,6 +141,17 @@ pub fn example() -> Result<Park, String> {
         .map_err(|e| format!("Invalid example file. {e}"))
 }
 impl Gui {
+    // A site-wide layer supersedes all previous patches, even a clearing.
+    // A zero count alone can also mean low density or a path exclusion.
+    fn covered_count(&self) -> usize {
+        let corners = self.park.site.corners();
+        self.park
+            .patches
+            .iter()
+            .rposition(|b| b.points.len() == 4 && corners.iter().all(|p| b.points.contains(p)))
+            .unwrap_or(0)
+    }
+
     pub(super) fn fit_view(&mut self, r: Rect) {
         if !self.planner.active {
             self.god = Camera::fit(self.park.site);
@@ -117,6 +171,9 @@ impl Gui {
         self.god = cam;
     }
     pub(super) fn open_planner(&mut self) {
+        if !self.planner.active {
+            self.planner.previous_view = Some(self.god);
+        }
         self.scale.ruler = None;
         self.cancel();
         self.comparison = None;
@@ -176,11 +233,11 @@ impl Gui {
             return;
         }
         if self.planner.drawing {
-            if ctx.input(|i| i.key_pressed(Key::Enter)) {
+            if ctx.input(|i| i.key_pressed(Key::Enter)) && planting::simple(&self.planner.points) {
                 self.add_patch(ctx, self.planner.points.clone());
             }
-            if ctx.input(|i| i.key_pressed(Key::Backspace)) {
-                self.planner.points.pop();
+            if ctx.input(|i| i.key_pressed(Key::Backspace)) && !self.planner.points.is_empty() {
+                self.step(false);
             }
         } else if ctx.input(|i| i.key_pressed(Key::Delete)) {
             self.remove_patch();
@@ -208,9 +265,10 @@ impl Gui {
             },
         )
     }
-    fn transform(&self, points: &mut [Point], drag: Drag, end: Point) {
+    fn transform(&self, points: &mut Vec<Point>, drag: Drag, end: Point) {
         match drag {
             Drag::Corner(j) => points[j] = end,
+            Drag::Insert(j) => points.insert(j, end),
             Drag::Move { origin, .. } => {
                 for k in 0..2 {
                     let bound = [self.park.site.x(), self.park.site.z()][k];
@@ -225,10 +283,33 @@ impl Gui {
             }
         }
     }
+    fn boundary_handle(&self, i: usize, r: Rect, pos: Pos2) -> Option<Drag> {
+        let projected: Vec<_> = self.park.patches[i]
+            .points
+            .iter()
+            .map(|&a| self.project(r, a))
+            .collect();
+        handle_at(&projected, pos)
+    }
     pub(super) fn planner_input(&mut self, ui: &Ui, r: Rect, resp: &Response) {
         let ctx = ui.ctx();
         if resp.secondary_clicked() {
-            self.choose_patch(None);
+            if self.planner.drawing && !self.planner.points.is_empty() {
+                self.step(false);
+            } else if let Some(i) = self.planner.selected
+                && let Some(pos) = resp.hover_pos()
+                && let Some(Drag::Corner(j)) = self.boundary_handle(i, r, pos)
+            {
+                let mut patch = self.park.patches[i].clone();
+                if patch.points.len() > 3 {
+                    patch.points.remove(j);
+                    self.commit_patch(ctx, patch, Some(i));
+                } else {
+                    self.notify(ctx, "Keep at least three corners in a patch.");
+                }
+            } else {
+                self.choose_patch(None);
+            }
             return;
         }
         if resp.drag_started_by(PointerButton::Primary)
@@ -240,11 +321,7 @@ impl Gui {
             } else if !self.planner.drawing
                 && let Some(i) = self.planner.selected
             {
-                self.planner.drag = self.park.patches[i]
-                    .points
-                    .iter()
-                    .position(|&a| self.project(r, a).distance(origin) < 12.)
-                    .map(Drag::Corner);
+                self.planner.drag = self.boundary_handle(i, r, origin);
                 if self.planner.drag.is_none()
                     && self
                         .badge(&self.park.patches[i].points, r, true)
@@ -295,10 +372,18 @@ impl Gui {
                     self.add_patch(ctx, self.planner.points.clone());
                 } else if self.planner.points.last() != Some(&at) && self.planner.points.len() < 128
                 {
+                    self.planner.future.clear();
                     self.planner.points.push(at);
                 }
             } else {
                 let raw = self.god.ground(r, pos);
+                // A handle can project outside the polygon. A click without
+                // dragging should keep that patch selected.
+                if let Some(i) = self.planner.selected
+                    && self.boundary_handle(i, r, pos).is_some()
+                {
+                    return;
+                }
                 if (resp.double_clicked() || resp.triple_clicked())
                     && self.park.site.contains([raw.x, raw.z])
                 {
@@ -325,7 +410,7 @@ impl Gui {
             ui.input(|i| i.pointer.interact_pos())
                 .filter(|_| self.planner.drag.is_some() || self.planner.box_start.is_some())
         });
-        let outline = |points: &[Point], active: bool, closed: bool| {
+        let outline = |points: &[Point], active: bool, closed: bool, covered: bool| {
             let pts: Vec<_> = points.iter().map(|&a| self.project(r, a)).collect();
             if pts.len() > 1 {
                 let line = if closed {
@@ -346,24 +431,24 @@ impl Gui {
                         if active { 2.5 } else { 1.4 },
                         if active {
                             Color32::from_rgb(255, 244, 161)
+                        } else if covered {
+                            Color32::from_white_alpha(110)
                         } else {
                             WHITE
                         },
                     ),
                 ));
             }
-            if active {
-                for pos in pts {
-                    p.circle_filled(pos, 5., WHITE);
-                    p.circle_stroke(pos, 5., Stroke::new(1.7, GREEN));
-                    if cursor.is_some_and(|q| q.distance(pos) < 10.) {
-                        ui.ctx().set_cursor_icon(CursorIcon::Grab);
-                    }
-                }
-            }
+            pts
         };
-        for (i, b) in self.park.patches.iter().enumerate() {
+        let covered_count = self.covered_count();
+        let order = (0..self.park.patches.len())
+            .filter(|&i| Some(i) != self.planner.selected)
+            .chain(self.planner.selected);
+        for i in order {
+            let b = &self.park.patches[i];
             let active = Some(i) == self.planner.selected;
+            let covered = i < covered_count;
             let mut pts = b.points.clone();
             if active
                 && let Some(j) = self.planner.drag
@@ -371,25 +456,12 @@ impl Gui {
             {
                 self.transform(&mut pts, j, self.location(r, pos))
             }
-            outline(&pts, active, true);
+            let screen = outline(&pts, active, true, covered);
             if active {
                 self.patch_dimensions(&p, r, &pts, true);
             }
             let badge = self.badge(&pts, r, active);
             let at = badge.center();
-            if active && cursor.is_some_and(|q| badge.contains(q)) {
-                ui.ctx().set_cursor_icon(CursorIcon::Grab);
-                let tip = Rect::from_center_size(at - vec2(0., 35.), vec2(200., 26.));
-                p.rect_filled(tip, 6, INK);
-                center(
-                    &p,
-                    tip.center(),
-                    "Drag to move   ·   Ctrl-drag to copy",
-                    12.,
-                    WHITE,
-                    true,
-                );
-            }
             let text = if active {
                 format!("{}   ·   {}", i + 1, surface(area(&pts)))
             } else {
@@ -398,11 +470,61 @@ impl Gui {
             p.rect(
                 badge,
                 9,
-                if active { GREEN } else { INK },
+                if active {
+                    GREEN
+                } else if covered {
+                    MUTED
+                } else {
+                    INK
+                },
                 Stroke::new(1.4, WHITE),
                 StrokeKind::Inside,
             );
             center(&p, at, text, 12., WHITE, true);
+            if !active {
+                continue;
+            }
+            for (kind, pos) in handles(&screen) {
+                if matches!(kind, Drag::Insert(_)) {
+                    if self.planner.drag.is_some() {
+                        continue;
+                    }
+                    p.circle(pos, 7., GREEN, Stroke::new(1.2, WHITE));
+                    for axis in [vec2(3.2, 0.), vec2(0., 3.2)] {
+                        p.line_segment([pos - axis, pos + axis], Stroke::new(1.4, WHITE));
+                    }
+                } else {
+                    p.circle(pos, 5., WHITE, Stroke::new(1.7, GREEN));
+                }
+            }
+            if let Some(q) = cursor {
+                let hint = match self.planner.drag.or_else(|| handle_at(&screen, q)) {
+                    Some(Drag::Insert(_)) => "Drag + to add a corner",
+                    Some(Drag::Corner(_)) if pts.len() > 3 => {
+                        "Drag to reshape · Right-click to remove"
+                    }
+                    Some(Drag::Corner(_)) => "Drag to reshape · Keep 3 corners",
+                    Some(Drag::Move { copy: true, .. }) => "Release to place a copy",
+                    Some(Drag::Move { .. }) => "Release to move the patch",
+                    None if badge.contains(q) => "Drag to move · Ctrl-drag to copy",
+                    None => continue,
+                };
+                ui.ctx().set_cursor_icon(if self.planner.drag.is_some() {
+                    CursorIcon::Grabbing
+                } else {
+                    CursorIcon::Grab
+                });
+                let margin = 124_f32.min(r.width() * 0.5);
+                let x = q.x.clamp(r.left() + margin, r.right() - margin);
+                let y = if q.y < r.top() + 45. {
+                    q.y + 32.
+                } else {
+                    q.y - 32.
+                };
+                let tip = Rect::from_center_size(pos2(x, y), vec2(240., 26.));
+                p.rect_filled(tip, 6, INK);
+                center(&p, tip.center(), hint, 12., WHITE, true);
+            }
         }
         if self.planner.drawing {
             let mut pts = self.planner.points.clone();
@@ -427,8 +549,43 @@ impl Gui {
                     center(&p, b.center(), text, 12., WHITE, true);
                 }
             }
-            outline(&pts, true, pts.len() > 2);
+            for pos in outline(&pts, true, pts.len() > 2, false) {
+                p.circle(pos, 5., WHITE, Stroke::new(1.7, GREEN));
+            }
             self.patch_dimensions(&p, r, &pts, pts.len() > 2);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn midpoint_insertion_follows_the_selected_edge_including_the_last() {
+        let p = [pos2(0., 0.), pos2(80., 0.), pos2(80., 80.), pos2(0., 80.)];
+        assert!(matches!(
+            handle_at(&p, pos2(40., 1.)),
+            Some(Drag::Insert(1))
+        ));
+        assert!(matches!(
+            handle_at(&p, pos2(1., 40.)),
+            Some(Drag::Insert(4))
+        ));
+        assert!(matches!(
+            handle_at(&p, pos2(79., 79.)),
+            Some(Drag::Corner(2))
+        ));
+        assert!(handle_at(&p, pos2(40., 40.)).is_none());
+    }
+
+    #[test]
+    fn crowded_or_full_boundaries_keep_corner_handles_only() {
+        for p in [
+            vec![pos2(0., 0.), pos2(18., 0.), pos2(9., 10.)],
+            (0..128).map(|i| pos2(i as f32 * 60., 0.)).collect(),
+        ] {
+            assert_eq!(handles(&p).count(), p.len());
         }
     }
 }

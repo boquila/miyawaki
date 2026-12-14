@@ -9,16 +9,25 @@ fn money(total: f64) -> String {
     format!("$ {}", planner::quantity(total as usize))
 }
 
-fn field(ui: &mut Ui, b: Rect, v: &mut u64) -> Response {
+fn field(ui: &mut Ui, b: Rect, v: &mut u64, unit: &str) -> Response {
+    let is_rate = !unit.is_empty();
+    let suffix = if !is_rate || *v == 0 || *v >= 10_000_000 {
+        String::new()
+    } else {
+        format!(" / {unit}")
+    };
     ui.place(
         b,
-        DragValue::new(v).speed(100.).custom_formatter(|n, _| {
-            if n == 0. {
-                "—".into()
-            } else {
-                format!("{n:.0}")
-            }
-        }),
+        DragValue::new(v)
+            .speed(100.)
+            .suffix(suffix)
+            .custom_formatter(move |n, _| {
+                if n == 0. && is_rate {
+                    "—".into()
+                } else {
+                    format!("{n:.0}")
+                }
+            }),
     )
 }
 
@@ -74,7 +83,7 @@ impl Editor<'_> {
         } else {
             value(ui, "Budget", "No limit", MUTED);
         }
-        value(ui, "All irrigation", volume(cost.lines[0].qty), BLUE);
+        value(ui, "10-year irrigation", volume(cost.lines[0].qty), BLUE);
         if peak > 0. {
             value(
                 ui,
@@ -112,6 +121,7 @@ impl Editor<'_> {
             ui,
             rect(b.right() - 112., b.top(), 112., 26.),
             &mut p.budget_clp,
+            "",
         );
         if r.changed() {
             price_edit = Some(r.dragged());
@@ -139,7 +149,7 @@ impl Editor<'_> {
             ui,
             "Zero means no limit. Warnings leave the plan unchanged.",
         );
-        heading(ui, "Unit rates · CLP");
+        heading(ui, "CLP per unit");
         note(
             ui,
             "Enter local rates. A dash means unpriced. Set a rate to zero to clear it.",
@@ -160,7 +170,11 @@ impl Editor<'_> {
             let qty = if line.unit == "m³" {
                 format!("{:.3} m³", line.qty)
             } else if line.unit == "visit" {
-                format!("{:.0} visits", line.qty)
+                format!(
+                    "{:.0} {}",
+                    line.qty,
+                    if line.qty == 1. { "visit" } else { "visits" }
+                )
             } else {
                 format!("{:.1} {}", line.qty, line.unit)
             };
@@ -172,8 +186,19 @@ impl Editor<'_> {
                 MUTED,
                 false,
             );
-            let resp = field(ui, rect(b.right() - 108., b.top() + 4., 108., 28.), rate)
-                .on_hover_text(format!("CLP per {}", line.unit));
+            let hint = if *rate == 0 {
+                format!("Enter CLP per {}", line.unit)
+            } else {
+                let subtotal = money(line.cost());
+                format!("CLP per {}\n{} subtotal · {subtotal}", line.unit, line.name)
+            };
+            let resp = field(
+                ui,
+                rect(b.right() - 108., b.top() + 4., 108., 28.),
+                rate,
+                line.unit,
+            )
+            .on_hover_text(hint);
             if resp.changed() {
                 price_edit = Some(resp.dragged());
             }

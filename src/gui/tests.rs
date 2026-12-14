@@ -669,7 +669,7 @@ fn swap_single_plant_in_place_and_cancel_without_an_edit() {
     assert_eq!(t.gui.selected, Some(0));
     t.click(469., 418.);
     assert!(t.gui.swap.is_some());
-    t.click(402., 276.);
+    t.click(112., 398.);
     let mut changed = park.clone();
     changed.items[0].id = "arrayan".into();
     assert_eq!(t.gui.park, changed);
@@ -703,7 +703,7 @@ fn swap_by_typing_latin_name_or_unaccented_spanish() {
     t.key(Key::Enter, false);
     assert!(t.gui.swap.is_some());
     assert_eq!(t.gui.park.items[0].id, "quillay");
-    t.click(502., 231.);
+    t.click(244., 343.);
     t.key(Key::ArrowDown, true);
     t.key(Key::ArrowDown, false);
     t.key(Key::Enter, true);
@@ -756,7 +756,7 @@ fn swap_one_patch_stem_without_changing_the_recipe_or_neighbors() {
         (296., 174.)
     };
     t.click(x + 173., y + 244.);
-    t.click(x + 112., y + 102.);
+    t.click(112., 398.);
     t.frame(vec![]);
     let g = &mut t.gui;
     assert_eq!(g.park.items.len(), 0);
@@ -883,4 +883,142 @@ fn cost_limits_survive_project_save_and_do_not_change_growth() {
     assert_eq!(restored, t.gui.park);
     t.gui.step(false);
     assert_eq!(t.gui.park, original);
+}
+
+#[test]
+fn blank_park_stages_its_name_and_site_before_switching_to_design() {
+    let mut t = Harness::new();
+    t.gui.scenario(scenarios::Example::Native).unwrap();
+    let saved = t.gui.park.clone();
+    t.click(316., 48.);
+    t.frame(vec![]);
+    assert!(t.gui.project.as_ref().unwrap().new);
+    t.click(362., 285.);
+    t.frame(vec![Event::Text("Parque Los Boldos".into())]);
+    t.click(570., 413.);
+    t.click(354., 450.);
+    let draft = t.gui.project.as_ref().unwrap();
+    assert_eq!(draft.site, Site::LARGE);
+    assert!(draft.path);
+    assert_eq!(draft.name, "Parque Los Boldos");
+    assert_eq!(t.gui.park, saved);
+    t.click(543., 538.);
+    t.frame(vec![]);
+    assert!(t.gui.project.is_none());
+    assert_eq!(t.gui.year, 0.);
+    assert_eq!(t.gui.park.site, Site::LARGE);
+    assert!(t.gui.park.path);
+    assert_eq!(t.gui.park.name, "Parque Los Boldos");
+    assert!(t.gui.planner.active && t.gui.park.items.is_empty());
+    t.click(730., 32.);
+    assert_eq!(t.gui.park, saved);
+}
+
+#[test]
+fn search_place_done_scrub_and_copy() {
+    let mut t = Harness::new();
+    t.modifiers = Modifiers::COMMAND;
+    t.key(Key::F, true);
+    t.key(Key::F, false);
+    t.modifiers = Modifiers::NONE;
+    t.frame(vec![Event::Text("quillaja".into())]);
+    assert_eq!(t.gui.search, "quillaja");
+    t.key(Key::Enter, true);
+    t.key(Key::Enter, false);
+    assert_eq!(t.gui.brush.as_deref(), Some("quillay"));
+    t.click(655., 380.);
+    t.click(754., 420.);
+    t.click(730., 32.);
+    assert_eq!(t.gui.brush.as_deref(), Some("quillay"));
+    t.click(650., 380.);
+    t.click(783., 640.);
+    assert_eq!(t.gui.selected, Some(1));
+    assert!(t.gui.brush.is_none());
+    assert_eq!(t.gui.park.items.len(), 2);
+    t.click(376., 310.);
+    assert_eq!(t.gui.year, 3.);
+    t.modifiers = Modifiers::COMMAND;
+    t.key(Key::D, true);
+    t.key(Key::D, false);
+    t.modifiers = Modifiers::NONE;
+    assert_eq!(t.gui.brush.as_deref(), Some("quillay"));
+    t.click(731., 400.);
+    assert_eq!(t.gui.park.items.len(), 3);
+}
+
+#[test]
+fn draft_undo_and_switching_tools_keep_committed_work() {
+    let mut t = Harness::new();
+    t.gui.god.yaw = 0.46;
+    t.gui.god.zoom = 1.3;
+    t.click(120., 697.);
+    t.click(75., 695.);
+    t.click(482., 229.);
+    t.click(740., 251.);
+    let points = t.gui.planner.points.clone();
+    assert_eq!(points.len(), 2);
+    let history = t.gui.history.undo.len();
+    t.click(730., 32.);
+    assert_eq!(t.gui.planner.points.len(), 1);
+    t.click(770., 32.);
+    assert_eq!(t.gui.planner.points, points);
+    t.click(563., 31.);
+    t.click(396., 738.);
+    t.click(244., 94.);
+    t.click(76., 698.);
+    assert_eq!(t.gui.planner.points, points);
+    assert_eq!(t.gui.history.undo.len(), history);
+    assert!(t.gui.planner.drawing && !t.gui.walking && !t.gui.care.open);
+    t.click(746., 466.);
+    t.click(75., 695.);
+    assert_eq!(t.gui.park.patches.len(), 1);
+    t.click(244., 94.);
+    assert!(!t.gui.planner.active);
+    assert_eq!(t.gui.god.yaw, 0.46);
+    assert_eq!(t.gui.god.zoom, 1.3);
+}
+
+#[test]
+fn care_selection_is_safe_to_inspect() {
+    let mut t = Harness::new();
+    let mut park = Park::empty();
+    park.add("quillay", 0., 0., 0.);
+    t.gui.replace(park.clone());
+    t.frame(vec![]);
+    t.click(399., 738.);
+    t.click(650., 360.);
+    assert_eq!(t.gui.selected, Some(0));
+    t.pointer(650., 360., true);
+    t.frame(vec![Event::PointerMoved(pos2(681., 374.))]);
+    t.pointer(681., 374., false);
+    t.key(Key::R, true);
+    t.key(Key::Delete, true);
+    assert_eq!(t.gui.park, park);
+    assert_eq!(t.gui.selected, Some(0));
+}
+
+#[test]
+fn insert_and_remove_corners_with_the_mouse() {
+    let mut t = Harness::new();
+    t.click(120., 697.);
+    t.click(75., 695.);
+    t.pointer(482., 229., true);
+    t.frame(vec![Event::PointerMoved(pos2(740., 466.))]);
+    t.pointer(740., 466., false);
+    t.frame(vec![]);
+    let original = t.gui.park.patches[0].points.clone();
+    t.pointer(611., 229., true);
+    let pos = pos2(610., 294.);
+    t.frame(vec![Event::PointerMoved(pos)]);
+    t.pointer(pos.x, pos.y, false);
+    assert_eq!(t.gui.park.patches[0].points.len(), 5);
+    for pressed in [true, false] {
+        t.frame(vec![Event::PointerButton {
+            pos,
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }]);
+    }
+    assert_eq!(t.gui.park.patches[0].points, original);
 }

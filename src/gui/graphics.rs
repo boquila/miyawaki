@@ -9,7 +9,7 @@ pub(super) enum Mode {
     Laptop,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Graphics {
     mode: Mode,
     reduced: bool,

@@ -69,7 +69,7 @@ impl Gui {
             || ui.input(|i| i.key_pressed(Key::I))
                 && !ui.ctx().egui_wants_keyboard_input()
                 && self.swap.is_none())
-            && !self.settings
+            && self.project.is_none()
             && !self.help
             && !self.planner.drawing
         {
@@ -111,7 +111,7 @@ impl Gui {
                 self.person.tilt = (self.person.tilt + delta.y * 0.005).clamp(-1.45, 1.45);
             }
         } else {
-            if !self.planner.active && response.secondary_clicked() {
+            if (!self.planner.active || self.care.open) && response.secondary_clicked() {
                 self.cancel();
             }
             if let Some(pos) = cursor {
@@ -122,7 +122,7 @@ impl Gui {
                         (self.god.zoom * (scroll * 0.003).exp()).clamp(0.55 / site.scale(), 9.);
                     self.pan(world - self.god.ground(r, pos));
                 }
-                if !measuring && !self.planner.active && response.clicked() {
+                if !measuring && (!self.planner.active || self.care.open) && response.clicked() {
                     self.scale.ruler = None;
                     let at = self.god.ground(r, pos);
                     if let Some(id) = self.brush.clone() {
@@ -132,6 +132,7 @@ impl Gui {
                                 self.park.patch(at.x, at.z);
                             } else {
                                 self.park.add(&id, at.x, at.z, self.rotation);
+                                self.last_placed = self.park.items.len().checked_sub(1);
                             }
                         }
                     } else {
@@ -156,6 +157,9 @@ impl Gui {
                 self.planner_input(ui, r, &response);
             }
             if !measuring
+                && !self.care.open
+                && self.swap.is_none()
+                && self.scale.ruler.is_none()
                 && response.drag_started_by(PointerButton::Primary)
                 && !shift
                 && let Some(i) = self.selected
@@ -184,7 +188,8 @@ impl Gui {
                     self.park.items[i].x = at.x.clamp(-self.park.site.x(), self.park.site.x());
                     self.park.items[i].z = at.z.clamp(-self.park.site.z(), self.park.site.z());
                     self.dirty = true;
-                } else if shift
+                } else if self.planner.active
+                    || shift
                     || response.dragged_by(PointerButton::Secondary)
                     || response.dragged_by(PointerButton::Middle)
                 {
@@ -289,7 +294,11 @@ impl Gui {
                     .selection_species()
                     .map_or(1.86, |s| s.size(self.year).1);
                 self.ring(&p, r, center, spread);
-                if self.scale.ruler.is_none() && !measuring && !self.care.open {
+                if self.scale.ruler.is_none()
+                    && !measuring
+                    && !self.care.open
+                    && self.swap.is_none()
+                {
                     self.inspector(ui, r, self.god.screen(r, center));
                 }
             }
@@ -462,28 +471,49 @@ impl Gui {
         if !self.walking {
             let info = rect(r.left() + 20., r.top() + 20., 212., 35.);
             panel(p, info);
+            let edit =
+                hit(ui, info, "edit_site").on_hover_text("Change site size and park settings");
+            if edit.hovered() {
+                p.rect_filled(info, 9, TINT);
+            }
+            if edit.clicked() && !self.unfinished_patch(ui.ctx()) {
+                self.open_settings();
+            }
+            center(
+                p,
+                info.right_center() - vec2(13., 1.),
+                "›",
+                20.,
+                GREEN,
+                true,
+            );
             icon(p, info.left_center() + vec2(19., 0.), Icon::Tree, GREEN);
             let count =
                 self.park.items.iter().filter(|i| i.id != BENCH).count() + self.plan.plants.len();
             let site = self.park.site;
-            left(
-                p,
-                info.left_center() + vec2(36., -1.),
-                if site.area() >= 10000. {
-                    format!(
-                        "{} plants   ·   {:.1} ha",
-                        planner::quantity(count),
-                        site.area() / 10000.
-                    )
-                } else {
-                    format!(
-                        "{count} plants   ·   {:.0} × {:.0} m",
-                        site.width, site.depth
-                    )
-                },
-                13.4,
+            let count_text = planner::quantity(count);
+            let plants = if count == 1 { "plant" } else { "plants" };
+            let size = if site.area() >= 10_000. {
+                format!("{:.1} ha", site.area() / 10_000.)
+            } else {
+                format!("{:.0} × {:.0} m", site.width, site.depth)
+            };
+            // Leave room for the settings chevron, even with seven-digit counts.
+            let summary = format!("{count_text} {plants}   ·   {size}");
+            let font = FontId::new(13.4, FontFamily::Name("strong".into()));
+            let text = p.layout_no_wrap(summary, font.clone(), INK);
+            let available = info.width() - 59.;
+            let text = if text.size().x > available {
+                let mut smaller = font;
+                smaller.size *= available / text.size().x;
+                p.layout_no_wrap(text.text().to_owned(), smaller, INK)
+            } else {
+                text
+            };
+            p.galley(
+                info.left_center() + vec2(36., -text.size().y * 0.5),
+                text,
                 INK,
-                true,
             );
             if self.planner.active || site.scale() > 1. || self.grid || self.scale.dimensions {
                 let ppm = r.height() / camera.height(r);
@@ -584,34 +614,85 @@ impl Gui {
         if self.care.open && (comparison || self.care.previewing()) {
             return;
         }
-        let hint = if self.care.open && !self.walking {
-            "Click a tree or shrub to see its estimate"
-        } else if self.walking {
+        let pos = r.center_bottom() - vec2(0., 30.);
+        if let Some(id) = self.brush.as_deref()
+            && !self.walking
+            && self.scale.ruler.is_none()
+        {
+            let name = match id {
+                BENCH => "bench",
+                PATCH => "quick bed",
+                _ => self.catalog.get(id).map_or("plant", |s| s.name.as_str()),
+            };
+            let b = Rect::from_center_size(pos, vec2(366., 41.));
+            panel(p, b);
+            ui.interact(
+                b,
+                ui.scope_id().with("placement_bar"),
+                Sense::click_and_drag(),
+            );
+            let done = rect(b.right() - 91., b.top() + 4., 87., 33.);
+            let action =
+                hit(ui, done, "finish_planting").on_hover_text(if self.last_placed.is_some() {
+                    "Stop placing and select the last item  (Esc to stop without selecting)"
+                } else {
+                    "Finish placing  (Esc)"
+                });
+            left(
+                &p.with_clip_rect(rect(b.left(), b.top(), 265., b.height())),
+                b.left_center() + vec2(15., 0.),
+                format!("Click to place {name}"),
+                13.8,
+                INK,
+                true,
+            );
+            p.rect_filled(done, 7, if action.hovered() { INK } else { GREEN });
+            center(p, done.center(), "Done", 14., WHITE, true);
+            if action.clicked() {
+                let placed = self.last_placed;
+                self.cancel();
+                self.selected = placed;
+                ui.ctx().request_repaint();
+            }
+            return;
+        }
+        let hint = if self.walking {
             "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
-        } else if self.scale.dimensions && !self.planner.drawing {
-            "Alt-click two points   Measure      ·      Esc   Clear ruler"
+        } else if self.swap.is_some() {
+            "Choose a replacement on the left   ·   Esc cancels"
+        } else if self.scale.ruler.is_some() {
+            "Alt-click two points to measure   ·   Esc clears the ruler"
+        } else if self.care.open {
+            "Click a tree or shrub to see its estimate"
         } else if self.planner.drawing {
-            "Drag a box    ·    Or click corners, then Enter    ·    Esc cancels"
+            "Drag a box or click corners   ·   Enter to finish"
         } else if self.planner.active {
-            "Click to edit    ·    Drag corners    ·    Double-click to visit"
-        } else if self.brush.as_deref() == Some(PATCH) {
-            "Click   Plant patch      ·      Esc   Finish"
-        } else if self.brush.is_some() {
-            "Click   Place      ·      R   Rotate      ·      Esc   Finish"
+            if self.planner.selected.is_some() {
+                "Drag corners or + handles   ·   Drag the badge to move"
+            } else if self.park.patches.is_empty() {
+                "Choose a mix, then click Draw patch or Fill site"
+            } else {
+                "Click a patch to edit   ·   Drag to pan   ·   Double-click to visit"
+            }
         } else if self.selected_stem.is_some() {
             "Swap a single plant    ·    Edit patch to change the mix"
         } else if self.selected.is_some() {
-            "Drag selection   Move      ·      R   Rotate      ·      Del   Remove"
+            "Drag to move    ·    R to rotate    ·    Ctrl+D to copy"
+        } else if self.scale.dimensions {
+            "Alt-click two points to measure   ·   Esc clears the ruler"
+        } else if self.park.items.is_empty() && self.park.patches.is_empty() {
+            "Choose a plant on the left, then click the ground"
         } else {
-            "Drag   Orbit      ·      Right drag   Pan      ·      Scroll   Zoom"
+            "Click to select   ·   Drag to orbit   ·   Right drag to pan   ·   Scroll to zoom"
         };
-        let pos = r.center_bottom() - vec2(0., 30.);
-        if self.walking
-            || self.planner.active
-            || self.brush.is_some()
-            || self.god.zoom * self.park.site.scale() > 1.15
+        if (self.selected.is_some() || self.selected_stem.is_some())
+            && r.height() < 470.
+            && !self.care.open
         {
-            let bg = Rect::from_center_size(pos, vec2(398., 34.));
+            return;
+        }
+        if self.walking || self.planner.active || self.god.zoom * self.park.site.scale() > 1.15 {
+            let bg = Rect::from_center_size(pos, vec2(424., 34.));
             p.rect_filled(bg, 17, Color32::from_black_alpha(150));
             center(p, pos, hint, 13., WHITE, true);
         } else {
@@ -641,10 +722,7 @@ impl Gui {
             ui.scope_id().with("inspector"),
             Sense::click_and_drag(),
         );
-        if self.swap.is_some() {
-            self.swap_picker(ui, bounds);
-            return;
-        }
+        let mut scrub = None;
         left(
             p,
             pos2(x + 16., y + 24.),
@@ -697,10 +775,20 @@ impl Gui {
             }
             p.add(Shape::line(line, Stroke::new(2., GREEN)));
             p.circle_filled(pt(self.year, h), 4., GREEN);
-            let graph_hit = ui.interact(graph, ui.scope_id().with("growth"), Sense::hover());
-            if let Some(pos) = graph_hit.hover_pos() {
-                let yr = ((pos.x - graph.left()) / graph.width() * LAST_YEAR as f32).round();
+            let graph_hit = ui
+                .interact(graph, ui.scope_id().with("growth"), Sense::click_and_drag())
+                .on_hover_cursor(CursorIcon::PointingHand);
+            if let Some(pos) = graph_hit
+                .interact_pointer_pos()
+                .or_else(|| graph_hit.hover_pos())
+            {
+                let yr = ((pos.x - graph.left()) / graph.width() * LAST_YEAR as f32)
+                    .round()
+                    .clamp(0., LAST_YEAR as f32);
                 let (height, spread) = s.size(yr);
+                if graph_hit.is_pointer_button_down_on() || graph_hit.clicked() {
+                    scrub = Some(yr);
+                }
                 p.circle_filled(pt(yr, height), 3., INK);
                 let source = s
                     .growth_source
@@ -731,6 +819,24 @@ impl Gui {
         }
         let mut compare = false;
         if let Some(s) = species {
+            let study = rect(x + 157., y + 162., 74., 24.);
+            let response = hit(ui, study, "study_selected")
+                .on_hover_text("Inspect leaves, flowers and growth  (I)");
+            if response.hovered() {
+                p.rect_filled(study, 6, TINT);
+            }
+            center(p, study.center(), "Study  ↗", 12.5, GREEN, true);
+            if response.clicked() {
+                let seed = self
+                    .selected
+                    .map(|i| self.park.items[i].seed)
+                    .or_else(|| self.selected_stem.map(|s| s.seed))
+                    .unwrap_or(0);
+                self.study = Some(study::Study::new(&s.id, seed));
+                self.playing = false;
+                ui.ctx().request_repaint();
+                return;
+            }
             let status = s.status(self.season, self.year);
             left(
                 p,
@@ -760,8 +866,14 @@ impl Gui {
             icon(p, swap.right_center() - vec2(16., 0.), Icon::Down, WHITE);
             if resp.clicked() {
                 self.swap = Some(swap::Picker::default());
+                self.playing = false;
                 ui.ctx().request_repaint();
             }
+        }
+        if let Some(year) = scrub {
+            self.playing = false;
+            self.set_year(year);
+            ui.ctx().request_repaint();
         }
         if compare {
             self.compare();
@@ -797,35 +909,31 @@ impl Gui {
             }
             return;
         }
-        if tool(
-            ui,
-            rect(x + 14., bottom, 62., 32.),
-            Icon::Rotate,
-            "Rotate 45°",
-            false,
-        ) {
-            self.rotate();
-        }
-        if tool(
-            ui,
-            rect(x + 91., bottom, 62., 32.),
-            Icon::Copy,
-            "Place another",
-            false,
-        ) {
-            let item = &self.park.items[self.selected.unwrap()];
-            self.rotation = item.yaw;
-            self.brush = Some(item.id.clone());
-            self.selected = None;
-        }
-        if tool(
-            ui,
-            rect(x + 168., bottom, 62., 32.),
-            Icon::Trash,
-            "Delete object",
-            false,
-        ) {
-            self.remove();
+        for (i, (ico, name, tip)) in [
+            (Icon::Rotate, "Rotate", "Rotate 45°  (R)"),
+            (Icon::Copy, "Copy", "Place a copy  (Ctrl+D)"),
+            (Icon::Trash, "Delete", "Delete object  (Del)"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let b = rect(x + 10. + i as f32 * 76., bottom, 73., 32.);
+            let resp = hit(ui, b, tip).on_hover_text(tip);
+            let color = if i == 2 && resp.hovered() {
+                Color32::DARK_RED
+            } else {
+                INK
+            };
+            p.rect_filled(b, 6, if resp.hovered() { LINE } else { PALE });
+            icon(p, b.left_center() + vec2(15., 0.), ico, color);
+            left(p, b.left_center() + vec2(28., -0.8), name, 12., color, true);
+            if resp.clicked() {
+                match i {
+                    0 => self.rotate(),
+                    1 => self.place_copy(),
+                    _ => self.remove(),
+                }
+            }
         }
     }
 }
