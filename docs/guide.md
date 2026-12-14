@@ -6,15 +6,15 @@ Design a native Chilean park from a 24 × 18 m garden to a 25 ha landscape. Insp
 
 ## Run
 
-Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder next to it. From a source checkout, use `cargo run --release` with stable Rust and a desktop OpenGL 3.3 driver. The app works offline.
+Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder next to it. From a source checkout, use `cargo run --release` with stable Rust and a desktop OpenGL 3.3 driver. The app works offline. Click **?** for [help with the current tool](../assets/screenshots/help.png).
 
-1. Choose [New park](../assets/screenshots/new.png) for a blank site at year 0, or **Scenarios** to load an example. Click the park name or the site size above the map to rename or resize it and change paths. Choose **Apply changes** to keep your edits.
-2. Choose a plant or **Objects → Park bench**, then click the ground. **Ctrl+F** focuses the library search. Type a name and press **Enter** to choose the first result. Click again on the ground to place another. **R** rotates the preview. [Done](../assets/screenshots/placing.png) selects the last individual you placed. Right-click or press **Esc** to finish without selecting.
+1. Choose [New park](../assets/screenshots/new.png) for a blank site at year 0, or **Scenarios** to load an example. Click the park name or the site size above the map to rename or resize it. Choose **Apply changes** to keep your edits.
+2. Choose a plant or **Objects → Park bench**, then click the ground. **Ctrl+F** focuses the library search. Type a name, trait, season or mix. Use the arrow keys to highlight a result and press **Enter** to choose it. Click again on the ground to place another. **R** rotates the preview. [Done](../assets/screenshots/placing.png) selects the last individual you placed. Right-click or press **Esc** to finish without selecting.
 3. [Select a plant](../assets/screenshots/inspect.png) to view its dimensions. Hover on its chart for height, spread and the source. Drag on the chart to change the year. **Study** opens a close-up. Drag a selected manual placement to move it. **R** rotates it by 45°, **Ctrl+D** lets you place a copy and **Delete** removes it.
 4. Drag empty ground to orbit, right-drag to pan and scroll to zoom. The square corners button resets the camera. The grid adapts to the zoom level.
 5. Click or drag along the timeline to select a year. **Space** plays or pauses growth. All plants start in year 0. Benches stay the same size.
 6. In **Walk**, use WASD or the arrow keys, hold Shift for a faster pace and drag to turn. **Esc** restores the overhead camera. Walking is bounded to the plot and allows passage through models.
-7. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo. **Ctrl+S** saves a JSON layout and **Ctrl+O** opens one. The app also remembers the last park locally. Layouts store species IDs, positions in metres, rotations in radians, seeds, year and season. They use the current catalog when reopened.
+7. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo. **Ctrl+S** saves a JSON layout and **Ctrl+O** opens one. The app also remembers the last park locally. Layouts store species IDs, positions in metres, rotations in radians, seeds, year, season, camera angles and whether scale figures are shown. They use the current catalog when reopened.
 8. Use the camera button or **Ctrl+E** in either park view to save a PNG without the interface. The full window becomes the frame, so the aspect ratio can differ slightly from the editor.
 
 ![Eye-level view of the same planting](../assets/screenshots/walk.png)
@@ -23,7 +23,7 @@ Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder ne
 
 ![Six loadable designs](../assets/screenshots/gallery.png)
 
-**Parque Nativo** opens the original layout. **Paseo en familia** opens that same park at eye level, with the adult and child on the path in spring of year 6. **Reserva Central** opens a 20 ha patch plan.
+Each card opens an editable copy in **God view**. Try **Parque Nativo** for the original planting or **Paseo en familia** for the same design with figures. Click **Walk** to join the adult and child on the path. For a 20 ha project, open **Reserva Central** and choose **Patch planner**.
 
 | Design | What to explore |
 | --- | --- |
@@ -31,7 +31,22 @@ Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder ne
 | [Plaza del Sol](../assets/screenshots/plaza.png) | Four approaches meet at a circular palm court. Compare the autumn canopy with winter. |
 | [Bosque de Bolsillo](../assets/screenshots/pocket.png) | Follow a timber boardwalk between six editable planting patches. The Miyawaki setup starts on. Try restoring the sparse layout. |
 
-Save your design before switching if you want to keep a separate file. **Ctrl+Z** restores the previous planting and care settings. The camera, figures and preview date are view controls. Layouts save the terrain type, plants, benches, patches and care settings. Paths and the pond have fixed shapes. The path switch leaves the pond in place. Generated plants avoid the paved areas and water. Place manual objects with care.
+Use **Save** for a separate JSON file. After switching designs, **Ctrl+Z** brings back the previous park, camera, figures, year, season and planning view. Undoing an ordinary edit keeps your current viewpoint. The gallery reads the same design format as **Open**. Edit a JSON file in `data/scenarios` such as [native.json](../data/scenarios/native.json), or [reserva-central.json](../data/reserva-central.json), to change what a card loads. The optional `view` object sets `yaw` and `tilt` in radians and `people` as a boolean. Card thumbnails are snapshots.
+
+## Draw paths and ponds
+
+Choose **Paths & ponds** at the bottom of the library or in Patch planner. Click a shape on the map or in the list. Choose gravel, stone or timber for a path and set its width. Use **Closed loop** to join the ends. Switch between straight segments and smooth curves.
+
+![Editing the lakeside path](../assets/screenshots/paths.png)
+
+- **Draw path** and **Draw pond** start a shape. Click points, then press Enter. Paths need two points and loops or ponds need three. Right-drag to pan.
+- Drag a white point to reshape. Drag a **+** to insert a point, zooming in if needed. Right-click a point to remove it. Drag the shape to move it or hold Ctrl while dragging to copy it. Delete removes the selected shape.
+- Patch counts update automatically. Generated stems keep a 16 cm clearance from paths and ponds. Check individual placements and benches after moving a boundary. They keep their positions.
+- Older files convert their fixed paths and pond into editable shapes on opening. The new curves and constant path widths can change the number of generated stems near an edge. Save a copy if you need to keep the original file.
+
+## Resume a design
+
+The local autosave includes unfinished patch, path and pond outlines. Finish drawing before exporting or saving a JSON file. If the app cannot read a saved park or mix, click the park name and open **Recover autosaves**. Restore missing catalog entries, reload with **F5** and choose **Open copy** when available. **Export original** saves the raw RON data for manual recovery. A damaged file may still need repair.
 
 ## Swap a plant
 
@@ -74,17 +89,17 @@ All modes keep the planting list, growth curves and positions unchanged. A dista
 
 ## Plan a large site
 
-Choose **New park → 500 × 400 m → Create park** for a blank 20 ha plan. Open **Patch planner → Load 20 ha demo** to try five editable patches. Draw a rectangle or polygon, set plants per square metre and species weights, and decide how strongly plants cluster. Later patches override earlier areas. Save reusable mixes, double-click the plan to visit a spot, and export quantities or individual coordinates to CSV. [See the planner guide](patches.md) for all controls and the [template file](../data/templates.json) for editable defaults.
+Choose **New park → 500 × 400 m → Create park** for a blank 20 ha plan. Open **Scenarios → Reserva Central → Patch planner** to try five editable patches. Draw a rectangle or polygon, set plants per square metre and species weights, and decide how strongly plants cluster. Later patches override earlier areas. Save reusable mixes, double-click the plan to visit a spot, and export quantities or individual coordinates to CSV. [See the planner guide](patches.md) for all controls and the [template file](../data/templates.json) for editable defaults.
 
 ![Twenty-hectare site plan](../assets/screenshots/site.png)
 
 ## Identify and compare
 
-Press **I** while hovering over a plant, click one in Walk, or use the expand button in Compare. Rotate the model, examine the shoot and flower, and switch seasons. **Blind review** hides names and changes the browsing order. Left and Right cycle through specimens and Space reveals the name. The [tree audit](tree-audit.md) and [flower audit](flower-audit.md) explain the botanical references and remaining simplifications.
+Press **I** while hovering over a plant, click one in Walk, or choose **Study** in Compare. Select **A** or **B** and press **I** to study that side. Rotate the model, examine the shoot and flower, and switch seasons. **Blind review** switches to another specimen, hides names and changes the browsing order. Left and Right cycle through specimens and Space reveals the name. The [tree audit](tree-audit.md) and [flower audit](flower-audit.md) explain the botanical references and remaining simplifications.
 
 ![Chilco study](../assets/screenshots/study.png)
 
-Pause over a plant in either view to see its names and seasonal state. Choose **Compare** in the library or on a selected specimen. Click a column and pick a replacement from the library. Drag a portrait to turn it. Hover over the portrait to magnify it, or hover over the leaf or flower study to enlarge that detail. Search also matches traits, bloom seasons and the names of planting mixes. Try `esclerofilo` to browse the three [central Chilean woodland mixes](esclerofilo.md). For example, try `Winter`, `Opposite` or `Lanceolate`.
+Pause over a plant in either view to see its names and seasonal state. Choose **Compare** in the library or on a selected specimen. Click a column or press **A** or **B** and pick a replacement from the library. Choosing a plant already shown selects its column. Drag a portrait to turn it. Hover over the portrait to magnify it, or hover over the leaf or flower study to enlarge that detail. Search also matches traits, bloom seasons and the names of planting mixes. Try `esclerofilo` to browse the three [central Chilean woodland mixes](esclerofilo.md). For example, try `Winter`, `Opposite` or `Lanceolate`.
 
 ![Arrayán and Quillay in the botanical comparison](../assets/screenshots/compare.png)
 
@@ -118,16 +133,16 @@ See [development and CI](development.md) to run local checks, refresh all screen
 | --- | --- |
 | `src/main.rs`, `src/lib.rs`, `src/gui/` | Thin native entry point, eframe app shell, egui controls and interactions |
 | `src/establishment.rs`, `src/budget.rs`, `src/gui/care.rs`, `src/gui/care/` | Site response, quantities, costs and treatment comparisons |
-| `src/gui/scenarios.rs`, `src/terrain/garden.rs` | Example layouts and terrain shared by rendering and patch exclusions |
+| `src/gui/scenarios.rs`, `src/gui/ground.rs`, `src/terrain/garden.rs` | Scenario loader, shape editor and geometry shared by rendering and planting |
 | `src/gui/scale.rs`, `src/models/people.rs` | Projected measurements and static scale figures |
 | `src/catalog.rs` | Validates JSON and interpolates height and spread |
-| `src/park.rs` | Serializable park, demo layout, quick bed and undo history |
+| `src/park.rs` | Serializable park, legacy file conversion, quick bed and undo history |
 | `src/planting.rs`, `src/landscape.rs` | Deterministic area planting, CSV exports and camera-dependent model detail |
 | `src/models/` | Procedural plant forms and bench geometry |
-| `src/terrain.rs` | Ground, fixed path and decorative terrain |
+| `src/terrain.rs` | Seasonal ground and decorative terrain |
 | `src/camera.rs`, `src/mesh.rs` | Cameras, picking, scene assembly and library thumbnails |
 | `src/render/` | Glow draw callback, GPU buffers, lighting and shadow map |
 
 Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
 
-For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `help`, `paths`, `plan`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 10. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. In a specimen capture, set `MIYAWAKI_YEAR` to choose an age, `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.

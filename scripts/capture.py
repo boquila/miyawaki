@@ -14,7 +14,7 @@ GALLERY = {
     # File stem, view, season and whether to hide the editor.
     "park": ("6", "Spring", False),
     **{s: (s, "Spring", False) for s in (
-        "gallery", "new", "placing", "inspect", "lagoon", "pocket",
+        "gallery", "new", "placing", "inspect", "paths", "plan", "help", "lagoon", "pocket",
         "water", "soil", "method", "costs", "evidence"
     )},
     "plaza": ("plaza", "Autumn", False),
@@ -45,7 +45,7 @@ GALLERY = {
     **{s.lower(): ("10", s, True) for s in ("Spring", "Summer", "Autumn", "Winter")},
 }
 SMOKE = ("park", "winter-walk", "arrayan", "site", "care", "dimensions", "people",
-         "gallery", "water", "method", "new", "swap")
+         "gallery", "water", "method", "new", "swap", "plan", "paths", "help")
 PREVIEWS = ("native", "people", "lagoon", "plaza", "pocket", "reserve")
 
 

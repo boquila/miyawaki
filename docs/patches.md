@@ -2,7 +2,7 @@
 
 For a blank site, click **New park**, name it, choose dimensions or the **20 ha** preset and select **Create park**. Sites of at least one hectare open in Patch planner. **Site size → Apply changes** keeps existing positions and rejects dimensions that would cut them off.
 
-Choose **Patch planner → Load 20 ha demo** to explore the five-patch [Reserva Central design](../data/reserva-central.json). The example opens as one undoable edit. Choose **Ctrl+Z** to restore your previous layout.
+Choose **Scenarios → Reserva Central → Patch planner** to explore the five-patch [Reserva Central design](../data/reserva-central.json). This opens an editable copy of the example. Choose **Ctrl+Z** to restore your previous layout.
 
 ![A 500 by 400 metre site with a walking path, woodlands, meadow and two denser groves](../assets/screenshots/site.png)
 
@@ -13,7 +13,7 @@ Choose **Patch planner → Load 20 ha demo** to explore the five-patch [Reserva 
 3. Drag a white corner to reshape a selected patch. Drag a green **+** to add a corner. Zoom in for shorter edges. Right-click a corner to remove it. A patch needs at least three corners. Drag its green number and area badge to move it. **Ctrl-drag** the badge to copy it. Use **Remix** to change the random seed. Delete removes a selected patch. Undo and redo include the rules and geometry.
 4. **Fill site** creates a patch over the whole site. When patches already exist this button reads **Cover site**. Fully covered patches under a full-site rectangle are dimmed. Remove or reshape the rectangle to reveal them. Later patches take priority, so a clearing cuts out earlier planting. The displayed area measures the polygon. The plant count reflects the path and all later boundaries. Manual placements stay independent and can overlap patches.
 5. Scroll to zoom. Drag away from the handles to pan, or right-drag while drawing. Close the planner to return to the previous camera. The fit button returns to the north-up plan. The scale bar measures horizontal distance. Grid spacing adapts to zoom.
-6. Double-click the plan to see that location in 3D. On large sites **Walk** starts at the overhead focus. Click a plant while walking or hover it and press **I** to inspect the full specimen. Esc returns you to the previous view.
+6. Double-click the plan to see that location in 3D. On large sites **Walk** starts near the overhead focus when zoomed in or on a nearby path at whole-site scale. Click a plant while walking or hover it and press **I** to inspect the full specimen. Esc returns you to the previous view.
 
 In God view, click a generated plant and choose **Swap plant** to change one individual. The design saves the choice by stem seed in the patch's `swaps` list. Quantities and CSV exports include the change. The mix weights stay the same. Resizing a patch or changing density can move or hide a stem. **Remix** generates new seeds and clears individual swaps. A copied patch also starts with fresh seeds.
 
@@ -25,7 +25,7 @@ The three [Esclerófilo templates](esclerofilo.md) cover hillside, dry valley an
 
 Eight illustrative planting templates and a clearing are included. Check the [regional notes](plants.md#regional-starting-points) before adapting them. **Plants / m²** controls total density. Click a number to type or drag to adjust. Use **Clump** to increase the distance in metres over which nearby individuals tend to share a species. At zero, species are independently sampled.
 
-Weights are relative, by individual. A weight of 2 gives twice the chance of a weight of 1. The percentage is the target share. Hover a row to check its realized quantity. Small patches and heavy clustering can produce visibly different proportions. Click the species name to open its botanical study. Choose **+ Add** to include another species or remove a row with ×.
+Weights are relative, by individual. A weight of 2 gives twice the chance of a weight of 1. The percentage is the target share. Hover a row to check its realized quantity. Small patches and heavy clustering can produce visibly different proportions. Click the species name to open its botanical study. Choose **+ Add**, search by name and press **Enter** to add the highlighted species. Remove a row with ×.
 
 **Save mix** stores a named copy on this computer. The design JSON also carries the complete recipe and seed of each patch. Open another person's design, select a patch and use **Save mix** to reuse its settings locally.
 
@@ -44,9 +44,13 @@ Templates refer to IDs in [plants.json](../data/plants.json). F5 validates the c
 
 ## Counts, coordinates and scale
 
-**Export planting list · CSV** offers quantities by patch and species, or a row for each individual with coordinates in metres. The site center is the origin. Positive X points east and positive Z points south. Patch 0 is manual planting. Benches are excluded. Both exports include the full realization, independent of the displayed year, camera and level of detail.
+Open **Export plan or planting list**. Choose **Labeled site plan · PNG** for a north-up sheet showing patch boundaries, plant counts and scale. The sheet fits the whole site, omits figures and may skip overlapping numbers or long lists. Use the CSV for the complete list.
 
-An unobstructed rectangle uses the rounded density times area, with a minimum of one for positive density. Positions are jittered within cells. For other shapes the generator clips the grid to the boundary. The gravel path excludes centers with a small buffer. There is no guaranteed minimum separation, setback from manual objects or crown clearance. A saved plan reproduces the same positions and mix with the same generator. Keep a coordinate CSV with an issued design if positions need to stay fixed across future generator changes.
+![Labeled plan of Reserva Central](../assets/screenshots/plan.png)
+
+The CSV menu offers quantities by patch and species, or a row for each individual with coordinates in metres. The site center is the origin. Positive X points east and positive Z points south. Patch 0 is manual planting. Benches are excluded. Both exports include the full realization, independent of the displayed year, camera and level of detail.
+
+An unobstructed rectangle uses the rounded density times area, with a minimum of one for positive density. Positions are jittered within cells. For other shapes the generator clips the grid to the boundary. Paths and ponds exclude centers with a small buffer. There is no guaranteed minimum separation, setback from manual objects or crown clearance. A saved plan reproduces the same positions and mix with the same generator. Keep a coordinate CSV with an issued design if positions need to stay fixed across future generator changes.
 
 The [dense test](../assets/screenshots/dense.png) fills 500 × 400 m with 600,000 plants at 3/m² with the path disabled. This is a scale test. Real sites require a locally appropriate mix, spacing, soil assessment and monitoring. The templates and annual size estimates omit competition, mortality, reproductive maturity and local climate.
 
@@ -57,4 +61,4 @@ The editor supports rectangular sites from 24 × 18 m to 25 ha, up to 1,000 m pe
 - `src/planting.rs` validates shapes, distributes plants, resolves overlap and produces CSV files.
 - `src/gui/planner.rs` handles boundary drawing, transformation and history. `src/gui/planner/panel.rs` contains template controls.
 - `src/landscape.rs` chooses which patch plants to draw in detail. `src/models/distance.rs` supplies intermediate geometry.
-- [reserva-central.json](../data/reserva-central.json) is a normal saved design. The button loads a copy embedded at build time. Use **Ctrl+O** to open an edited file.
+- [reserva-central.json](../data/reserva-central.json) is a normal saved design. Its gallery card reads this file when available. Use **Ctrl+O** to open a separate copy.
