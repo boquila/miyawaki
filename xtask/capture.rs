@@ -176,6 +176,11 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
             Command::new(binary)
         };
         configure(&mut cmd, name, card);
+        // Hosted Macs rasterize OpenGL in software. Exercise the same scenes
+        // without multisampling while keeping gallery captures at full size.
+        if cfg!(target_os = "macos") && std::env::var_os("GITHUB_ACTIONS").is_some() {
+            cmd.env("MIYAWAKI_COMPACT", "1");
+        }
         let mut child = cmd
             .current_dir(work.path())
             .env("MIYAWAKI_CAPTURE", &path)
@@ -186,7 +191,7 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
                 ensure!(status.success(), "{name} exited with {status}");
                 break;
             }
-            if start.elapsed() > Duration::from_secs(90) {
+            if start.elapsed() > Duration::from_secs(300) {
                 let _ = child.kill();
                 child.wait()?;
                 bail!("{name} timed out");

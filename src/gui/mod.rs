@@ -89,7 +89,8 @@ pub struct Gui {
 
 impl Gui {
     pub fn run() -> eframe::Result {
-        let compact = profile::enabled() && std::env::var_os("MIYAWAKI_COMPACT").is_some();
+        let compact = (profile::enabled() || std::env::var_os("MIYAWAKI_CAPTURE").is_some())
+            && std::env::var_os("MIYAWAKI_COMPACT").is_some();
         let run = |multisampling| {
             let mut opts = eframe::NativeOptions {
                 viewport: ViewportBuilder::default()
@@ -107,7 +108,16 @@ impl Gui {
             eframe::run_native(
                 "Miyawaki",
                 opts,
-                Box::new(|cc| Ok(Box::new(Self::new(&cc.egui_ctx, cc.storage)))),
+                Box::new(|cc| {
+                    let gl = cc.gl.as_ref().ok_or("Missing OpenGL context")?;
+                    let mut app = Self::new(&cc.egui_ctx, cc.storage);
+                    if app.capture.is_some() || app.profile.is_some() {
+                        let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
+                        app.prepare_sample(&view)?;
+                    }
+                    app.renderer.initialize(gl, app.graphics.laptop())?;
+                    Ok(Box::new(app))
+                }),
             )
         };
         // Some desktop drivers and Xvfb expose OpenGL 3.3 without a
@@ -218,13 +228,6 @@ impl Gui {
             .and_then(|s| eframe::get_value(s, "design_view"))
         {
             app.restore_view(view);
-        }
-        // A sample always runs without a user's saved design or view.
-        if app.capture.is_some() || app.profile.is_some() {
-            let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
-            if let Err(error) = app.prepare_sample(&view) {
-                app.notify(ctx, error);
-            }
         }
         if let Some(storage) = storage.filter(|_| has_saved_park) {
             app.resume_drawing(storage);
@@ -588,7 +591,8 @@ impl Gui {
         if self.capture.is_some() {
             self.frames += 1;
             ctx.request_repaint();
-            if self.frames == 5 {
+            // Allow two layout passes before reading back the rendered view.
+            if self.frames == 3 {
                 let path = self.capture.take().unwrap();
                 let thumb = std::env::var_os("MIYAWAKI_THUMB").is_some();
                 ctx.request_screenshot(move |img| {

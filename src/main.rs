@@ -3,7 +3,18 @@
 fn main() -> eframe::Result {
     let mut args = std::env::args_os().skip(1);
     let Some(flag) = args.next() else {
-        return miyawaki::gui::Gui::run();
+        let result = miyawaki::gui::Gui::run();
+        if let Err(e) = &result
+            && std::env::var_os("MIYAWAKI_CAPTURE").is_none()
+            && std::env::var_os("MIYAWAKI_PROFILE").is_none()
+        {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("Miyawaki could not start")
+                .set_description(format!("Miyawaki requires desktop OpenGL 3.3.\n\n{e}"))
+                .show();
+        }
+        return result;
     };
     if flag == "--version" || flag == "-V" {
         println!("Miyawaki {}", env!("CARGO_PKG_VERSION"));
@@ -46,13 +57,11 @@ fn main() -> eframe::Result {
 
 fn check_walk() -> std::io::Result<()> {
     use std::{env, fs, io, process::Command};
-    let path = env::temp_dir().join(format!("miyawaki-walk-{}.csv", std::process::id()));
-    if path.try_exists()? {
-        return Err(io::Error::other(format!(
-            "Already exists: {}",
-            path.display()
-        )));
-    }
+    let path = tempfile::Builder::new()
+        .prefix("miyawaki-walk-")
+        .tempdir()?
+        .keep()
+        .join("walk.csv");
     println!(
         "Leave the window visible during the walk. Results in {}",
         path.display()

@@ -1,6 +1,9 @@
 /target/
 *.log
 /build-log.txt
-__pycache__/
+/Plant-audit.csv
+/Field-observations.csv
+/Miyawaki-Plant-Review.zip
+/rasgos.csv
 .DS_Store
 Thumbs.db

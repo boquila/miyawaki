@@ -93,13 +93,25 @@ impl Sources {
     }
 }
 
-fn object(json: &str, file: &str) -> Result<serde_json::Map<String, Value>, String> {
-    serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| format!("{file}: {e}"))
+fn parse(id: &str, [traits, growth, sources]: [&str; 3]) -> Result<Species, String> {
+    let read = super::document::read;
+    validate(
+        id,
+        [
+            read(traits, "traits.json")?,
+            read(growth, "growth.json")?,
+            read(sources, "sources.json")?,
+        ],
+    )
 }
 
-pub(super) fn parse(id: &str, [traits, growth, sources]: [&str; 3]) -> Result<Species, String> {
-    let mut data = object(traits, "traits.json")?;
-    let growth = object(growth, "growth.json")?;
+pub(super) fn validate(id: &str, [traits, growth, sources]: [Value; 3]) -> Result<Species, String> {
+    let Value::Object(mut data) = traits else {
+        return Err("traits.json: expected an object".into());
+    };
+    let Value::Object(growth) = growth else {
+        return Err("growth.json: expected an object".into());
+    };
     for (fields, file, is_growth) in [
         (&data, "traits.json", false),
         (&growth, "growth.json", true),
@@ -134,8 +146,7 @@ pub(super) fn parse(id: &str, [traits, growth, sources]: [&str; 3]) -> Result<Sp
     }
     plant.project()?;
     plant.validate()?;
-    let sources: Sources = serde_json::from_str(sources.trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("sources.json: {e}"))?;
+    let sources = Sources::deserialize(sources).map_err(|e| format!("sources.json: {e}"))?;
     sources
         .check(&data)
         .map_err(|e| format!("sources.json: {e}"))?;

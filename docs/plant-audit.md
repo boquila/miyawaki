@@ -74,4 +74,4 @@ cargo build --locked --release
 cargo xtask audit --rasgos rasgos.csv --csv Plant-audit.csv --kit Miyawaki-Plant-Review.zip
 ```
 
-The script checks the file hash, exact scientific names, units and aggregate values. It stops on discrepancies so a correction cannot silently overwrite the published data. Omit `--rasgos rasgos.csv` for a local export without the comparison, record counts, agreement scores or low-agreement flags. The saved source notes remain available offline. Use the app's catalog validation for geometry constraints and field references.
+The audit checks the file hash, exact scientific names, units and aggregate values. It stops on discrepancies so a correction cannot silently overwrite the published data. Omit `--rasgos rasgos.csv` for a local export without the comparison, record counts, agreement scores or low-agreement flags. The saved source notes remain available offline. Use the app's catalog validation for geometry constraints and field references.

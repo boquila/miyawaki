@@ -1,4 +1,5 @@
 //! Plant traits and twenty-year growth profiles. Editing guide in docs/plants.md.
+mod document;
 mod growth;
 mod library;
 pub mod review;

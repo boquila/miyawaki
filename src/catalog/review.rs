@@ -26,31 +26,31 @@ impl Record {
             .ok_or("Choose a species folder")?;
         let read = |file: &str| {
             let path = folder.join(file);
-            fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+            let json = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            super::document::read(&json, file)
         };
         let [traits, growth, sources] = FILES;
-        let raw = [read(traits)?, read(growth)?, read(sources)?];
-        super::library::parse(id, raw.each_ref().map(String::as_str))?;
-        let [traits, growth, sources] =
-            raw.map(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')));
-        Ok(Self {
-            traits: traits.map_err(|e| e.to_string())?,
-            growth: growth.map_err(|e| e.to_string())?,
-            sources: sources.map_err(|e| e.to_string())?,
-        })
+        let record = Self {
+            traits: read(traits)?,
+            growth: read(growth)?,
+            sources: read(sources)?,
+        };
+        if record.traits["id"] != id {
+            return Err(format!("traits.json: id must match folder {id:?}"));
+        }
+        record.species()?;
+        Ok(record)
     }
 
     pub fn documents(&self) -> [&Value; 3] {
         [&self.traits, &self.growth, &self.sources]
     }
 
-    pub fn validate(&self) -> Result<(), String> {
-        let json = self.documents().map(Value::to_string);
-        super::library::parse(
+    pub fn species(&self) -> Result<super::Species, String> {
+        super::library::validate(
             self.traits["id"].as_str().ok_or("Missing species ID")?,
-            json.each_ref().map(String::as_str),
+            self.documents().map(Clone::clone),
         )
-        .map(|_| ())
     }
 
     pub fn fields(&self, growth: bool) -> Vec<Field<'_>> {

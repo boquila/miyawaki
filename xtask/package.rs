@@ -55,6 +55,7 @@ pub fn plants(dir: &Path) -> Result<Vec<PathBuf>> {
 fn stage(root: &Path, binary: &Path, plants: &Path) -> Result<()> {
     fs::copy(binary, root.join(APP))?;
     fs::copy("LICENSE", root.join("LICENSE"))?;
+    crate::notices::write(root)?;
     fs::create_dir_all(root.join("docs"))?;
     for entry in fs::read_dir("docs")? {
         let path = entry?.path();
@@ -65,7 +66,7 @@ fn stage(root: &Path, binary: &Path, plants: &Path) -> Result<()> {
     for folder in self::plants(plants)? {
         let dest = root.join("data/plants").join(folder.file_name().unwrap());
         fs::create_dir_all(&dest)?;
-        for file in ["traits.json", "growth.json", "sources.json"] {
+        for file in miyawaki::catalog::review::FILES {
             fs::copy(folder.join(file), dest.join(file))?;
         }
     }

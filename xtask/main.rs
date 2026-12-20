@@ -1,6 +1,7 @@
 //! Native maintenance commands. The app itself has no dependency on these tools.
 mod audit;
 mod capture;
+mod notices;
 mod package;
 
 use anyhow::{Result, bail};

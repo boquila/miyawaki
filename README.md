@@ -49,6 +49,6 @@ See [development](docs/development.md) for Linux setup, tests and packaging. To 
 
 ## License and data
 
-Miyawaki is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). The [source for each release](https://github.com/boquila/miyawaki/releases) is available alongside its binaries.
+Miyawaki is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). The [source for each release](https://github.com/boquila/miyawaki/releases) is available alongside its binaries. Release archives include dependency and font notices in `THIRD-PARTY.txt`.
 
 Selected traits from Rasgos-CL by Alfaro et al. (2023) are used under CC BY 2.0. See the [trait mapping and attribution](docs/plants.md#rasgos-cl-trait-mapping) and the [species records](data/plants) for sources.

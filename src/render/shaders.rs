@@ -1,4 +1,64 @@
-#version 330 core
+//! OpenGL compiles these two GLSL stages together for the park and shadow passes.
+use super::{HasContext, gl};
+
+/// The caller owns the current GL context for the duration of the link.
+pub(super) unsafe fn program(gl: &gl::Context) -> Result<gl::Program, String> {
+    unsafe {
+        let program = gl.create_program()?;
+        for (stage, kind, src) in [
+            ("vertex", gl::VERTEX_SHADER, VERTEX),
+            ("fragment", gl::FRAGMENT_SHADER, FRAGMENT),
+        ] {
+            let shader = gl.create_shader(kind)?;
+            gl.shader_source(shader, src);
+            gl.compile_shader(shader);
+            if !gl.get_shader_compile_status(shader) {
+                let log = gl.get_shader_info_log(shader);
+                gl.delete_shader(shader);
+                gl.delete_program(program);
+                return Err(format!(
+                    "OpenGL 3.3 {stage} shader failed to compile: {log}"
+                ));
+            }
+            gl.attach_shader(program, shader);
+            gl.delete_shader(shader);
+        }
+        gl.link_program(program);
+        if !gl.get_program_link_status(program) {
+            let log = gl.get_program_info_log(program);
+            gl.delete_program(program);
+            return Err(format!("Could not link the park shaders: {log}"));
+        }
+        Ok(program)
+    }
+}
+
+const VERTEX: &str = r"#version 330 core
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 rgb;
+uniform mat4 view_proj;
+uniform mat4 light;
+uniform int pass;
+out vec3 world;
+out vec3 color;
+out vec2 screen;
+out vec3 shadow_uv;
+void main(){
+    color=rgb*1.25;
+    world=position;
+    shadow_uv=(light*vec4(position,1.)).xyz*.5+.5;
+    if(pass==0){
+        gl_Position=light*vec4(position,1.);
+    }else if(pass==1){
+        screen=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+        gl_Position=vec4(screen,1.,1.);
+    }else{
+        gl_Position=view_proj*vec4(position,1.);
+    }
+}
+";
+
+const FRAGMENT: &str = r"#version 330 core
 uniform mat4 inverse_vp;
 uniform sampler2DShadow depth_tex;
 uniform bool walk;
@@ -213,3 +273,4 @@ void main(){
     }
     frag=vec4(c,1.);
 }
+";
