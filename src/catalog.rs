@@ -1,6 +1,7 @@
 //! Plant traits and twenty-year growth profiles. Editing guide in docs/plants.md.
 mod growth;
 mod library;
+pub mod review;
 use growth::Growth;
 pub use library::check_plant;
 use serde::Deserialize;
@@ -553,6 +554,12 @@ fn data_paths(file: &str) -> impl Iterator<Item = PathBuf> {
         .ok()
         .and_then(|path| path.parent().map(|dir| dir.join(file)));
     std::iter::once(PathBuf::from(file)).chain(beside_exe)
+}
+
+pub(crate) fn plant_directory() -> PathBuf {
+    data_paths("data/plants")
+        .find(|p| p.is_dir())
+        .unwrap_or_default()
 }
 
 /// Use the same search order for editable data in the checkout and in packages.

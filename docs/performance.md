@@ -151,7 +151,7 @@ For a separate synchronized draw test set `MIYAWAKI_SYNC_GL=1` in the environmen
 
 ## Large park walk
 
-On Windows, double-click **Check walk.cmd** next to the executable or run `scripts\check-walk.cmd` from the checkout. Let the app move and turn without touching the keyboard or mouse. The script runs the quick route in Laptop mode. It requests a small window (980 × 650 logical pixels) without multisampling via `MIYAWAKI_COMPACT=1`. The app closes after 100 measured frames. The script prints the slowest draws with and without scenery updates and the CSV path in your temporary folder. Every ten measured frames the app flushes the file so a partial run can still be useful.
+In the extracted folder, run `.\miyawaki.exe --check-walk | Out-Host` in PowerShell or `./miyawaki --check-walk` on Linux and macOS. Let the app move and turn without touching the keyboard or mouse. The command runs the quick route in Laptop mode. It requests a small window (980 × 650 logical pixels) without multisampling via `MIYAWAKI_COMPACT=1`. The app closes after 100 measured frames. The command prints the slowest draws with and without scenery updates and the CSV path in your temporary folder. Every ten measured frames the app flushes the file so a partial run can still be useful.
 
 A spike in `park_ms` on rows with `changed=1` points to extra work during a scenery update. In synchronized tests, `first_gl_error` holds the first nonzero OpenGL error code observed after a park draw, including warm-up. Zero means no error was observed. Ordinary profiles leave it blank. A clean run cannot rule out driver issues or identify the source of a Windows sound.
 

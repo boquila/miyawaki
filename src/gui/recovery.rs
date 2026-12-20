@@ -7,6 +7,28 @@ struct Backup {
     raw: String,
     date: Option<(Season, f32)>,
 }
+
+impl Backup {
+    fn design(&self, catalog: &Catalog) -> Result<Design, String> {
+        if self.key == "custom" {
+            return Err("Planting mixes".into());
+        }
+        let park: Park = ron::from_str(&self.raw).map_err(|_| "Unreadable park")?;
+        park.validate(catalog)
+            .map_err(|error| format!("{} · {error}", park.name))?;
+        let (season, year) = self
+            .date
+            .filter(|(_, y)| y.is_finite())
+            .unwrap_or((Season::Spring, 6.));
+        Ok(Design {
+            park,
+            view: None,
+            year: Some(year),
+            season,
+        })
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Recovery {
     backups: Vec<Backup>,
@@ -81,32 +103,33 @@ impl Recovery {
         }
         let mut chosen = None;
         ui.collapsing("Recover autosaves", |ui| {
-            ui.small("These copies could not be opened at startup. Restore missing catalog entries and reload, or export the original data.");
+            ui.small("Restore missing catalog entries and reload, or export the original data.");
             ScrollArea::vertical().max_height(100.).show(ui, |ui| {
-                for (i,b) in self.backups.iter().enumerate().rev() {
-                    let mut park = None;
-                    let title = if b.key=="custom" {
-                        "Planting mixes".to_owned()
-                    } else if let Ok(p)=ron::from_str::<Park>(&b.raw) {
-                        let name=p.name.clone();
-                        match p.validate(catalog) {
-                            Ok(()) => {park=Some(p);name}
-                            Err(e) => format!("{name} · {e}")
-                        }
-                    } else {"Unreadable park".to_owned()};
-                    ui.push_id(i,|ui|{
-                        ui.label(title);
-                        ui.horizontal(|ui|{
-                            if let Some(park)=park && ui.button("Open copy").clicked() {
-                                let (season,year)=b.date.unwrap_or((Season::Spring,6.));
-                                chosen=Some(Design{park,view:None,year:Some(year),season});
+                for (i, backup) in self.backups.iter().enumerate().rev() {
+                    let design = backup.design(catalog);
+                    ui.push_id(i, |ui| {
+                        ui.label(match &design {
+                            Ok(d) => &d.park.name,
+                            Err(label) => label,
+                        });
+                        ui.horizontal(|ui| {
+                            if let Ok(design) = design
+                                && ui.button("Open copy").clicked()
+                            {
+                                chosen = Some(design);
                             }
                             if ui.button("Export original · RON").clicked()
-                                && let Some(path)=rfd::FileDialog::new()
-                                .add_filter("Original autosave",&["ron"])
-                                .set_file_name(format!("{}-{}.ron",b.key,i+1)).save_file() {
-                                *status=Some(files::write_bytes(&path,b.raw.as_bytes())
-                                    .map_or_else(|e|e.to_string(),|_|"Backup exported".to_string()));
+                                && let Some(path) = rfd::FileDialog::new()
+                                    .add_filter("Original autosave", &["ron"])
+                                    .set_file_name(format!("{}-{}.ron", backup.key, i + 1))
+                                    .save_file()
+                            {
+                                let result = files::write_bytes(&path, backup.raw.as_bytes());
+                                *status =
+                                    Some(result.map_or_else(
+                                        |e| e.to_string(),
+                                        |_| "Backup exported".into(),
+                                    ));
                             }
                         });
                     });

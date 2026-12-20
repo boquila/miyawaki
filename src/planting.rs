@@ -90,32 +90,20 @@ impl Recipe {
 }
 pub fn templates(c: &Catalog) -> Result<Vec<Recipe>, String> {
     const FILE: &str = "data/templates.json";
-    let path = if std::path::Path::new(FILE).exists() {
-        FILE.into()
-    } else {
-        std::env::current_exe()
-            .unwrap_or_default()
-            .with_file_name(FILE)
-    };
-    let json = match std::fs::read_to_string(path) {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            include_str!("../data/templates.json").to_owned()
+    crate::catalog::load_data(FILE, include_str!("../data/templates.json"), |json| {
+        let recipes: Vec<Recipe> =
+            serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+        if recipes.is_empty() {
+            return Err("Add a recipe to data/templates.json".into());
         }
-        Err(e) => return Err(e.to_string()),
-    };
-    let recipes: Vec<Recipe> = serde_json::from_str(json.trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("{FILE} {e}"))?;
-    if recipes.is_empty() {
-        return Err("Add a recipe to data/templates.json".into());
-    }
-    for (i, r) in recipes.iter().enumerate() {
-        if recipes[..i].iter().any(|previous| previous.name == r.name) {
-            return Err(format!("Duplicate planting template '{}'", r.name));
+        for (i, r) in recipes.iter().enumerate() {
+            if recipes[..i].iter().any(|previous| previous.name == r.name) {
+                return Err(format!("Duplicate planting template '{}'", r.name));
+            }
+            r.validate(c)?
         }
-        r.validate(c)?
-    }
-    Ok(recipes)
+        Ok(recipes)
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

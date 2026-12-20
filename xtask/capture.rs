@@ -1,0 +1,238 @@
+use anyhow::{Context, Result, bail, ensure};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashSet,
+    fs,
+    path::Path,
+    process::Command,
+    thread,
+    time::{Duration, Instant},
+};
+
+const SMOKE: &[&str] = &[
+    "park",
+    "winter-walk",
+    "arrayanes-walk",
+    "arrayan",
+    "site",
+    "care",
+    "dimensions",
+    "people",
+    "gallery",
+    "water",
+    "method",
+    "new",
+    "swap",
+    "plan",
+    "paths",
+    "help",
+    "neighbors",
+    "waterfront",
+];
+const EXTRA: &[&str] = &[
+    "placing",
+    "inspect",
+    "lagoon",
+    "pocket",
+    "soil",
+    "costs",
+    "evidence",
+    "arrayanes",
+    "lakeshore",
+    "plaza",
+    "walk",
+    "compare",
+    "study",
+    "flowers",
+    "espino",
+    "quillay",
+    "framework",
+    "seedling",
+    "palm",
+    "araucaria",
+    "notro",
+    "espino-pods",
+    "chilco",
+    "coiron",
+    "blue",
+    "nalca",
+    "litre",
+    "algarrobo",
+    "orchid",
+    "boldo",
+    "patagua",
+    "dense",
+    "grove",
+    "spring",
+    "summer",
+    "autumn",
+    "winter",
+];
+const CARDS: &[&str] = &[
+    "native",
+    "people",
+    "lagoon",
+    "plaza",
+    "pocket",
+    "reserve",
+    "arrayanes",
+];
+
+pub fn run(binary: &Path, args: &[String]) -> Result<()> {
+    match args {
+        [] => capture(binary, "target/smoke", SMOKE, false),
+        [arg] if arg == "--gallery" => capture(
+            binary,
+            "assets/screenshots",
+            &[SMOKE, EXTRA].concat(),
+            false,
+        ),
+        [arg] if arg == "--previews" => capture(binary, "assets/scenarios", CARDS, true),
+        _ => bail!("Expected --gallery, --previews or no options"),
+    }
+}
+
+pub fn smoke(binary: &Path) -> Result<()> {
+    capture(
+        binary,
+        "target/package-smoke",
+        &[SMOKE, &["review"]].concat(),
+        false,
+    )
+}
+
+fn configure(cmd: &mut Command, name: &str, card: bool) {
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().starts_with("MIYAWAKI_") {
+            cmd.env_remove(key);
+        }
+    }
+    let season = match name {
+        "arrayanes" | "arrayanes-walk" | "lakeshore" | "plaza" | "arrayan" | "notro" | "chilco"
+        | "autumn" => "Autumn",
+        "flowers" | "araucaria" | "espino-pods" | "coiron" | "nalca" | "litre" | "algarrobo"
+        | "summer" => "Summer",
+        "quillay" | "boldo" | "winter-walk" | "winter" => "Winter",
+        _ => "Spring",
+    };
+    let view = match name {
+        "park" => "6",
+        "waterfront" => "walk:lagoon",
+        "lakeshore" | "arrayanes-walk" => "walk:arrayanes",
+        "winter-walk" => "walk",
+        "espino" => "spines",
+        "quillay" | "framework" | "seedling" => "plant:quillay",
+        "palm" => "plant:palma-chilena",
+        "espino-pods" => "plant:espino",
+        "blue" => "plant:azul-de-cordillera",
+        "orchid" => "plant:orquidea",
+        "spring" | "summer" | "autumn" | "winter" => "10",
+        "arrayan" | "araucaria" | "notro" | "chilco" | "coiron" | "nalca" | "litre"
+        | "algarrobo" | "boldo" | "patagua" => &format!("plant:{name}"),
+        _ => name,
+    };
+    cmd.env("MIYAWAKI_VIEW", view)
+        .env("MIYAWAKI_SEASON", season);
+    if card {
+        cmd.env("MIYAWAKI_THUMB", "1");
+    }
+    if card || name == "winter-walk" || view == "10" {
+        cmd.env("MIYAWAKI_CLEAN", "1");
+    }
+    match name {
+        "lakeshore" => {
+            cmd.env("MIYAWAKI_YAW", "-1.42");
+        }
+        "framework" | "seedling" => {
+            cmd.env("MIYAWAKI_WOOD", "1")
+                .env("MIYAWAKI_FIXED", "1")
+                .env("MIYAWAKI_YEAR", if name == "seedling" { "3" } else { "10" });
+        }
+        "palm" => {
+            cmd.env("MIYAWAKI_YEAR", "4");
+        }
+        "notro" => {
+            cmd.env("MIYAWAKI_YEAR", "12");
+        }
+        _ => {}
+    }
+}
+
+fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()> {
+    let headless = cfg!(target_os = "linux")
+        && ["DISPLAY", "WAYLAND_DISPLAY"]
+            .iter()
+            .all(|var| std::env::var_os(var).is_none_or(|v| v.is_empty()));
+    fs::create_dir_all(output)?;
+    let mut seen = HashSet::new();
+    for &name in views {
+        let work = tempfile::tempdir()?;
+        let path = work.path().join("capture.png");
+        let mut cmd = if headless {
+            let mut cmd = Command::new("xvfb-run");
+            cmd.args(["-a", "-s", "-screen 0 1600x1000x24"]).arg(binary);
+            cmd
+        } else {
+            Command::new(binary)
+        };
+        configure(&mut cmd, name, card);
+        let mut child = cmd
+            .current_dir(work.path())
+            .env("MIYAWAKI_CAPTURE", &path)
+            .spawn()?;
+        let start = Instant::now();
+        loop {
+            if let Some(status) = child.try_wait()? {
+                ensure!(status.success(), "{name} exited with {status}");
+                break;
+            }
+            if start.elapsed() > Duration::from_secs(90) {
+                let _ = child.kill();
+                child.wait()?;
+                bail!("{name} timed out");
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        let bytes = fs::read(path).with_context(|| format!("No screenshot for {name}"))?;
+        let png =
+            image::load_from_memory(&bytes).with_context(|| format!("Invalid PNG for {name}"))?;
+        let (w, h) = (png.width(), png.height());
+        let size_ok = if card {
+            (w, h) == (480, 360)
+        } else {
+            w.min(h) >= 480
+        };
+        ensure!(
+            size_ok && bytes.len() >= 16_384 && seen.insert(Sha256::digest(png.as_bytes())),
+            "{name} produced a small, blank or duplicate frame"
+        );
+        fs::write(Path::new(output).join(format!("{name}.png")), bytes)?;
+        println!("Captured {name} ({w} x {h})");
+    }
+    Ok(())
+}
+
+#[test]
+fn gallery_tracks_all_documented_views() {
+    let names = |dir: &str| {
+        fs::read_dir(dir)
+            .unwrap()
+            .map(|p| {
+                p.unwrap()
+                    .path()
+                    .file_stem()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect::<HashSet<_>>()
+    };
+    assert_eq!(
+        names("assets/screenshots"),
+        SMOKE.iter().chain(EXTRA).map(|s| s.to_string()).collect()
+    );
+    assert_eq!(
+        names("assets/scenarios"),
+        CARDS.iter().map(|s| s.to_string()).collect()
+    );
+}

@@ -97,7 +97,7 @@ fn object(json: &str, file: &str) -> Result<serde_json::Map<String, Value>, Stri
     serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|e| format!("{file}: {e}"))
 }
 
-fn parse(id: &str, [traits, growth, sources]: [&str; 3]) -> Result<Species, String> {
+pub(super) fn parse(id: &str, [traits, growth, sources]: [&str; 3]) -> Result<Species, String> {
     let mut data = object(traits, "traits.json")?;
     let growth = object(growth, "growth.json")?;
     for (fields, file, is_growth) in [

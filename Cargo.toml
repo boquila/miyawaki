@@ -3,6 +3,8 @@ name = "miyawaki"
 version = "0.1.0"
 edition = "2024"
 description = "A 3D park design studio for native Chilean flora"
+license = "AGPL-3.0-only"
+repository = "https://github.com/boquila/miyawaki"
 
 [dependencies]
 egui = "0.37"
@@ -10,12 +12,24 @@ eframe = { version = "0.37", default-features = false, features = ["glow", "defa
 glam = "0.33"
 bytemuck = "1.25"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 rfd = "0.17"
 image = { version = "0.25", default-features = false, features = ["png"] }
 rayon = "1.12"
 tempfile = { version = "3.27", default-features = false }
 ron = "0.12"
+
+[[example]]
+name = "xtask"
+path = "xtask/main.rs"
+
+[dev-dependencies]
+anyhow = "1"
+csv = "1"
+flate2 = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [profile.dev]
 opt-level = 1

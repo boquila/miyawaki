@@ -255,8 +255,20 @@ impl Gui {
                     CollapsingHeader::new("Catalog data")
                         .open(reload.then_some(true))
                         .show(ui, |ui| {
-                            ui.small("Edit the JSON files in the data folder.");
-                            reload |= ui.button("Reload catalog  (F5)").clicked();
+                            ui.horizontal(|ui| {
+                                if ui.button("Review a plant").clicked()
+                                    && let Some(folder) = rfd::FileDialog::new()
+                                        .set_title("Choose one species folder")
+                                        .set_directory(crate::catalog::plant_directory())
+                                        .pick_folder()
+                                {
+                                    match review::Review::open(folder) {
+                                        Ok(review) => self.review = Some(review),
+                                        Err(e) => draft.catalog_status = Some(e),
+                                    }
+                                }
+                                reload |= ui.button("Reload catalog  (F5)").clicked();
+                            });
                         });
                     if let Some(msg) = &draft.catalog_status {
                         ui.label(msg);

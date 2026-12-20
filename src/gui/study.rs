@@ -457,11 +457,25 @@ impl Gui {
                     true,
                     Align2::RIGHT_CENTER,
                 );
+                let hovered_year = ui
+                    .input(|i| i.pointer.hover_pos())
+                    .filter(|&pos| {
+                        !study.blind && rect(x - 8., base - 61., width + 16., 86.).contains(pos)
+                    })
+                    .map(|pos| {
+                        ((pos.x - x) / width * LAST_YEAR as f32)
+                            .round()
+                            .clamp(0., LAST_YEAR as f32) as usize
+                    });
+                let observation =
+                    hovered_year.and_then(|yr| s.observations.iter().find(|p| p.year == yr));
+                // Use the axis label row for the selected year when a field
+                // observation needs a second line. Font widths vary by OS.
                 let mut curve = Vec::new();
                 for j in 0..=LAST_YEAR {
                     let pt = graph(j as f32);
                     p.line_segment([pt, pos2(pt.x, base)], Stroke::new(1.4, LINE));
-                    if j % 2 == 0 || width >= 560. {
+                    if observation.is_none() && (j % 2 == 0 || width >= 560.) {
                         center(p, pos2(pt.x, base + 14.), j, 12., MUTED, false);
                     }
                     curve.push(pt);
@@ -485,29 +499,29 @@ impl Gui {
                         p.circle_stroke(pt, 3.8, Stroke::new(1.9, field));
                     }
                 }
-                if !study.blind
-                    && let Some(pos) = ui.input(|i| i.pointer.hover_pos())
-                    && rect(x - 8., base - 61., width + 16., 86.).contains(pos)
-                {
-                    let yr = ((pos.x - x) / width * LAST_YEAR as f32)
-                        .round()
-                        .clamp(0., LAST_YEAR as f32) as usize;
-                    let mut note = format!("Year {yr} · Model {:.2} m", s.height_m[yr]);
-                    if let Some(obs) = s.observations.iter().find(|p| p.year == yr) {
+                if let Some(yr) = hovered_year {
+                    let model = format!("Year {yr} · Model {:.2} m", s.height_m[yr]);
+                    let y = if observation.is_some() {
+                        base + 14.
+                    } else {
+                        base + 33.
+                    };
+                    compare::fit_left(p, pos2(x, y), width, &model, 12., MUTED, true);
+                    if let Some(obs) = observation {
                         let context = if obs.comparison_only {
                             "Other sample"
                         } else {
                             "Field"
                         };
-                        note.push_str(&format!(" · {context} {:.2} m", obs.height_m));
+                        let mut note = format!("{context} {:.2} m", obs.height_m);
                         if let Some(mm) = obs.collar_mm {
                             note.push_str(&format!(" · Collar {mm} mm"));
                         }
                         if let Some(pct) = obs.survival_pct {
                             note.push_str(&format!(" · {pct}% survived"));
                         }
+                        compare::fit_left(p, pos2(x, base + 33.), width, &note, 12., MUTED, true);
                     }
-                    compare::fit_left(p, pos2(x, base + 33.), width, &note, 12., MUTED, true);
                 }
             }
             let roomy = top + 316. < h;
@@ -630,8 +644,14 @@ fn field_context_fits_the_small_study_panel_and_stays_hidden_in_blind_review() {
         };
         let mut output = ctx.run_ui(input, |ui| gui.field_guide(ui));
         output.textures_delta.clear();
+        let mut model = false;
         let mut found = false;
         for item in output.shapes {
+            if let Shape::Text(line) = &item.shape
+                && line.galley.text().starts_with("Year 4 · Model")
+            {
+                model = true;
+            }
             if let Shape::Text(line) = item.shape
                 && line.galley.text().contains("survived")
             {
@@ -640,6 +660,7 @@ fn field_context_fits_the_small_study_panel_and_stays_hidden_in_blind_review() {
                 found = true;
             }
         }
+        assert_eq!(model, !blind);
         assert_eq!(found, !blind);
         study = gui.study.take().unwrap();
     }

@@ -515,7 +515,7 @@ impl Gui {
                 left(
                     ui.painter(),
                     r.left_center(),
-                    "Using Miyawaki",
+                    concat!("Using Miyawaki ", env!("CARGO_PKG_VERSION")),
                     21.,
                     INK,
                     true,

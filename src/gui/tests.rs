@@ -82,6 +82,23 @@ impl Harness {
 }
 
 #[test]
+fn interrupted_plan_export_returns_to_the_editor() {
+    let mut t = Harness::new();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    t.gui.export_plan = true;
+    t.gui.export_result = Some(receiver);
+    t.frame(vec![]);
+    assert!(t.gui.export_plan);
+    drop(sender);
+    t.frame(vec![]);
+    assert!(t.gui.export_result.is_none());
+    assert!(!t.gui.export_plan);
+    assert!(t.gui.message.as_ref().unwrap().0.contains("interrupted"));
+    t.click(65., 267.);
+    assert_eq!(t.gui.brush.as_deref(), Some("arrayan"));
+}
+
+#[test]
 fn edit_then_walk() {
     let mut t = Harness::new();
     t.click(65., 267.);
