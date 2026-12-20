@@ -83,7 +83,6 @@ pub struct Gui {
     help: bool,
     message: Option<(String, f64)>,
     capture: Option<String>,
-    frames: u32,
     recovery: recovery::Recovery,
 }
 
@@ -219,7 +218,6 @@ impl Gui {
             help: false,
             message,
             capture,
-            frames: 0,
             recovery,
         };
         app.god = app.fitted_camera(app.year);
@@ -584,48 +582,43 @@ impl Gui {
         self.playing = !self.playing;
     }
     fn clean_capture(&self) -> bool {
-        (self.capture.is_some() || self.frames > 0)
-            && (self.export_plan || std::env::var_os("MIYAWAKI_CLEAN").is_some())
+        self.capture.is_some() && (self.export_plan || std::env::var_os("MIYAWAKI_CLEAN").is_some())
     }
-    fn capture(&mut self, ctx: &Context) {
-        if self.capture.is_some() {
-            self.frames += 1;
+    fn capture(&self, ctx: &Context) {
+        let Some(path) = &self.capture else { return };
+        // Layout can run multiple passes before the first frame is painted.
+        if ctx.cumulative_frame_nr() < 2 {
             ctx.request_repaint();
-            // Allow two layout passes before reading back the rendered view.
-            if self.frames == 3 {
-                let path = self.capture.take().unwrap();
-                let thumb = std::env::var_os("MIYAWAKI_THUMB").is_some();
-                ctx.request_screenshot(move |img| {
-                    if thumb {
-                        let buf = image::RgbaImage::from_raw(
-                            img.width() as u32,
-                            img.height() as u32,
-                            bytemuck::cast_slice(&img.pixels).to_vec(),
-                        )
-                        .unwrap();
-                        image::imageops::thumbnail(&buf, 480, 360)
-                            .save(path)
-                            .unwrap();
-                        return;
-                    }
-                    image::save_buffer(
-                        path,
-                        bytemuck::cast_slice(&img.pixels),
-                        img.width() as u32,
-                        img.height() as u32,
-                        image::ColorType::Rgba8,
-                    )
-                    .unwrap();
-                });
-                ctx.send_viewport_cmd(ViewportCommand::Close);
-            }
+            return;
         }
+        if ctx.cumulative_frame_nr() != 2 || ctx.current_pass_index() != 0 {
+            return;
+        }
+        let path = path.clone();
+        let thumb = std::env::var_os("MIYAWAKI_THUMB").is_some();
+        let viewport = ctx.clone();
+        ctx.request_screenshot(move |img| {
+            let (w, h) = (img.width() as u32, img.height() as u32);
+            let pixels = bytemuck::cast_slice(&img.pixels);
+            let result = if thumb {
+                let buf = image::RgbaImage::from_raw(w, h, pixels.to_vec())
+                    .expect("egui supplies one RGBA pixel per point in the screenshot");
+                image::imageops::thumbnail(&buf, 480, 360).save(&path)
+            } else {
+                image::save_buffer(&path, pixels, w, h, image::ColorType::Rgba8)
+            };
+            if let Err(error) = result {
+                eprintln!("Could not save {path}: {error}");
+            }
+            // Closing with the original request can cancel readback on Windows.
+            viewport.send_viewport_cmd(ViewportCommand::Close);
+        });
     }
 }
 
 impl eframe::App for Gui {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        if self.frames == 0 && self.capture.is_none() && self.profile.is_none() {
+        if self.capture.is_none() && self.profile.is_none() {
             self.recovery.save(storage);
             self.save_drawing(storage);
             self.save_ground_draft(storage);

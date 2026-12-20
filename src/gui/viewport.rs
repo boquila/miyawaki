@@ -45,7 +45,7 @@ impl Gui {
         }
     }
     fn water_time(&self, ui: &Ui, camera: Camera, r: Rect) -> f32 {
-        if self.capture.is_some() || self.frames > 0 {
+        if self.capture.is_some() {
             return std::env::var("MIYAWAKI_WATER_TIME")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())

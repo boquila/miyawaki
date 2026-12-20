@@ -8,7 +8,7 @@ repository = "https://github.com/boquila/miyawaki"
 
 [dependencies]
 egui = "0.37"
-eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "persistence", "wayland", "x11"] }
+eframe = { version = "0.37", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "persistence", "wayland", "x11"] }
 glam = "0.33"
 bytemuck = "1.25"
 serde = { version = "1", features = ["derive"] }
