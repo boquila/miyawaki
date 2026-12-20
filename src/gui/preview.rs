@@ -260,7 +260,7 @@ impl Gui {
             let scene = crate::landscape::Builder::snapshot(park, cat, plan, scope, season, year);
             (key, Some(Arc::new(scene)))
         };
-        if self.capture.is_some() || self.frames > 0 {
+        if self.capture.is_some() {
             preview.ready = Some(build());
             return preview.displayed(&self.scene).cloned();
         }

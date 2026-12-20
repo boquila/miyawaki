@@ -1,3 +1,5 @@
+mod shaders;
+
 use crate::camera::Camera;
 use crate::mesh::{Mesh, Scene};
 use eframe::glow::{self as gl, HasContext};
@@ -42,6 +44,12 @@ struct Device {
 }
 
 impl Renderer {
+    pub fn initialize(&self, gl: &gl::Context, laptop: bool) -> Result<(), String> {
+        // eframe has made the window's GL context current in its app creator.
+        *self.0.lock().unwrap() = Some(unsafe { Device::new(gl, laptop)? });
+        Ok(())
+    }
+
     pub fn callback(&self, r: egui::Rect, scene: Arc<Scene>, view: View) -> egui::PaintCallback {
         let state = self.0.clone();
         let vp = view.camera.matrix(r);
@@ -52,7 +60,7 @@ impl Renderer {
                 let gl = painter.gl();
                 // eframe owns the current GL context for the duration of this callback.
                 unsafe {
-                    let dev = device.get_or_insert_with(|| Device::new(gl, scene.scope.laptop));
+                    let Some(dev) = device.as_mut() else { return };
                     if dev.sync_profile {
                         gl.finish();
                         let start = std::time::Instant::now();
@@ -94,46 +102,25 @@ impl Renderer {
 }
 
 impl Device {
-    unsafe fn new(gl: &gl::Context, laptop: bool) -> Self {
+    unsafe fn new(gl: &gl::Context, laptop: bool) -> Result<Self, String> {
         unsafe {
-            let program = gl.create_program().unwrap();
-            for (kind, src) in [
-                (gl::VERTEX_SHADER, include_str!("park.vert")),
-                (gl::FRAGMENT_SHADER, include_str!("park.frag")),
-            ] {
-                let shader = gl.create_shader(kind).unwrap();
-                gl.shader_source(shader, src);
-                gl.compile_shader(shader);
-                assert!(
-                    gl.get_shader_compile_status(shader),
-                    "{}",
-                    gl.get_shader_info_log(shader)
-                );
-                gl.attach_shader(program, shader);
-                gl.delete_shader(shader);
-            }
-            gl.link_program(program);
-            assert!(
-                gl.get_program_link_status(program),
-                "{}",
-                gl.get_program_info_log(program)
-            );
+            let program = shaders::program(gl)?;
             let buffers = || {
-                let vao = gl.create_vertex_array().unwrap();
-                let vbo = gl.create_buffer().unwrap();
+                let vao = gl.create_vertex_array()?;
+                let vbo = gl.create_buffer()?;
                 gl.bind_vertex_array(Some(vao));
                 gl.bind_buffer(gl::ARRAY_BUFFER, Some(vbo));
                 gl.enable_vertex_attrib_array(0);
                 gl.vertex_attrib_pointer_f32(0, 3, gl::FLOAT, false, 16, 0);
                 gl.enable_vertex_attrib_array(1);
                 gl.vertex_attrib_pointer_f32(1, 4, gl::UNSIGNED_INT_2_10_10_10_REV, true, 16, 12);
-                (vao, vbo)
+                Ok::<_, String>((vao, vbo))
             };
-            let (vao, vbo) = buffers();
-            let spare = buffers();
-            let (preview_vao, preview_vbo) = buffers();
+            let (vao, vbo) = buffers()?;
+            let spare = buffers()?;
+            let (preview_vao, preview_vbo) = buffers()?;
             let shadow_size = shadow_resolution(laptop);
-            let shadow_map = gl.create_texture().unwrap();
+            let shadow_map = gl.create_texture()?;
             gl.bind_texture(gl::TEXTURE_2D, Some(shadow_map));
             gl.tex_image_2d(
                 gl::TEXTURE_2D,
@@ -157,7 +144,7 @@ impl Device {
                 gl.tex_parameter_i32(gl::TEXTURE_2D, key, value as _);
             }
             let previous = gl.get_parameter_framebuffer(gl::FRAMEBUFFER_BINDING);
-            let fbo = gl.create_framebuffer().unwrap();
+            let fbo = gl.create_framebuffer()?;
             gl.bind_framebuffer(gl::FRAMEBUFFER, Some(fbo));
             gl.framebuffer_texture_2d(
                 gl::FRAMEBUFFER,
@@ -168,12 +155,14 @@ impl Device {
             );
             gl.draw_buffer(gl::NONE);
             gl.read_buffer(gl::NONE);
-            assert_eq!(
-                gl.check_framebuffer_status(gl::FRAMEBUFFER),
-                gl::FRAMEBUFFER_COMPLETE
-            );
+            let status = gl.check_framebuffer_status(gl::FRAMEBUFFER);
             gl.bind_framebuffer(gl::FRAMEBUFFER, previous);
-            Self {
+            if status != gl::FRAMEBUFFER_COMPLETE {
+                return Err(format!(
+                    "Could not initialize the shadow map (OpenGL {status:#x})"
+                ));
+            }
+            Ok(Self {
                 program,
                 vao,
                 vbo,
@@ -192,7 +181,7 @@ impl Device {
                 fbo,
                 scene: Weak::new(),
                 ghost: Weak::new(),
-            }
+            })
         }
     }
 

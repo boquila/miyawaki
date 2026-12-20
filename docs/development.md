@@ -1,18 +1,18 @@
 # Development
 
-The native editor uses Rust, eframe, egui and desktop OpenGL 3.3. See the [module map](guide.md#source-layout) and the [catalog guide](plants.md). The Rust lockfile is tracked. Screen captures and packaging use the Python 3.13 standard library.
+The native editor uses Rust, eframe, egui and desktop OpenGL 3.3. See the [module map](guide.md#source-layout) and the [catalog guide](plants.md). The Rust lockfile is tracked. The Rust maintenance commands live in `xtask/` and use development dependencies. The release executable embeds the catalog, scenarios and shaders.
 
 ## Local checks
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-cargo build --locked
-python scripts/capture.py
+cargo test --locked --all-targets
+cargo build --locked --release
+cargo xtask capture
 ```
 
-The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture script launches the native binary, checks for distinct PNGs from 16 views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
+The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture command launches the native binary, checks for distinct PNGs from 18 views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
 
 ## Check growth and performance
 
@@ -24,23 +24,34 @@ The [performance notes](performance.md) explain the scene builder and the separa
 
 ```sh
 cargo build --locked --release
-python scripts/capture.py --previews
+cargo xtask capture --previews
 cargo build --locked --release
-python scripts/capture.py --gallery
+cargo xtask capture --gallery
 ```
 
 The first capture writes seven clean 480 × 360 images into `assets/scenarios/`. The second build embeds those cards in the scenario picker. The gallery uses the compiled catalog so rebuild after editing the JSON. Review changes under `assets/screenshots/` before committing. For a single specimen use the [capture variables](guide.md#source-layout) with a view such as `plant:litre`.
 
-## Workflows
+## Release workflow
 
-The three platform checks and the Release workflow use Rust 1.99.1. **Automatic jobs are off by default.** Each workflow supports manual dispatch on GitHub. To enable automatic builds, set the repository Actions variable `MIYAWAKI_CI` to `true`. PRs targeting main then run the checks on Windows, Linux and macOS. Published releases build native archives for Windows x86-64, Linux x86-64 and Apple Silicon.
+Pull requests to main, manual runs and published GitHub releases all exercise the same [workflow](https://github.com/boquila/miyawaki/blob/main/.github/workflows/release.yml). It uses Rust 1.99.1 on Windows x86-64, Ubuntu 24.04 x86-64 and macOS 15 Apple Silicon. Linux packages for OpenGL, X11, Wayland and headless rendering are listed in the [setup action](https://github.com/boquila/miyawaki/blob/main/.github/actions/setup/action.yml).
 
-The release job runs tests in release mode, builds the executable, includes the editable data and documentation, extracts the archive into a temporary directory and runs the same GUI checks there. A manual run stores workflow artifacts only. A published release receives all three archives after the full matrix succeeds.
+Each runner checks formatting and lints, runs the release tests and compiles the native binary with fat LTO and one codegen unit. Packaging extracts the archive into a temporary directory, checks its contents, version and catalog, then renders the smoke views and plant reviewer outside the checkout. The workflow saves the screenshots and verified archives as artifacts.
 
-To reproduce the Windows archive after building in release mode, run
+To reproduce the release on Linux or macOS, use the commands below. On Apple Silicon use `target/miyawaki-macos-arm64.tar.gz` for the output.
 
 ```sh
-python scripts/package.py target/release/miyawaki.exe target/Miyawaki-Windows.zip
+CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 cargo build --locked --release
+cargo xtask package target/miyawaki-linux-x86_64.tar.gz
 ```
 
-On Linux and macOS use `target/release/miyawaki` and an output path ending in `.tar.gz`. The bundles are unsigned and use the host desktop libraries and graphics driver.
+On Windows use PowerShell.
+
+```powershell
+$env:CARGO_PROFILE_RELEASE_LTO = "fat"
+$env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "1"
+cargo build --locked --release
+Remove-Item Env:CARGO_PROFILE_RELEASE_LTO, Env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS
+cargo xtask package target/miyawaki-windows-x86_64.zip
+```
+
+Before publishing, check the version in `Cargo.toml`, review the three artifacts and tag the tested commit. Publishing the GitHub Release for that tag triggers the upload after all three builds pass. Rerunning the upload replaces assets with matching names. Pushing a tag alone does not publish binaries. The builds use the host graphics driver and have no publisher signature or notarization.

@@ -6,7 +6,7 @@ Design a native Chilean park from a 24 × 18 m garden to a 100 ha landscape. Ins
 
 ## Run
 
-Extract the Windows bundle and open `miyawaki.exe`, keeping the `data` folder next to it. From a source checkout, use `cargo run --release` with stable Rust and a desktop OpenGL 3.3 driver. The app works offline. Click **?** for [help with the current tool](../assets/screenshots/help.png).
+Follow the [installation instructions](../README.md#installation) for your desktop. Keep the `data` folder beside the executable. The app works offline. Click **?** for [help with the current tool](../assets/screenshots/help.png) and the installed version.
 
 The top row groups **God view**, **Walk**, **Patch planner** and **Paths & ponds**. The green tab marks the current mode. On narrow windows the last two labels shorten to **Patches** and **Paths**. Choose **God view** to return to the asset library and the previous overhead camera. Finish or cancel an unfinished outline before switching modes.
 
@@ -136,7 +136,7 @@ Choose the Chilean season separately from age. Deciduous trees retain their bran
 
 ## Change the plants
 
-Open [Plant review](review.html), choose a species folder under [data/plants](../data/plants), save and press **F5**. To correct year 2 for arrayán, change the third number in `height_m` and `spread_m` in [growth.json](../data/plants/arrayan/growth.json). Both are absolute dimensions in metres. To add a species, copy a similar folder and give it a unique ID, names, form, colors, sizes and provenance. See the [editing and sources guide](plants.md).
+Click the park name, expand **Catalog data** and choose **Review a plant**. Choose a species folder under [data/plants](../data/plants), save and press **F5** after returning to the park. To correct year 2 for arrayán, edit `height_m[2]` and `spread_m[2]` in [growth.json](../data/plants/arrayan/growth.json). Both are absolute dimensions in metres. To add a species, copy a similar folder and give it a unique ID, names, form, colors, sizes and provenance. See the [editing and sources guide](plants.md).
 
 The catalog has 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs. [Rasgos-CL](https://github.com/dylancraven/Rasgos-CL) supplies 258 reference values across the 54 woody species, covering maximum height, leaf organization and persistence, fruit type and pollination. Missing values appear as dashes. Annual size curves and seasonal windows remain design estimates. The demo spans several Chilean habitats. Check local suitability before planting.
 

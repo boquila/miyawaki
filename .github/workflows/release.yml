@@ -1,6 +1,8 @@
 name: Release
 
 on:
+  pull_request:
+    branches: [main]
   release:
     types: [published]
   workflow_dispatch:
@@ -10,67 +12,69 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || vars.MIYAWAKI_CI == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-15]
         include:
           - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            artifact: miyawaki.exe
-            platform: windows
-            ext: zip
-            arch: x86_64
+            bundle: miyawaki-windows-x86_64.zip
           - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            artifact: miyawaki
-            platform: linux
-            ext: tar.gz
-            arch: x86_64
+            bundle: miyawaki-linux-x86_64.tar.gz
           - os: macos-15
-            target: aarch64-apple-darwin
-            artifact: miyawaki
-            platform: macos
-            ext: tar.gz
-            arch: arm64
+            bundle: miyawaki-macos-arm64.tar.gz
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      BUNDLE: miyawaki-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.ext }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
 
-      - name: Build and test release
+      - name: Check formatting and lints
         shell: bash
         run: |
-          cargo test --locked --release --target ${{ matrix.target }}
-          cargo build --locked --release --target ${{ matrix.target }}
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test in release mode
+        run: cargo test --locked --release --all-targets
+
+      - name: Build release
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "fat"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+        run: cargo build --locked --release
 
       - name: Package and test extracted executable
-        run: python scripts/package.py target/${{ matrix.target }}/release/${{ matrix.artifact }} target/${{ env.BUNDLE }}
+        run: cargo xtask package target/${{ matrix.bundle }}
+
+      - name: Save GUI captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots-${{ runner.os }}
+          path: target/package-smoke/*.png
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Save verified archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ env.BUNDLE }}
-          path: target/${{ env.BUNDLE }}
+          name: ${{ matrix.bundle }}
+          path: target/${{ matrix.bundle }}
           if-no-files-found: error
           compression-level: 0
 
   attach:
     needs: build
-    if: github.event_name == 'release' && vars.MIYAWAKI_CI == 'true'
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: miyawaki-*
           merge-multiple: true
@@ -79,4 +83,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" bundles/* --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" bundles/* --repo "$GITHUB_REPOSITORY" --clobber

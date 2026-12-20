@@ -26,8 +26,3 @@ runs:
       uses: Swatinem/rust-cache@v2
       with:
         cache-targets: false
-
-    - name: Install Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.13'

@@ -45,7 +45,7 @@ impl Gui {
         }
     }
     fn water_time(&self, ui: &Ui, camera: Camera, r: Rect) -> f32 {
-        if self.capture.is_some() || self.frames > 0 {
+        if self.capture.is_some() {
             return std::env::var("MIYAWAKI_WATER_TIME")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
@@ -1233,6 +1233,8 @@ mod timing {
     #[ignore = "local release-mode benchmark, see docs/performance.md"]
     fn rebuild_year() {
         let mut app = Gui::new(&egui::Context::default(), None);
+        app.prepare_sample(&std::env::var("MIYAWAKI_VIEW").unwrap_or_default())
+            .unwrap();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1085., 718.));
         app.build_scene(rect);
         let mut times = Vec::new();

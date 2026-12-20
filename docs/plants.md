@@ -6,9 +6,9 @@ See the [catalog audit](plant-audit.md) for evidence gaps, disagreements and a r
 
 ## Review one plant
 
-Open [review.html](review.html) from the extracted download in Edge or Chrome. Click **Open plant folder** and choose [data/plants/boldo](../data/plants/boldo). Click a row to inspect its evidence. Enter the correction, study or field notes, conditions and reviewer. Choose **Apply to this field**, then **Save changes**. Other browsers can export each changed file for you to put back in the same folder. The page works offline. Opening a publication requires a connection.
+Click the park name, expand **Catalog data** and select **Review a plant**. Choose one folder such as [data/plants/boldo](../data/plants/boldo). Click a row to inspect its evidence. Enter the correction, study or field notes, conditions and reviewer. Choose **Apply to this field**, then **Save changes** and **Back to park**. The editor works offline. Opening a publication requires a connection.
 
-Press **F5** in Miyawaki to validate the full library and update the park. Inspect **Specimen study** at the relevant age and season. The page edits existing entries and performs basic checks. The app checks the complete format and model rules. Use a text editor to add a missing parameter, observation or year.
+Press **F5** to validate the full library and update the park. Inspect **Specimen study** at the relevant age and season. The editor validates each correction against the same rules as the catalog. Use a text editor to add a missing parameter, observation or year.
 
 | File in each folder | What belongs here |
 |---|---|
@@ -16,7 +16,7 @@ Press **F5** in Miyawaki to validate the full library and update the park. Inspe
 | [growth.json](../data/plants/boldo/growth.json) | Annual heights and diameters, branching and blade dimensions in `growth`, observations, first bloom and fruit ages, optional `increment_retention` and `water_response`. |
 | [sources.json](../data/plants/boldo/sources.json) | Citations, fields they support, interpretation and optional reviewer and date. |
 
-For a parallel review, give each reviewer a different species folder plus a copy of the page. Return the folder under its original name. Keep one author per species at a time. Review the changes to the three files together. The page checks for external edits before writing. It saves files individually. Keep a backup or use version control.
+For a parallel review, give each reviewer a different species folder and a [review kit](plant-audit.md#regenerate-the-spreadsheet-and-portable-kit) for their platform. Return the folder under its original name. Review the three files together. The editor checks for external edits before writing and saves files individually. Keep a backup or use version control.
 
 ## Record evidence
 

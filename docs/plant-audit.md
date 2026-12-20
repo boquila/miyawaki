@@ -5,7 +5,7 @@ This pass covered 34 trees, 20 shrubs and 20 herbaceous plants. It checks data t
 ## Review a plant
 
 1. Open `Plant-audit.csv` in the review kit. Filter `id` to a single plant. Review `Low agreement` first, then `No field evidence`, then the estimates that matter to your design.
-2. Open [the offline editor](review.html) in Edge or Chrome and choose that plant's folder. Select a field, enter the correction, record the source and conditions, and save. The spreadsheet is a snapshot. Only the files in the plant folder change the model.
+2. In Miyawaki, click the park name and choose **Catalog data → Review a plant**. Open the plant's folder, select a field, enter the correction, record the source and conditions, and save. The spreadsheet is a snapshot. Only the files in the plant folder change the model.
 3. Return the three JSON files together. Follow the [editing guide](plants.md) to reload and compare. For appearance, try **Blind review** in Specimen study before looking at the label. Record the age, season, first guess and which trait misled you.
 
 ## What the evidence covers
@@ -25,10 +25,10 @@ The export skips internal IDs, sorting and citation strings as separate rows. Ye
 
 ## Compare field heights with the design
 
-Run the following command from the project directory with Python 3.10 or later.
+Run the following command from the project directory with Rust installed.
 
 ```sh
-python scripts/audit_plants.py --observations Field-observations.csv
+cargo xtask audit --observations Field-observations.csv
 ```
 
 The current catalog has 33 field heights across 16 species. Of these, 24 coincide with values used to construct the curves. A zero difference there is expected. The nine rows marked `comparison_only` come from other cohorts, locations or growth scenarios. All nine heights fall below the corresponding baseline design height. The [growth notes](growth-research.md) explain the treatment and site differences.
@@ -67,10 +67,11 @@ Keep the aggregate in `rasgos_*` separate from any local correction to the displ
 
 ## Regenerate the spreadsheet and portable kit
 
-Use Python 3.10 or later from the project root. Download the [exact CSV](https://raw.githubusercontent.com/dylancraven/Rasgos-CL/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv) as `rasgos.csv` without opening and resaving it in a spreadsheet.
+The kit includes a native executable for the build machine's platform. Download the [exact CSV](https://raw.githubusercontent.com/dylancraven/Rasgos-CL/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv) as `rasgos.csv` without opening and resaving it in a spreadsheet.
 
 ```sh
-python scripts/audit_plants.py --rasgos rasgos.csv --csv Plant-audit.csv --kit Miyawaki-Plant-Review.zip
+cargo build --locked --release
+cargo xtask audit --rasgos rasgos.csv --csv Plant-audit.csv --kit Miyawaki-Plant-Review.zip
 ```
 
-The script checks the file hash, exact scientific names, units and aggregate values. It stops on discrepancies so a correction cannot silently overwrite the published data. Omit `--rasgos rasgos.csv` for a local export without the comparison, record counts, agreement scores or low-agreement flags. The saved source notes remain available offline. Use the app's catalog validation for geometry constraints and field references.
+The audit checks the file hash, exact scientific names, units and aggregate values. It stops on discrepancies so a correction cannot silently overwrite the published data. Omit `--rasgos rasgos.csv` for a local export without the comparison, record counts, agreement scores or low-agreement flags. The saved source notes remain available offline. Use the app's catalog validation for geometry constraints and field references.
