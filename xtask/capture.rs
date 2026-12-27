@@ -11,6 +11,7 @@ use std::{
 
 const SMOKE: &[&str] = &[
     "park",
+    "quisco-walk",
     "winter-walk",
     "arrayanes-walk",
     "arrayan",
@@ -30,7 +31,6 @@ const SMOKE: &[&str] = &[
     "waterfront",
     "tineo-walk",
     "tineo-focus",
-    "quisco-walk",
     "chanar-walk",
 ];
 const EXTRA: &[&str] = &[
@@ -199,6 +199,27 @@ fn configure(cmd: &mut Command, name: &str, card: bool, compact: bool) {
     }
 }
 
+/// The near right corner of the Quisco walk is bare soil. A clipped
+/// triangle on Apple software GL used to lose its entire texture and
+/// shadows here, even though the full image passed the nonblank check.
+fn has_soil_detail(png: &image::DynamicImage) -> bool {
+    use image::GenericImageView;
+    let (w, h) = png.dimensions();
+    let mut edges = 0;
+    let mut pairs = 0;
+    for y in h * 82 / 100..h * 96 / 100 {
+        for x in w * 88 / 100..w * 97 / 100 {
+            let a = png.get_pixel(x, y)[1];
+            let b = png.get_pixel(x + 1, y)[1];
+            // Ignore display dithering. Textured soil usually clears this
+            // threshold in over half of the horizontally adjacent pairs.
+            edges += u32::from(a.abs_diff(b) >= 4);
+            pairs += 1;
+        }
+    }
+    edges * 20 > pairs
+}
+
 fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()> {
     let compact = cfg!(target_os = "macos")
         && std::env::var_os("GITHUB_ACTIONS").is_some()
@@ -254,9 +275,26 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
             "{name} produced a small, blank or duplicate frame"
         );
         fs::write(Path::new(output).join(format!("{name}.png")), bytes)?;
+        if name == "quisco-walk" {
+            ensure!(
+                has_soil_detail(&png),
+                "Quisco foreground lost its soil detail"
+            );
+        }
         println!("Captured {name} ({w} x {h})");
     }
     Ok(())
+}
+
+#[test]
+fn soil_check_distinguishes_the_gallery_from_a_smooth_gradient() {
+    let shot = image::open("assets/screenshots/quisco-walk.png").unwrap();
+    assert!(has_soil_detail(&shot));
+    let gradient = image::RgbImage::from_fn(980, 650, |x, y| {
+        let dither = ((x + y) % 2) as u8;
+        image::Rgb([193, 149 + (y / 24) as u8 + dither, 102])
+    });
+    assert!(!has_soil_detail(&gradient.into()));
 }
 
 #[test]

@@ -7,6 +7,8 @@ pub(super) unsafe fn program(gl: &gl::Context) -> Result<gl::Program, String> {
     let vertex = include_str!("park.vert").replace("// GRASS", grass::VERTEX);
     let fragment = [
         COMMON,
+        #[cfg(target_os = "macos")]
+        "#define REPROJECT_GROUND\n",
         include_str!("sky.glsl"),
         include_str!("terrain.glsl"),
         include_str!("park.frag"),

@@ -30,6 +30,34 @@ fn photo_samples_preserve_depth_and_average_to_the_original_view() {
 }
 
 #[test]
+fn ground_reprojection_tracks_window_origin_zoom_and_each_photo_sample() {
+    let rect = viewport();
+    for zoom in [1., Camera::MAX_WALK_ZOOM] {
+        let camera = Camera {
+            focus: vec3(487., 1.63, -446.),
+            zoom,
+            ..Camera::walker()
+        };
+        let forward = -vec3(camera.yaw.sin(), 0., camera.yaw.cos());
+        for (left, bottom) in [(0, 0), (43, 83)] {
+            for sample in STILL_GRID.into_iter().chain([[0., 0.]]) {
+                let vp = shifted_projection(camera.matrix(rect), 1085, 718, sample);
+                let plane = ground_from_pixel(vp, 1085, 718, left, bottom);
+                for d in [6., 23., 88.] {
+                    let p = camera.focus.with_y(0.) + forward * d + Vec3::X;
+                    let screen = vp.project_point3(p).truncate() + glam::Vec2::ONE;
+                    let pixel =
+                        screen * glam::vec2(542.5, 359.) + glam::vec2(left as f32, bottom as f32);
+                    let h = plane * pixel.extend(1.);
+                    let error = (h.truncate() / h.z).distance(glam::vec2(p.x, p.z));
+                    assert!(error < 0.00015 * d, "{error} m at {d} m, zoom {zoom}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn reflection_keeps_the_waterline_fixed_in_both_projections() {
     let water = Kind::Water.height();
     for cam in [Camera::walker(), Camera::default()] {

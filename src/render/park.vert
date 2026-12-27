@@ -10,11 +10,11 @@ uniform int season;
 uniform int ground_cover;
 uniform vec3 sun;
 uniform bool walk;
-out vec3 world;
+out vec3 vertex_world;
 out vec3 rest_position;
 out vec3 color;
 out vec2 screen;
-out vec3 shadow_uv;
+out vec3 vertex_shadow;
 flat out float plant;
 out vec2 panel_uv;
 flat out float panel;
@@ -34,7 +34,7 @@ void main() {
     color = rgb.rgb * 1.25;
     // See mesh::Material. Packed red retains nine color bits.
     plant = rgb.a > .5 ? 1. + mod(round(rgb.r * 1023.), 2.) : 0.;
-    world = position;
+    vec3 world = position;
     rest_position = position;
     if (pass == 2) {
         // Paths precede the loose triangles in terrain::build. Each quad
@@ -56,6 +56,7 @@ void main() {
     // Sample the cached shadow in the same rest pose that produced it.
     // A swaying leaf then carries its self-shadow without a new sun pass.
     vec4 projected = light * vec4(rest_position, 1.);
-    shadow_uv = projected.xyz * .5 + .5;
+    vertex_world = world;
+    vertex_shadow = projected.xyz * .5 + .5;
     gl_Position = pass == 0 ? projected : view_proj * vec4(world, 1.);
 }

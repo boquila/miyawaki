@@ -6,7 +6,11 @@ uniform float grid_step;
 uniform float coverage;
 uniform vec2 shadow_origin;
 uniform float sample_phase;
-in vec3 world;
+#ifdef REPROJECT_GROUND
+uniform mat3 plane_from_pixel;
+#endif
+in vec3 vertex_world;
+vec3 world;
 in vec3 rest_position;
 in vec3 color;
 flat in float plant;
@@ -156,6 +160,8 @@ void main() {
         frag = vec4(hdr ? env : displayColor(env), 1.);
         return;
     }
+    world = vertex_world;
+    shadow_uv = vertex_shadow;
     if (pass == 0 || pass == 6) {
         // Only the cutout matters for depth and design overlays.
         if (pass == 0 && coverage != 1.) {
@@ -170,8 +176,16 @@ void main() {
         return;
     }
 
-    // The branches above depend only on the uniform pass. Take gradients
-    // with all lanes active, before any canopy, LOD or preview discards.
+#ifdef REPROJECT_GROUND
+    // Apple's software GL can lose interpolants when the large floor quad
+    // crosses the eye. Only panel zero is the level site in terrain::build.
+    if (pass == 2 && walk && panel == 0.) {
+        vec3 h = plane_from_pixel * vec3(gl_FragCoord.xy, 1.);
+        world = vec3(h.x, 0., h.y) / h.z;
+        shadow_uv = (light * vec4(world, 1.)).xyz * .5 + .5;
+    }
+#endif
+    // Take gradients with all lanes active, before any canopy, LOD or preview discards.
     vec3 dx = dFdx(world), dy = dFdy(world);
     vec3 receiver = cross(dFdx(shadow_uv), dFdy(shadow_uv));
     vec2 groundWidth = abs(dx.xz) + abs(dy.xz);

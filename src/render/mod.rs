@@ -141,6 +141,22 @@ fn shifted_projection(vp: Mat4, width: i32, height: i32, [x, y]: [f32; 2]) -> Ma
     Mat4::from_translation(Vec3::new(2. * x / width as f32, 2. * y / height as f32, 0.)) * vp
 }
 
+/// Invert the projection restricted to y=0 once per view. This includes
+/// the photo sample offset and the window origin on the direct render path.
+#[cfg(any(test, target_os = "macos"))]
+fn ground_from_pixel(vp: Mat4, width: i32, height: i32, left: i32, bottom: i32) -> glam::Mat3 {
+    use glam::{DMat3, Mat3, Vec4Swizzles, dvec3};
+    let plane = Mat3::from_cols(vp.x_axis.xyw(), vp.z_axis.xyw(), vp.w_axis.xyw());
+    let sx = 2. / width as f64;
+    let sy = 2. / height as f64;
+    let pixel_to_ndc = DMat3::from_cols(
+        dvec3(sx, 0., 0.),
+        dvec3(0., sy, 0.),
+        dvec3(-1. - sx * left as f64, -1. - sy * bottom as f64, 1.),
+    );
+    (plane.as_dmat3().inverse() * pixel_to_ndc).as_mat3()
+}
+
 impl Renderer {
     pub fn initialize(&self, gl: &gl::Context, laptop: bool) -> Result<(), String> {
         // eframe has made the window's GL context current in its app creator.
@@ -597,6 +613,20 @@ impl Device {
                 v.width_px as f32,
                 v.height_px as f32,
             );
+            #[cfg(target_os = "macos")]
+            if view.camera.walk {
+                let (left, bottom) = if frame.is_some() {
+                    (0, 0)
+                } else {
+                    (v.left_px, v.from_bottom_px)
+                };
+                let plane = ground_from_pixel(projection, v.width_px, v.height_px, left, bottom);
+                gl.uniform_matrix_3_f32_slice(
+                    loc("plane_from_pixel").as_ref(),
+                    false,
+                    &plane.to_cols_array(),
+                );
+            }
 
             let mirror = frame.filter(|_| view.water_visible).map(|f| f.mirror);
             if let Some(target) = mirror {

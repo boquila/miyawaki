@@ -35,7 +35,7 @@ void grassVertex() {
     vec2 xz=root+side*(.012+.061*fract(rand*7.37));
     xz+=tip*height*(side*(.64-.42*rand)+bend);
     xz+=across*((corner==0 ? -1. : 1.)*(1.-tip)*(.005+.004*rand)*fade);
-    world=vec3(xz.x,tip*height,xz.y);
+    vec3 world=vec3(xz.x,tip*height,xz.y);
     vec3 base=season==3 ? vec3(.43,.55,.37) :
               season==2 ? vec3(.58,.52,.25) :
               season==1 ? vec3(.59,.62,.27) : vec3(.46,.61,.23);
@@ -44,7 +44,8 @@ void grassVertex() {
     base=mix(base,gold,smoothstep(.72,1.,seed)*(season==1 ? .57 : .25));
     color=base*(.92+.11*rand+.33*tip)+tip*vec3(.055,.042,.024);
     plant=1.;
-    shadow_uv=(light*vec4(world,1.)).xyz*.5+.5;
+    vertex_world=world;
+    vertex_shadow=(light*vec4(world,1.)).xyz*.5+.5;
     gl_Position=view_proj*vec4(world,1.);
 }
 ";
