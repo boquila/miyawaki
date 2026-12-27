@@ -56,6 +56,8 @@ impl Gui {
                     self.care_sample(view)?
                 }
                 "new" if capture => self.new_park(),
+                "settings" if capture => self.open_settings(),
+                "graphics" if capture => self.open_graphics(),
                 "placing" if capture => self.brush = Some("arrayan".into()),
                 "gallery" => self.gallery = true,
                 "review" if capture => {

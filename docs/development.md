@@ -12,7 +12,7 @@ cargo build --locked --release
 cargo xtask capture
 ```
 
-The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture command launches the native binary, checks for distinct PNGs from 22 views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
+The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture command launches the native binary, checks for distinct PNGs from 23 views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
 
 ## Check growth and performance
 
@@ -44,7 +44,7 @@ $env:MIYAWAKI_CAPTURE = "$PWD\target\boardwalk.png"
 Remove-Item Env:MIYAWAKI_VIEW, Env:MIYAWAKI_CLEAN, Env:MIYAWAKI_SIZE, Env:MIYAWAKI_CAPTURE
 ```
 
-`MIYAWAKI_SIZE` requests a window of 1920 × 1080 (`1080p`), 2560 × 1440 (`1440p`) or 3840 × 2160 (`4k`) logical points, even when the monitor is smaller. Display scaling and the window manager can affect the final pixel dimensions. Only scripted captures and profiles use this option. `MIYAWAKI_COMPACT` takes precedence. Captures without the interface use the entire window. Ordinary profiles print the park viewport inside the editor.
+`MIYAWAKI_SIZE` requests a window of 1920 × 1080 (`1080p`), 2560 × 1440 (`1440p`) or 3840 × 2160 (`4k`) logical points, even when the monitor is smaller. Display scaling and the window manager can affect the final pixel dimensions. Only scripted captures and profiles use this option. They skip first-launch graphics setup and ignore personal preferences. Use `MIYAWAKI_GRAPHICS` with `minimum`, `low`, `laptop`, `balanced` or `detail` to test a specific preset. `MIYAWAKI_COMPACT` takes precedence. Captures without the interface use the entire window. Ordinary profiles print the park viewport inside the editor.
 
 ## Release workflow
 
@@ -52,7 +52,7 @@ Pull requests to main, manual runs and published GitHub releases all exercise th
 
 Each runner checks formatting and lints, runs the release tests and compiles the native binary with fat LTO and one codegen unit. Packaging extracts the archive into a temporary directory, checks its contents, version and catalog, then renders the smoke views and plant reviewer outside the checkout. The workflow saves the screenshots and verified archives as artifacts.
 
-Scripted captures let the interface settle and draw the park only on the frame that Glow reads back. Hosted macOS runners rasterize OpenGL in software. They check all 23 views with `MIYAWAKI_COMPACT=1` at 980 × 650 logical points using a single live sample. The initial park and five clean walks exercise Detail lighting, reflections and focus. The remaining views request Laptop mode, including walks along the Arrayanes boardwalk and lagoon. Regular clean captures and in-app PNG exports retain the four subpixel samples.
+Scripted captures let the interface settle and draw the park only on the frame that Glow reads back. Hosted macOS runners rasterize OpenGL in software. They check all 24 views with `MIYAWAKI_COMPACT=1` at 980 × 650 logical points using a single live sample. The initial park and five clean walks exercise Detail lighting, reflections and focus. The Graphics panel exercises Low with a reduced-resolution park and native text. The remaining views request Laptop mode, including walks along the Arrayanes boardwalk and lagoon. Regular clean captures and in-app PNG exports retain the four subpixel samples.
 
 To reproduce the release on Linux or macOS, use the commands below. On Apple Silicon use `target/miyawaki-macos-arm64.tar.gz` for the output.
 

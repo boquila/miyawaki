@@ -169,8 +169,28 @@ impl Window {
     }
 }
 
-fn reach(laptop: bool) -> (f32, f32) {
-    if laptop { (10., 33.) } else { (15., 46.) }
+fn reach(scope: Scope) -> (f32, f32) {
+    if scope.economical() {
+        // Keep small gardens inside the middle tier. A shorter far cutoff
+        // would make whole beds blend two meshes at walking distances.
+        (7., 33.)
+    } else if scope.laptop {
+        (10., 33.)
+    } else {
+        (15., 46.)
+    }
+}
+
+// Keep the same continuous bands on every preset. Spend the smallest
+// budget on plants beside the walker before filling in distant stands.
+pub(super) fn patch_budget(scope: Scope) -> (usize, usize, f32) {
+    if scope.economical() {
+        (if scope.walk { 24 } else { 8 }, 220, 4_800.)
+    } else if scope.laptop {
+        (if scope.walk { 39 } else { 20 }, 460, 14_000.)
+    } else {
+        (if scope.walk { 75 } else { 85 }, 1200, 40_000.)
+    }
 }
 
 fn layer(group: Group) -> usize {
@@ -188,6 +208,10 @@ fn stagger(seed: u32) -> f32 {
     0.90 + 0.10 * (v >> 8) as f32 / 16_777_216.
 }
 
+fn far_rank(seed: u32) -> f32 {
+    seed.rotate_left(13) as f32 / u32::MAX as f32
+}
+
 pub(super) struct Patch {
     window: Window,
     walk: bool,
@@ -203,12 +227,8 @@ pub(super) struct Patch {
 
 impl Patch {
     pub fn new(park: &Park, plan: &Plan, scope: Scope) -> Vec<Self> {
-        let (near, mid) = reach(scope.laptop);
-        let (full, medium, far) = if scope.laptop {
-            (if scope.walk { 39 } else { 20 }, 460, 14_000_f32)
-        } else {
-            (if scope.walk { 75 } else { 85 }, 1200, 40_000_f32)
-        };
+        let (near, mid) = reach(scope);
+        let (full, medium, far) = patch_budget(scope);
         let compact = plan.plants.len() <= medium;
         let window = Window::new(scope);
         // Reserve half the distant budget across non-empty patches. Small
@@ -291,7 +311,13 @@ impl Patch {
     }
 
     pub fn visible(&self, seed: u32) -> bool {
-        self.window.minimum < self.far_end(seed.rotate_left(13) as f32 / u32::MAX as f32)
+        self.window.minimum < self.far_end(far_rank(seed))
+    }
+
+    pub fn walk_visible(&self, seed: u32, distance_sq: f32) -> bool {
+        // The middle band is staggered inward. Outside its widest padded
+        // edge only the fixed distant sample can ever have a mesh.
+        distance_sq <= (self.mid + PAD).powi(2) || far_rank(seed) <= self.distant
     }
 
     pub fn plant(
@@ -303,7 +329,7 @@ impl Patch {
         transitions: &mut Vec<Transition>,
     ) -> Option<Detail> {
         let distance = (Vec2::from(plant.at), distance);
-        let far_rank = plant.seed.rotate_left(13) as f32 / u32::MAX as f32;
+        let far_rank = far_rank(plant.seed);
         let factor = stagger(plant.seed);
         let near = if plant.seed as f32 / u32::MAX as f32 <= self.detailed {
             self.near * factor
@@ -374,7 +400,7 @@ pub(super) fn manual(
     let count = park.items.len();
     let garden = park.site.scale() == 1.;
     let keep = if scope.laptop {
-        (garden || !scope.walk) && count <= 32
+        !scope.economy && (garden || !scope.walk) && count <= 32
     } else {
         (!scope.walk || garden) && count <= SMALL_MANUAL
             || (count <= 24 && park.site.width.hypot(park.site.depth) <= 70.)
@@ -383,9 +409,26 @@ pub(super) fn manual(
     if keep && (scope.laptop || !scope.near) {
         return manual;
     }
-    let (near, mid) = reach(scope.laptop);
+    if !scope.walk && garden && scope.laptop {
+        // The entire garden fits in the overview. A fixed set of full
+        // models keeps detail stable through camera motion and new planting.
+        let budget = if scope.economy { [4, 2, 4] } else { [24, 0, 0] };
+        let mut placed = [0; 3];
+        for (index, item) in park.items.iter().enumerate() {
+            let Some(s) = cat.get(&item.id) else { continue };
+            let i = layer(s.group);
+            placed[i] += 1;
+            if placed[i] > budget[i] {
+                manual[index] = Detail::Middle;
+            }
+        }
+        return manual;
+    }
+    let (near, mid) = reach(scope);
     let budget = if keep {
         [6, 8, 12]
+    } else if scope.economical() {
+        [8, 6, 10]
     } else if scope.laptop {
         [24, 12, 24]
     } else {
@@ -396,19 +439,7 @@ pub(super) fn manual(
     let eye = Vec2::new(scope.center.x, scope.center.z);
     for (index, item) in park.items.iter().enumerate() {
         let Some(s) = cat.get(&item.id) else { continue };
-        let group = &mut groups[layer(s.group)];
-        if !scope.walk && garden && scope.laptop {
-            // The whole small garden fits the overview. Give the first
-            // trees a stable role and keep the smaller beds in the middle tier.
-            if s.group != Group::Tree || group.len() >= budget[0] {
-                manual[index] = Detail::Middle;
-                continue;
-            }
-        }
-        group.push((index, Vec2::new(item.x, item.z)));
-    }
-    if !scope.walk && garden && scope.laptop {
-        return manual;
+        groups[layer(s.group)].push((index, Vec2::new(item.x, item.z)));
     }
     let mut neighbors = Vec::new();
     for (layer, group) in groups.iter().enumerate() {
@@ -695,7 +726,7 @@ mod tests {
             }
             (level, 1., None)
         };
-        for laptop in [false, true] {
+        for (laptop, economy) in [(false, false), (true, false), (true, true)] {
             for span in [16_f32, 32., 64., 128., 256.] {
                 let levels = |radius, near| {
                     Patch::new(
@@ -705,6 +736,7 @@ mod tests {
                             radius,
                             near,
                             laptop,
+                            economy,
                             ..Default::default()
                         },
                     )

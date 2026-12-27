@@ -31,7 +31,7 @@ impl Inputs {
         !self.scope.walk
             && !self.scope.laptop
             && !scene.scope.walk
-            && !scene.scope.laptop
+            && self.scope.same_quality(scene.scope)
             && scene.year == year
             && scene.mesh.season == self.season
             && scene.generated.len() > SMALL_PATCH
@@ -73,7 +73,7 @@ impl Inputs {
 fn advances(ready: Scope, displayed: Scope, target: Scope) -> bool {
     if target.walk
         || ready.walk
-        || ready.laptop != target.laptop
+        || !ready.same_quality(target)
         || ready.people != target.people
         || (displayed.near == target.near && ready.near != target.near)
     {
@@ -210,7 +210,7 @@ impl Builder {
         let edited = self
             .inputs
             .as_ref()
-            .is_none_or(|s| s.season != season || s.park != *park);
+            .is_none_or(|s| s.season != season || s.park != *park || !s.scope.same_quality(scope));
         if edited || self.inputs.as_ref().is_some_and(|s| s.scope != scope) {
             let stand = self
                 .inputs
@@ -269,7 +269,7 @@ impl Builder {
         if !edited && current.scope == scope && current.year == year {
             return;
         }
-        if edited || current.scope.walk != scope.walk || current.scope.laptop != scope.laptop {
+        if edited || current.scope.walk != scope.walk {
             // Discard old batch capacities when the job distribution changes.
             self.scratch = Scratch::default();
         }
@@ -461,6 +461,55 @@ mod tests {
     }
 
     #[test]
+    fn economy_switch_and_edits_preserve_every_manual_pick() {
+        let catalog = Catalog::embedded();
+        let mut park = Park::empty();
+        for i in 0..48 {
+            park.add(
+                "arrayan",
+                (i % 8) as f32 * 3. - 10.5,
+                (i / 8) as f32 * 3. - 7.5,
+                0.,
+            );
+        }
+        let plan = Plan::default();
+        let mut builder = Builder::default();
+        let mut scene = Arc::new(Scene::default());
+        let ctx = egui::Context::default();
+        let camera = Camera::fit(park.site);
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280., 720.));
+        let mut refresh = |park: &Park, economy| {
+            let scope = Scope {
+                laptop: true,
+                economy,
+                ..Scope::default()
+            };
+            builder.update(
+                &mut scene,
+                park,
+                &catalog,
+                &plan,
+                scope,
+                Season::Spring,
+                2.,
+                Some(&ctx),
+            );
+            assert!(scene.scope == scope);
+            assert_eq!(scene.items.len(), park.items.len());
+            for (i, item) in park.items.iter().enumerate() {
+                let cursor = camera.screen(rect, item.center());
+                assert_eq!(scene.pick(park, &catalog, camera, rect, cursor), Some(i));
+            }
+            scene.mesh.vertices.len()
+        };
+        let laptop = refresh(&park, false);
+        assert!(refresh(&park, true) < laptop);
+        park.items[43].x += 0.9;
+        park.items.remove(1);
+        refresh(&park, true);
+    }
+
+    #[test]
     fn walk_grass_is_reused_between_ages_and_skipped_on_dry_ground_or_laptop() {
         use crate::park::GroundCover;
 
@@ -469,11 +518,12 @@ mod tests {
         let mut scene = Arc::new(Scene::default());
         let mut park = Park::empty();
         let plan = Plan::default();
-        let mut refresh = |cover, laptop, year| {
+        let mut refresh = |cover, laptop, grass, year| {
             park.ground_cover = cover;
             let scope = Scope {
                 walk: true,
                 laptop,
+                grass,
                 ..Default::default()
             };
             builder.update(
@@ -488,18 +538,27 @@ mod tests {
             );
             scene.clone()
         };
-        let first = refresh(GroundCover::Meadow, false, 1.);
+        let first = refresh(GroundCover::Meadow, false, None, 1.);
         assert!(!first.grass.is_empty() && first.ground_casters.is_empty());
-        let grown = refresh(GroundCover::Meadow, false, 18.);
+        let grown = refresh(GroundCover::Meadow, false, None, 18.);
         assert!(Arc::ptr_eq(&first.grass, &grown.grass));
-        let woods = refresh(GroundCover::Woodland, false, 18.);
+        let woods = refresh(GroundCover::Woodland, false, None, 18.);
         assert!(!woods.grass.is_empty() && woods.grass.len() < first.grass.len());
-        let laptop = refresh(GroundCover::Woodland, true, 18.);
+        let laptop = refresh(GroundCover::Woodland, true, None, 18.);
         assert!(laptop.grass.is_empty());
-        let dry = refresh(GroundCover::Dry, false, 18.);
+        let enabled = refresh(GroundCover::Woodland, true, Some(true), 18.);
+        assert_eq!(woods.grass, enabled.grass);
+        let disabled = refresh(GroundCover::Woodland, false, Some(false), 18.);
+        assert!(disabled.grass.is_empty());
+        let off = refresh(GroundCover::Woodland, true, Some(false), 18.);
+        assert!(off.grass.is_empty());
+        assert!(off.mesh.vertices == enabled.mesh.vertices);
+        let dry = refresh(GroundCover::Dry, false, None, 18.);
         assert!(dry.grass.is_empty() && !dry.ground_casters.is_empty());
         assert!(dry.ground_casters.end <= dry.ground_end);
         assert!(dry.generated.is_empty() && dry.items.is_empty());
+        let bare = refresh(GroundCover::Dry, false, Some(false), 18.);
+        assert_eq!(dry.ground_casters, bare.ground_casters);
     }
 
     #[test]

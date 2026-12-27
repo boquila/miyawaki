@@ -93,17 +93,35 @@ Click a tree or shrub to see its estimates, or click empty ground to return to t
 
 **Reset** returns to catalog growth and restores original spacing when the method is active. **Esc** returns from details and then closes the panel. The design saves the applied settings and prices. The [evidence guide](establishment.md) explains the model and how to calibrate it.
 
-## Graphics
+## Lighting and focus
 
 Use the light controls under the seasons to compare east light in the morning, midday shadows and low light from the west. Hover for a preview or click to keep the light for the saved design and rendered PNG. These are seasonal illustrations. They do not predict sunlight for a particular site or date.
 
-In **Walk**, scroll to zoom from 1× to 3.5×. With **Detail** active, point at a nearby leaf or flower and press **F**. The lens holds that distance while you reframe the shot. Press **H** for an unobstructed view, then **Ctrl+E** to export. Press **F** again to clear focus. Leaving Walk resets zoom and focus.
+In **Walk**, scroll to zoom from 1× to 3.5×. With **Cinematic lighting** on, point at a nearby leaf or flower and press **F**. The lens holds that distance while you reframe the shot. Press **H** for an unobstructed view, then **Ctrl+E** to export. Press **F** again to clear focus. Leaving Walk resets zoom and focus.
 
 ![Chilco and ferns in focus on the edge of the boardwalk](../assets/screenshots/tineo-focus.png)
 
 Click the park name, choose **Ground cover** and click **Apply changes**. **Meadow** gives you open grass, **Woodland** gives you a darker floor with short grass and leaf litter, and **Dry ground** adds rocks and bare soil. Changing the scenery leaves the plant list, growth and irrigation calculations alone. Pick a [regional mix](patches.md#six-more-chilean-habitats) separately in the planner.
 
-In the same dialog, find **Graphics**. **Auto** starts with full detail and switches to **Laptop** for the session if motion stays slow. Choose **Laptop** directly to reduce geometry, shadow resolution and the frequency of growth updates. **Detail** keeps the highest park quality. In Walk, look for light through foliage, shadows at the bases of plants, moving grass and reflected trees. Laptop uses simpler water and skips the extra grass and screen effects. The graphics preference stays on this computer. See [measurements and limitations](performance.md).
+## Graphics
+
+Press **F8** in the editor or click the park name and choose **Graphics**. **Apply changes** saves the settings on this computer. **Cancel** leaves them alone. Design files, plant studies and clean PNG exports keep their original detail.
+
+![The graphics panel with Auto active and the individual controls for plants, shadows and lighting](../assets/screenshots/graphics.png)
+
+On the first launch, **Auto** times a short walk through Sendero del Tineo at the current window size. It aims for 60 fps and can step down if movement stays slow. You can skip the check with **Use Low now**. To repeat it after switching displays or power modes, choose **Run auto setup** and apply. The test garden is separate from the open design.
+
+| Preset | Plant detail | 3D resolution | Main effects |
+|---|---|---:|---|
+| Detail | Full | 100% | Soft shadows, wind, grass, reflections, ambient occlusion, sunbeams and bloom |
+| Balanced | Standard | 85% | Lighter shadows, wind, grass, cinematic lighting and ambient occlusion |
+| Laptop | Standard | 100% | Lighter shadows and simpler water |
+| Low | Reduced | 67% | Simple lighting with shadows, extra grass and multisampling off |
+| Minimum | Reduced | 50% | Same effects as Low with fewer pixels to draw |
+
+To keep a fixed look, choose a preset directly. Changing plant detail, resolution or any effect selects **Custom**. Try turning off water reflections and sun shadows first. On a high-resolution display, reduce **3D resolution** to keep menus and labels sharp while drawing fewer pixels in the park. Turn on **Show frame rate in motion** for a reading while walking, orbiting or playing growth. Idle views repaint less often to save power.
+
+**Cinematic lighting** enables lens focus, ambient occlusion, sunbeams and bloom. Sunbeams also need shadows and appear in Walk. Anti-aliasing depends on driver support and the size of the image. Large designs, very slow graphics hardware and other applications can still limit the frame rate. See [measurements and limitations](performance.md#choosing-a-preset).
 
 In Walk, branches and leaves come into view gradually as you approach. Turning in place keeps each tree at the same detail level. Foliage and scale figures fade when they brush the lens. In God view, the amount of ground on screen and the distance from the center of the view determine which branches you see.
 
@@ -182,6 +200,6 @@ See [development and CI](development.md) to run local checks, refresh all screen
 
 Run `cargo test` for catalog validation, geometry, projection, layout round trips, history and simulated UI interactions. Run `cargo clippy --all-targets -- -D warnings` for lint checks.
 
-For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `help`, `paths`, `plan`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `arrayanes`, `tineo`, `quisco`, `chanar`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `neighbors`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 20. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. Set `MIYAWAKI_LIGHT` to `morning`, `day` or `golden`. Use `MIYAWAKI_YEAR` to choose an age for a scene or specimen. These options override the saved scenario. In a specimen capture, set `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Prefix a scenario with `walk:` for its eye-level view. Try `walk:tineo` for the boardwalk, `walk:lagoon` for the pond or `walk:arrayanes` with `MIYAWAKI_YAW=-1.42` to face the lake. For a Walk close-up, set `MIYAWAKI_ZOOM` to a magnification between 1 and 3.5 and `MIYAWAKI_FOCUS_M` to the focus distance in metres. Set `MIYAWAKI_WATER_TIME` and `MIYAWAKI_WIND_TIME` in seconds to capture a specific wave pattern and foliage pose. Both default to zero. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
+For reproducible screenshots, set `MIYAWAKI_CAPTURE` to an output PNG path. Optionally set `MIYAWAKI_VIEW` to `gallery`, `graphics`, `settings`, `help`, `paths`, `plan`, `new`, `placing`, `native`, `lagoon`, `plaza`, `pocket`, `reserve`, `arrayanes`, `tineo`, `quisco`, `chanar`, `care`, `soil`, `water`, `method`, `costs`, `evidence`, `dimensions`, `people`, `walk`, `inspect`, `neighbors`, `swap`, `compare`, `flowers`, `study`, `blind`, `site`, `dense`, `grove`, `trail`, `plant:<id>` or a year from 0 to 20. Set `MIYAWAKI_SEASON` to `Spring`, `Summer`, `Autumn` or `Winter`. Set `MIYAWAKI_LIGHT` to `morning`, `day` or `golden`. Use `MIYAWAKI_YEAR` to choose an age for a scene or specimen. These options override the saved scenario. In a specimen capture, set `MIYAWAKI_WOOD=1` to show branches or `MIYAWAKI_FIXED=1` to hold scale. Prefix a scenario with `walk:` for its eye-level view. Try `walk:tineo` for the boardwalk, `walk:lagoon` for the pond or `walk:arrayanes` with `MIYAWAKI_YAW=-1.42` to face the lake. For a Walk close-up, set `MIYAWAKI_ZOOM` to a magnification between 1 and 3.5 and `MIYAWAKI_FOCUS_M` to the focus distance in metres. Set `MIYAWAKI_WATER_TIME` and `MIYAWAKI_WIND_TIME` in seconds to capture a specific wave pattern and foliage pose. Both default to zero. Set `MIYAWAKI_CLEAN=1` for a park render without the interface. Run the app once. It renders the sample and exits without saving it over the current layout.
 
 For a larger scripted image, set `MIYAWAKI_SIZE` to `1080p`, `1440p` or `4k`. See [wide captures](development.md#wide-captures) for an example.

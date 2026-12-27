@@ -4,6 +4,9 @@ uniform sampler2D scene_depth;
 uniform sampler2D glare_tex;
 uniform sampler2D effects_tex;
 uniform bool smooth_edges;
+uniform bool occlusion;
+uniform bool sunbeams;
+uniform bool bloom;
 uniform float focus_diopters;
 uniform float subframe;
 
@@ -129,7 +132,7 @@ vec3 defocus(vec3 center, float inverseDepth, vec2 scatter) {
         float spread = z > inverseDepth ? aperture * abs(z-focus_diopters) : radius;
         float w = smoothstep(offset - .75,offset + .55,spread);
         vec3 sampleColor = textureLod(scene_tex,q,0.).rgb;
-        vec2 fx = textureLod(effects_tex,q,0.).rg;
+        vec2 fx = (occlusion || sunbeams) ? textureLod(effects_tex,q,0.).rg : vec2(0.);
         sum += shade(sampleColor, fx, depth >= 1., scatter) * w;
         weight += w;
     }
@@ -147,16 +150,19 @@ vec3 compose() {
     vec4 point = unproject(uv);
     vec3 p = point.xyz / point.w;
     float pixelSize = 2. * length(inverse_vp[1].xyz) * stepUV.y / point.w;
-    vec2 effects = textureLod(effects_tex,uv, 0.).rg * 2.;
+    bool useEffects = occlusion || sunbeams;
+    vec2 effects = useEffects ? textureLod(effects_tex,uv, 0.).rg * 2. : vec2(0.);
     float weight = 2.;
     vec4 neighbors = vec4(0.);
     const vec2 offsets[4] = vec2[](vec2(1.,0.),vec2(0.,1.),vec2(-1.,0.),vec2(0.,-1.));
     for (int i = 0; i < 4; ++i) {
         vec2 q = uv + offsets[i] * stepUV;
-        vec3 v = worldAt(q) - p;
-        float w = 1. / (1. + dot(v,v) / (.0004 + 12. * pixelSize * pixelSize));
-        effects += textureLod(effects_tex,q, 0.).rg * w;
-        weight += w;
+        if (useEffects) {
+            vec3 v = worldAt(q) - p;
+            float w = 1. / (1. + dot(v,v) / (.0004 + 12. * pixelSize * pixelSize));
+            effects += textureLod(effects_tex,q, 0.).rg * w;
+            weight += w;
+        }
         if (smooth_edges) neighbors += textureLod(scene_tex,q, 0.);
     }
     effects /= weight;
@@ -175,15 +181,18 @@ vec3 compose() {
         }
     }
     if (walk) {
-        float mu = max(0.,dot(normalize(p-eye),sun));
-        float phase = .116 + .023 / max(.023, 1.02 - mu);
-        vec2 scatter = vec2(phase * (.42 + .79 * warmth), .18 + .44 * pow(mu,3.));
+        vec2 scatter = vec2(0.);
+        if (sunbeams) {
+            float mu = max(0.,dot(normalize(p-eye),sun));
+            float phase = .116 + .023 / max(.023, 1.02 - mu);
+            scatter = vec2(phase * (.42 + .79 * warmth), .18 + .44 * pow(mu,3.));
+        }
         c = shade(c, effects, depth >= 1., scatter);
         if (focus_diopters > 0.) c = defocus(c,point.w,scatter);
     } else {
         c *= 1. - effects.r;
     }
-    c += textureLod(glare_tex, uv, 0.).rgb * (walk ? .074 : .035);
+    if (bloom) c += textureLod(glare_tex, uv, 0.).rgb * (walk ? .074 : .035);
     vec2 edge = uv * 2. - 1.;
     if (walk || depth < 1.) c *= 1. - (walk ? .115 : .047) * dot(edge,edge);
     vec3 graded = displayColor(c);
@@ -197,8 +206,8 @@ void main() {
         vec3 p = pt.xyz / pt.w;
         float scale = 2. * length(inverse_vp[1].xyz) * pixel().y / pt.w;
         float jitter = fract(interleavedNoise() + subframe * .25);
-        float ao = textureLod(scene_depth,uv, 0.).r < 1. ? obscurance(p, scale, jitter) : 0.;
-        frag = vec4(ao, walk ? shafts(p,jitter) : 0., 0., 1.);
+        float ao = occlusion && textureLod(scene_depth,uv, 0.).r < 1. ? obscurance(p, scale, jitter) : 0.;
+        frag = vec4(ao, sunbeams ? shafts(p,jitter) : 0., 0., 1.);
     } else if (pass == 1) {
         frag = vec4(glare(), 1.);
     } else if (pass == 2 || pass == 3) {

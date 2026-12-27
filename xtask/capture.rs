@@ -23,6 +23,7 @@ const SMOKE: &[&str] = &[
     "water",
     "method",
     "new",
+    "graphics",
     "swap",
     "plan",
     "paths",
@@ -244,6 +245,10 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
             Command::new(binary)
         };
         configure(&mut cmd, name, card, compact);
+        // Exercise the scaled, single-sample color path in each package.
+        if name == "graphics" && Path::new(output).starts_with("target") {
+            cmd.env("MIYAWAKI_GRAPHICS", "low");
+        }
         let mut child = cmd
             .current_dir(work.path())
             .env("MIYAWAKI_CAPTURE", &path)

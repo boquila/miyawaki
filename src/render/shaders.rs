@@ -20,6 +20,10 @@ pub(super) unsafe fn post(gl: &gl::Context) -> Result<gl::Program, String> {
     unsafe { link(gl, include_str!("post.vert"), &fragment) }
 }
 
+pub(super) unsafe fn copy(gl: &gl::Context) -> Result<gl::Program, String> {
+    unsafe { link(gl, include_str!("post.vert"), include_str!("copy.frag")) }
+}
+
 /// The caller owns the current GL context for the duration of the link.
 unsafe fn link(gl: &gl::Context, vertex: &str, fragment: &str) -> Result<gl::Program, String> {
     unsafe {

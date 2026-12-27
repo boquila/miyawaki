@@ -1,7 +1,9 @@
 uniform float water_time;
 uniform bool has_mirror;
+uniform bool shadows;
 uniform sampler2D mirror_tex;
 uniform vec2 resolution;
+uniform vec2 viewport_origin;
 in vec2 panel_uv;
 flat in float panel;
 in vec3 shadow_uv;
@@ -47,12 +49,12 @@ vec3 lake(vec2 p, vec3 view, float footprint, float shore, float direct) {
     if (has_mirror) {
         // The mirrored drawing stores premultiplied radiance. Its clear
         // pixels have zero coverage so that the distant skyline shows through.
-        vec2 uv = gl_FragCoord.xy / resolution;
+        vec2 uv = (gl_FragCoord.xy - viewport_origin) / resolution;
         vec2 distort = vec2(.013,.037) * slope * (walk ? 1. : .45);
         vec4 mirror = textureLod(mirror_tex, uv + distort, 0.);
         float edge = smoothstep(0., .028, .5 - max(abs(uv.x - .5), abs(uv.y - .5)));
         reflection += edge * (mirror.rgb - mirror.a * reflection);
-    } else {
+    } else if (shadows) {
         vec3 q = shadow_uv + (mat3(light) * ray) * 1.6;
         if (all(lessThan(abs(q-.5),vec3(.49)))) {
             reflection = mix(reflection, vec3(.035,.12,.068), .68 * (1. - textureLod(depth_tex, q, 0.)));

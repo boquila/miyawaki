@@ -16,10 +16,9 @@ impl Gui {
         if !self.export_plan {
             scope.people = self.scale.people();
         }
-        scope.laptop = self.graphics.laptop()
-            && self.export.is_none()
-            && self.export_result.is_none()
-            && !self.clean_capture();
+        if self.export.is_none() && self.export_result.is_none() && !self.clean_capture() {
+            self.graphics.quality().apply(&mut scope);
+        }
         // A 144 Hz display need not regenerate every branch 144 times per
         // second. Keep interaction at display rate and bound geometry uploads.
         // Clicks, pauses, manual scrubbing and exports take the exact path.
@@ -173,12 +172,12 @@ impl Gui {
                 self.person.yaw -= delta.x * turn;
                 self.person.tilt = (self.person.tilt + delta.y * turn).clamp(-1.45, 1.45);
             }
-            if self.graphics.laptop() {
+            if !self.graphics.quality().options.post {
                 self.focus_metres = None;
                 if focus_key {
                     self.notify(
                         ui.ctx(),
-                        "Choose Detail graphics in Park settings to focus the lens.",
+                        "Enable cinematic lighting in Graphics (F8) to focus the lens.",
                     );
                 }
             } else if focus_key {
@@ -311,13 +310,31 @@ impl Gui {
         let moving = self.playing
             || response.dragged()
             || ui.input(|i| {
-                i.smooth_scroll_delta.y != 0. || self.walking && !i.keys_down.is_empty()
+                i.smooth_scroll_delta.y != 0.
+                    || self.walking
+                        && [
+                            Key::W,
+                            Key::A,
+                            Key::S,
+                            Key::D,
+                            Key::ArrowUp,
+                            Key::ArrowLeft,
+                            Key::ArrowDown,
+                            Key::ArrowRight,
+                        ]
+                        .iter()
+                        .any(|k| i.key_down(*k))
             });
-        if self.graphics.observe(ui.input(|i| i.time), moving) {
-            self.notify(
-                ui.ctx(),
-                "Switched to Laptop graphics. Change graphics in Park settings.",
-            );
+        if self.profile.is_none()
+            && self.capture.is_none()
+            && let Some(message) = self
+                .graphics
+                .motion(ui, moving && self.project.is_none() && !self.help)
+        {
+            if !self.graphics.quality().options.post {
+                self.focus_metres = None;
+            }
+            self.notify(ui.ctx(), message);
         }
         self.refresh_scene(r, Some(ui.ctx()));
         let camera = if self.walking { self.person } else { self.god };
@@ -451,8 +468,10 @@ impl Gui {
         }
         if !self.hide_controls {
             self.overlay(ui, r, camera, comparison);
+            self.graphics.counter(ui, r);
         }
-        let wind = camera.walk && !displayed.scope.laptop;
+        let options = self.graphics.quality().options;
+        let wind = camera.walk && options.wind;
         let (water_time, breeze) = self.animation_times(
             ui,
             wind || (water_visible && (camera.walk || camera.height(r) <= 100.)),
@@ -466,6 +485,7 @@ impl Gui {
                 displayed,
                 crate::render::View {
                     camera,
+                    options,
                     still: false,
                     focus_metres: self.focus_metres,
                     daylight,
@@ -967,7 +987,7 @@ impl Gui {
             label
         } else if self.walking && self.scale.dimensions {
             "Hover for height   ·   Click to study   ·   Esc to exit"
-        } else if self.walking && !self.graphics.laptop() {
+        } else if self.walking && self.graphics.quality().options.post {
             "WASD Move  ·  Drag Look  ·  Scroll Zoom  ·  Click Study  ·  F Focus  ·  L Light  ·  H Hide UI  ·  Esc Exit"
         } else if self.walking {
             "WASD Move  ·  Drag Look  ·  Scroll Zoom  ·  Click Study  ·  L Light  ·  H Hide UI  ·  Esc Exit"

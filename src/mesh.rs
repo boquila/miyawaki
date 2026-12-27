@@ -291,7 +291,11 @@ impl Scene {
         let mut mesh = Mesh::new(season);
         mesh.vertices = std::mem::take(&mut scratch.vertices);
         mesh.vertices.clear();
-        let ground_casters = terrain::build(&mut mesh, park, scope.walk && !scope.laptop);
+        // The basic terrain bakes tiny turf triangles into the ground.
+        // With an explicit grass switch, keep those out of the mesh so
+        // toggling the blade instances leaves the ground itself unchanged.
+        let walk_detail = scope.walk && (!scope.laptop || scope.grass.is_some());
+        let ground_casters = terrain::build(&mut mesh, park, walk_detail);
         terrain::litter(&mut mesh, park, cat, year);
         let ground_end = mesh.vertices.len();
         if let Some((at, yaw)) = scope.people {

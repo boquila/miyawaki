@@ -20,14 +20,17 @@ fn main() -> eframe::Result {
         println!("Miyawaki {}", env!("CARGO_PKG_VERSION"));
     } else if flag == "--help" || flag == "-h" {
         println!(
-            "Miyawaki {}\n{}\n\nUsage: miyawaki [--check-plant DIR | --check-catalog DIR | --check-walk [laptop|detail] | --version | --help]\nRun without arguments to open the editor.",
+            "Miyawaki {}\n{}\n\nUsage: miyawaki [--check-plant DIR | --check-catalog DIR | --check-walk [minimum|low|laptop|balanced|detail] | --version | --help]\nRun without arguments to open the editor.",
             env!("CARGO_PKG_VERSION"),
             env!("CARGO_PKG_DESCRIPTION")
         );
     } else if flag == "--check-walk" {
         let mode = args.next().unwrap_or_else(|| "laptop".into());
-        let Some(mode @ ("laptop" | "detail")) = mode.to_str() else {
-            eprintln!("Use --check-walk laptop or --check-walk detail");
+        let Some(mode @ ("minimum" | "low" | "laptop" | "balanced" | "detail")) = mode.to_str()
+        else {
+            eprintln!(
+                "Choose a preset for --check-walk (minimum, low, laptop, balanced or detail)"
+            );
             std::process::exit(2);
         };
         if let Err(e) = check_walk(mode) {

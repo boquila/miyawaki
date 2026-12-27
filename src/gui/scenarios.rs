@@ -119,6 +119,13 @@ impl Source {
     }
 }
 
+// The repeatable graphics check always uses the same bundled garden.
+pub(super) fn calibration_park() -> Result<Park, String> {
+    serde_json::from_str::<Design>(Tineo.source().bundled)
+        .map(|design| design.park)
+        .map_err(|error| error.to_string())
+}
+
 pub(super) fn native() -> Result<Park, String> {
     Native.source().design().map(|d| d.park)
 }

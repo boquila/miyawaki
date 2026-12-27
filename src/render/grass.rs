@@ -44,7 +44,7 @@ void grassVertex() {
     base=mix(base,gold,smoothstep(.72,1.,seed)*(season==1 ? .57 : .25));
     color=base*(.92+.11*rand+.33*tip)+tip*vec3(.055,.042,.024);
     plant=1.;
-    shadow_uv=(light*vec4(world,1.)).xyz*.5+.5;
+    shadow_uv=shadows ? (light*vec4(world,1.)).xyz*.5+.5 : vec3(.5);
     gl_Position=view_proj*vec4(world,1.);
 }
 ";

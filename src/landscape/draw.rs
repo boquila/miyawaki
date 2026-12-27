@@ -285,6 +285,7 @@ impl DrawList {
     pub(super) fn reuse(scene: &mut Scene, previous: &Arc<Scene>) {
         if previous.draw_list.packets.is_empty()
             || scene.draw_list.packets.is_empty()
+            || !previous.scope.same_quality(scene.scope)
             || previous.year != scene.year
             || previous.mesh.season != scene.mesh.season
         {
@@ -464,7 +465,7 @@ mod tests {
             let park = design.park;
             let mut plan = Plan::default();
             plan.sync(&park, &catalog);
-            for laptop in [false, true] {
+            for (laptop, economy) in [(false, false), (true, false), (true, true)] {
                 let mut builder = Builder::default();
                 let mut current = Arc::new(Scene::default());
                 let mut build = |x, z| {
@@ -472,6 +473,7 @@ mod tests {
                         walk: true,
                         near: true,
                         laptop,
+                        economy,
                         radius: 100.,
                         center: vec3(x, 0., z),
                         ..Default::default()

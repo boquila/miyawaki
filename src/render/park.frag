@@ -173,7 +173,9 @@ void main() {
     // The branches above depend only on the uniform pass. Take gradients
     // with all lanes active, before any canopy, LOD or preview discards.
     vec3 dx = dFdx(world), dy = dFdy(world);
-    vec3 receiver = cross(dFdx(shadow_uv), dFdy(shadow_uv));
+    vec3 receiver = vec3(0.);
+    if (shadows && !laptop && pass != 7 && pass != 8)
+        receiver = cross(dFdx(shadow_uv), dFdy(shadow_uv));
     vec2 groundWidth = abs(dx.xz) + abs(dy.xz);
     vec2 panelWidth = pass == 2 ? fwidth(panel_uv) : vec2(0.);
     float detail = 1.;
@@ -209,7 +211,7 @@ void main() {
     // Offset each soft-shadow tap along the receiver plane. This avoids
     // self-shadowing on boards and on sunlit leaves at grazing angles.
     vec2 slope = -receiver.xy * sign(receiver.z) / max(abs(receiver.z), 1.e-24);
-    float direct = sunlight(normal, clamp(slope,vec2(-2.4),vec2(2.4)));
+    float direct = shadows ? sunlight(normal, clamp(slope,vec2(-2.4),vec2(2.4))) : 1.;
     float footprint = length(groundWidth);
     bool water = pass == 2 && color.r > 1.20 && color.b == 0.;
     vec3 c;
@@ -253,5 +255,6 @@ void main() {
         if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 3.) < 1.) discard;
         c = mix(c,vec3(.91,1.49,.97),.32);
     }
-    frag = vec4(hdr ? c : displayColor(c), opacity);
+    // Pond reflections are always mixed with the sky in linear space.
+    frag = vec4((hdr || pass == 8) ? c : displayColor(c), opacity);
 }

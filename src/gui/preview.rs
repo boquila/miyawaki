@@ -254,6 +254,8 @@ impl Gui {
                 scope = crate::landscape::Scope {
                     people: scope.people,
                     laptop: scope.laptop,
+                    economy: scope.economy,
+                    grass: scope.grass,
                     ..crate::landscape::Scope::new(camera, viewport, &park, &plan)
                 };
             }

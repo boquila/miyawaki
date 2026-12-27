@@ -77,6 +77,7 @@ pub(super) struct Draft {
     pub path: bool,
     pub ground_cover: GroundCover,
     graphics: graphics::Graphics,
+    graphics_tab: bool,
     error: Option<String>,
     catalog_status: Option<String>,
 }
@@ -94,6 +95,7 @@ impl Draft {
             path: false,
             ground_cover: park.ground_cover,
             graphics: graphics.clone(),
+            graphics_tab: false,
             error: None,
             catalog_status: None,
         }
@@ -182,6 +184,11 @@ impl Gui {
         self.playing = false;
     }
 
+    pub(super) fn open_graphics(&mut self) {
+        self.open_settings();
+        self.project.as_mut().unwrap().graphics_tab = true;
+    }
+
     pub(super) fn new_park(&mut self) {
         self.project = Some(Draft::from_park(&Park::empty(), true, &self.graphics));
         self.gallery = false;
@@ -253,24 +260,53 @@ impl Gui {
             )
             .backdrop_color(Color32::from_rgba_unmultiplied(13, 36, 31, 95))
             .show(ctx, |ui| {
-                ui.set_width(356.);
+                ui.set_width(if draft.graphics_tab { 502. } else { 356. });
                 ui.spacing_mut().item_spacing.y = 8.;
-                let heading = if draft.new {
-                    "New park"
-                } else {
-                    "Park settings"
-                };
                 let font = FontId::new(21., FontFamily::Name("strong".into()));
-                ui.label(RichText::new(heading).font(font));
-                ui.add_space(4.);
-                let old = (draft.site, draft.path);
-                draft.fields(ui);
-                if old != (draft.site, draft.path) {
-                    draft.error = None;
+                if draft.new {
+                    ui.label(RichText::new("New park").font(font));
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(if draft.graphics_tab {
+                                "Graphics"
+                            } else {
+                                "Park settings"
+                            })
+                            .font(font),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let label = if draft.graphics_tab {
+                                "Park settings"
+                            } else {
+                                "Graphics   F8"
+                            };
+                            if ui
+                                .add_sized(
+                                    [124., 30.],
+                                    Button::new(RichText::new(label).color(GREEN).strong())
+                                        .fill(TINT),
+                                )
+                                .clicked()
+                            {
+                                draft.graphics_tab = !draft.graphics_tab;
+                                ui.ctx().request_discard("graphics panel changed");
+                            }
+                        });
+                    });
                 }
-                if !draft.new {
-                    ui.separator();
+                ui.add_space(4.);
+                if draft.graphics_tab {
                     draft.graphics.controls(ui);
+                } else {
+                    let old = (draft.site, draft.path);
+                    draft.fields(ui);
+                    if old != (draft.site, draft.path) {
+                        draft.error = None;
+                    }
+                }
+                if !draft.new && !draft.graphics_tab {
+                    ui.separator();
                     recovered = self
                         .recovery
                         .options(ui, &self.catalog, &mut draft.catalog_status);
@@ -315,15 +351,17 @@ impl Gui {
                     } else {
                         "Apply changes"
                     };
+                    let primary_width = ui.available_width();
                     let primary = Button::new(RichText::new(text).color(WHITE).strong())
                         .fill(GREEN)
-                        .min_size(vec2(244., 37.));
+                        .min_size(vec2(primary_width, 37.));
                     accept = ui.add_enabled(error.is_none(), primary).clicked();
                 });
             });
         if let Some(design) = recovered {
             self.open_design(design);
         } else if reload {
+            draft.graphics_tab = false;
             self.reload(ctx);
             draft.catalog_status = self.message.take().map(|(msg, _)| msg);
             self.project = Some(draft);

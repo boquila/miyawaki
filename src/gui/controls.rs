@@ -90,7 +90,7 @@ impl Gui {
         p.line_segment([pos2(185., 18.), pos2(185., 48.)], Stroke::new(1., LINE));
         let project = rect(196., 5., 161., 31.);
         let resp = hit(ui, project, "project")
-            .on_hover_text("Change park name, size, ground cover or graphics");
+            .on_hover_text("Change park name, size, ground cover or graphics (F8)");
         if resp.hovered() {
             p.rect_filled(project, 7, PALE);
         }
@@ -478,11 +478,15 @@ impl Gui {
                     ),
                     (
                         "Focus",
-                        "In Detail, point at a plant and press F to focus at its distance. Press F again for a sharp view throughout.",
+                        "With cinematic lighting, point at a plant and press F to focus at its distance. Press F again to clear.",
                     ),
                     (
                         "Light and controls",
                         "L cycles Morning, Day and Golden hour. Press H to hide or restore the controls while walking.",
+                    ),
+                    (
+                        "Graphics",
+                        "F8 opens graphics settings. Choose Auto to target 60 fps or switch individual effects off.",
                     ),
                     ("Finish", "Press Esc to leave Walk."),
                 ],
@@ -652,6 +656,11 @@ impl Gui {
             return;
         }
         if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        if key(Key::F8) {
+            self.hide_controls = false;
+            self.open_graphics();
             return;
         }
         if key(Key::Space) {

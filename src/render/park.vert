@@ -10,6 +10,7 @@ uniform int season;
 uniform int ground_cover;
 uniform vec3 sun;
 uniform bool walk;
+uniform bool shadows;
 out vec3 world;
 out vec3 rest_position;
 out vec3 color;
@@ -55,7 +56,7 @@ void main() {
     }
     // Sample the cached shadow in the same rest pose that produced it.
     // A swaying leaf then carries its self-shadow without a new sun pass.
-    vec4 projected = light * vec4(rest_position, 1.);
+    vec4 projected = shadows ? light * vec4(rest_position, 1.) : vec4(0.);
     shadow_uv = projected.xyz * .5 + .5;
     gl_Position = pass == 0 ? projected : view_proj * vec4(world, 1.);
 }

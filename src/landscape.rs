@@ -26,6 +26,10 @@ pub struct Scope {
     pub walk: bool,
     pub near: bool,
     pub laptop: bool,
+    /// Use the smaller plant budget on a Laptop view.
+    pub economy: bool,
+    /// Override the preset's ground vegetation in Walk.
+    pub grass: Option<bool>,
     pub people: Option<(Vec3, f32)>,
 }
 /// Continuous inputs used when drawing and picking. Snapshot selection uses
@@ -59,6 +63,18 @@ impl Eye {
     }
 }
 impl Scope {
+    fn economical(self) -> bool {
+        self.laptop && self.economy
+    }
+
+    fn walk_grass(self) -> bool {
+        self.walk && self.grass.unwrap_or(!self.laptop)
+    }
+
+    fn same_quality(self, other: Self) -> bool {
+        self.laptop == other.laptop && self.economy == other.economy && self.grass == other.grass
+    }
+
     // Put the lower preload edge of each zoom band on the detail
     // cutoffs. Otherwise a wide view just beyond a cutoff can still
     // rebuild thousands of hidden branches on every growth tick.
@@ -66,7 +82,7 @@ impl Scope {
     // At a fixed pointer, zooming also pans. Cover the next small stretch
     // of that path while a new band is being built. Both endpoints snap
     // to the same grid so the path survives a reversal or a change of speed.
-    const SCROLL_MARGIN: f32 = 1.12;
+    const SCROLL_MARGIN: f32 = 1.20;
     const SCROLL_GRID: f32 = 2.;
 
     fn minimum_span(radius: f32) -> f32 {
@@ -183,6 +199,8 @@ impl Scope {
             walk: cam.walk,
             near,
             laptop: false,
+            economy: false,
+            grass: None,
             people: None,
         }
     }
@@ -240,7 +258,12 @@ impl Layout {
                 }
                 // Cull by projected size before allocating and partitioning
                 // candidates. A single patch can contain 600,000 stems.
-                if !scope.walk && !patches[plant.patch].visible(plant.seed) {
+                let patch = &patches[plant.patch];
+                if (!scope.walk && !patch.visible(plant.seed))
+                    || (scope.walk
+                        && scope.economical()
+                        && !patch.walk_visible(plant.seed, distance(scope.center)))
+                {
                     sampled = true;
                     return None;
                 }
@@ -249,7 +272,7 @@ impl Layout {
             .collect();
         let mut transitions = Vec::new();
         let manual = lod::manual(park, cat, scope, &mut transitions);
-        let medium: usize = if scope.laptop { 460 } else { 1200 };
+        let (_, medium, _) = lod::patch_budget(scope);
         // Distance ordering only distributes the foreground jobs. Neither
         // the set of plants nor the blend weights depend on this rank.
         let k = medium.min(visible.len());
@@ -277,7 +300,7 @@ impl Layout {
         }
         Self {
             scope,
-            grass: if scope.walk && !scope.laptop {
+            grass: if scope.walk_grass() {
                 Arc::new(crate::terrain::grass(park, scope.center))
             } else {
                 Default::default()

@@ -1,14 +1,42 @@
 # Editor performance
 
-The desktop editor uses eframe and Glow. To check a particular machine, run `miyawaki.exe --check-walk detail` or `miyawaki.exe --check-walk laptop` from the extracted folder. See the [walk check](#large-park-walk) for a description of the output.
+The desktop editor uses eframe and Glow. To check a particular machine, run `miyawaki.exe --check-walk low` from the extracted folder. The command accepts any of the five [fixed presets](guide.md#graphics). See the [walk check](#large-park-walk) for a description of the output.
+
+## Choosing a preset
+
+On the first launch, Auto measures a short walk through the bundled Sendero del Tineo garden in spring of year 14. It uses the actual graphics context and the window’s physical pixel dimensions. It starts with Laptop. If that passes, it tries Detail or Balanced. If Laptop misses the budget, it tries Low and then Minimum. Known software rasterizers start at Minimum. The check never loads a test design over the current park.
+
+A normal round discards three warm-up draws and takes the 75th percentile of the next nine. It waits for the GPU only in this test and in explicit synchronous profiles. At 60 Hz each frame has about 16.67 ms available. The park budget is **12 ms** to leave headroom for the interface, simulation and presentation. Two consecutive measured draws over 35 ms can end a round early. An overall 900 ms drawing allowance excludes the first upload of each setting. If it runs out, Auto uses the last successful Laptop result or Minimum. An individual slow draw can still overrun the allowance.
+
+The saved recommendation is specific to the local renderer and window sample count. On the next launch, an adapter change or a change in pixel count by a factor above 1.5 prompts a new check in Auto. Press **F8** to run it again or set a fixed quality. A temporary `MIYAWAKI_GRAPHICS` preset leaves the saved preference intact. A scripted capture or profile always bypasses the check.
+
+In motion, Auto also watches the intervals between delivered editor frames. It ignores idle animation, time spent in menus and duplicate layout passes. In a typical 0.6 s window, repeated frames over 18.5 ms can lower quality for the session. Sustained intervals over 40 ms can skip a preset. There is a 2.5 s pause between changes and no automatic step back up during the walk. Fixed settings, including Custom, stay fixed. The optional frame counter measures delivered frames during continuous motion. It includes other work on the machine.
+
+Low and Minimum use the same reduced foliage budget. A local one-worker test at 1280 × 720 compared Laptop and Low on a 600,000-plant site. At mid zoom the resident plant geometry fell from 969,162 to 340,223 vertices and the median CPU rebuild time fell from 13.38 to 4.65 ms. In Walk, rebuilding took 20.98 and 10.90 ms respectively. These are medians across three runs of six warm reloads per configuration. The Tineo overview made more draw calls with reduced detail, even though it submitted fewer vertices. None of these CPU timings predicts display frame rate.
+
+### Comparing the five presets
+
+A Windows release build took the same 48 m walk through Arrayanes four times per preset. The 1920 × 918 view used a 4× multisampled window and two CPU workers. Each pass recorded 84 draws reusing scenery and 16 replacing it. The preset order ran forwards, backwards, backwards and forwards with other programs open. All 2,000 draws returned a GPU timer result and no OpenGL errors.
+
+| Preset | 3D pixels | Samples | Reusing scenery, median / p95 ms | Replacing scenery, median / p95 ms | GPU median on reuse, ms |
+|---|---:|---:|---:|---:|---:|
+| Detail | 1920 × 918 | 4 | 6.17 / 7.00 | 12.56 / 17.18 | 5.43 |
+| Balanced | 1632 × 780 | 1 | 1.31 / 1.63 | 5.13 / 9.29 | 0.75 |
+| Laptop | 1920 × 918 | 4 | 1.24 / 1.64 | 5.08 / 9.35 | 0.80 |
+| Low | 1286 × 615 | 1 | 0.42 / 0.59 | 3.30 / 6.25 | 0.16 |
+| Minimum | 960 × 459 | 1 | 0.40 / 0.61 | 3.43 / 6.19 | 0.11 |
+
+Each figure is the median of the four per-run statistics. The draw columns time the synchronized park pass. They exclude geometry preparation, menus and presentation. The GPU column measures work between OpenGL timer queries. Reducing the resolution helps pixel processing more than it helps geometry transfers. This was the same Ryzen 9 9950X3D and RTX 5080 desktop throughout. A low preset on this machine cannot establish a laptop frame rate.
 
 ## Walking and zoom transitions
+
+[What Nanite teaches us about foliage](nanite.md) explains the difference between a late scenery update and a crown that changes shape when simplified.
 
 The [side-by-side walk](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-LOD.mp4) shows the same camera crossing a scenery boundary in three parks. Watch the flowering shrub across the pond, the bed beside the bench and the chilcos on the garden path. The earlier renderer chose a model when it loaded a neighbourhood. The current one keeps neighbouring levels available and uses the live camera to blend them.
 
 ### Measuring a pop
 
-Two pictures taken a step apart include ordinary camera motion. To isolate changes from loading scenery, a local test build held the lens, wind and water still and rendered the same 1920 × 1080 view with different sets of resident meshes. A pixel counted as changed if **any RGB channel differed by more than 15 on the 0–255 scale**. Both graphics presets were tested.
+Two pictures taken a step apart include ordinary camera motion. To isolate changes from loading scenery, a local test build held the lens, wind and water still and rendered the same 1920 × 1080 view with different sets of resident meshes. A pixel counted as changed if **any RGB channel differed by more than 15 on the 0–255 scale**. These comparisons used the Detail and Laptop presets.
 
 | Test | Pairs | Earlier build | Updated build |
 |---|---:|---|---|
@@ -73,6 +101,34 @@ To isolate the effect of worker availability, the same desktop ran with `RAYON_N
 | Zoom at 144 Hz | 5 | 6 |
 
 The earlier build crossed its preload margin on 813 frames. The updated build stayed inside it in this test and presented 376 changes instead of 247. No change affected more than two pixels in a 60 × 60 cell. These figures measure discontinuities when switching scenery. They cannot rule out visible changes during motion on another site or under heavier load.
+
+### Zooming towards the pointer
+
+When the pointer sits near the edge of the view, scrolling can also move the centre of the map by more than 90 m. The [loader](nanite.md#keep-a-usable-view-ready) estimates the line the centre will follow as the scale changes. It keeps distant crowns available over a slightly wider zoom range and skips stems too small to draw before sorting the rest. The camera still follows the pointer immediately.
+
+To test this case, a local build zoomed in and out on the 600,000-plant site. It covered 0.15× to 3.2× at the upper right and lower left, then 0.55× to 9× above a closer patch. Each speed had 24 runs per build across Detail and Laptop, one and six workers, and 60 and 144 Hz movement targets. Every time the background worker supplied new scenery, both scenes were drawn at the same camera at 2244 × 1278. The earlier build already had blending, ordinary pan prediction and plant reuse.
+
+The table counts changes above the same 15/255 threshold at a fixed camera. Each speed used the same frame sequence on both builds. A scenery change only counts when a different scene actually reached the screen.
+
+| Time each way | Frames per build | Scenery changes, before → after | Largest change in pixels, before → after |
+|---|---:|---:|---:|
+| 1.49 s | 8,160 | 1,061 → 760 | 22,984 → 22 |
+| 1.00 s | 5,760 | 976 → 733 | 224,857 → 20 |
+
+The largest local change in the updated runs was four pixels in one 60 × 60 cell. The extra margin needs memory. On the one-second routes the mean of the per-run average resident vertex counts rose from 2.38 to 2.84 million. Peak submitted geometry stayed at 1.25 million. These single passes include background scheduling noise and cannot guarantee a maximum on another machine.
+
+### Reusing tree competition calculations
+
+Two neighbouring trees can push each other’s branches apart. A new camera position used to repeat that calculation even when neither tree had grown. The worker now keeps the result for visited cells while the same stand, age and tree dimensions remain in use. The stored clipping planes have a 64 MiB limit plus the cell index. A crowded cell falls back to recalculating the extra trees. One spare vertex buffer can also be reused up to 128 MiB for Detail overviews or 64 MiB for other views, provided it is no more than twice the active size.
+
+To isolate the tree calculations, a CPU test replayed the same sequence of views with and without this reuse. Both runs had the same buffer limits. Two pairs reversed the build order. Each launch discarded one warm-up pass and measured two further passes. The numbers are mean milliseconds to prepare scenery on the desktop, including the layout, mesh and draw list.
+
+| Preset | Reloads per configuration | One worker, before → after | Six workers, before → after |
+|---|---:|---:|---:|
+| Laptop | 272 | 32.98 → 14.40 | 9.31 → 6.44 |
+| Detail | 256 | 38.75 → 30.61 | 20.01 → 20.05 |
+
+The six-worker Detail run showed no overall speedup. Separate comparisons checked that the generated vertices, selection ranges, bounds and drawing indices matched byte for byte.
 
 ### Drawing cost on a shared PC
 
@@ -272,15 +328,15 @@ Remove-Item Env:MIYAWAKI_VIEW
 
 ## Graphics and frame pacing
 
-The local graphics preference lives under the park name. Auto starts at Detail. If 12 of 20 consecutive motion intervals exceed 22 ms it switches to Laptop until restart. This avoids changing the crown detail back and forth during a walk. To override the choice, select either mode directly.
+Press **F8** for [graphics settings](guide.md#graphics). The earlier benchmarks below compare Detail and Laptop. For consistent results, select a fixed preset and keep the window size and site unchanged.
 
 - Laptop uses a 1024² shadow map with one filtered depth comparison. Detail uses 3072², subject to the device limit. Six depth samples estimate the distance to the blocker. Fully lit pixels need just one filtered comparison. Shaded pixels use twelve taps with a radius that increases with the gap to the caster. The main view, mirror and shadow map use the same world-space pattern for gaps in simplified crowns. Multisampled walks convert the edge of each gap into partial sample coverage. Changing light regenerates shadows without rebuilding plants.
 - The Detail pass lights surfaces in linear color and stores them in a floating-point target. Sixteen depth samples estimate local occlusion. In Walk, twelve samples along each viewing ray accumulate sunlight. A quarter-resolution bloom pass, a depth-aware filter and a film curve finish the frame. The lens gathers up to 40 samples per defocused pixel only while **F** focus is on. The interface stays sharp. Clean PNGs average four subpixel camera positions, varying the occlusion, scattering and lens samples while reusing geometry, sunlight and reflections. Interactive views render once per frame.
-- Multisampling uses up to four samples with a 192 MiB cap for the extra color and depth buffers. This cap excludes the single-sample targets, shadow map, scene geometry and window. Large surfaces or drivers without multisampling get a single-sample filter. An incomplete offscreen framebuffer retries without multisampling, then falls back to direct lighting. Laptop uses the direct path.
+- Multisampling uses up to four samples with a 192 MiB cap for the extra color and depth buffers. This cap excludes the single-sample targets, shadow map, scene geometry and window. Large surfaces or drivers without multisampling get a single-sample filter. An incomplete offscreen framebuffer retries without multisampling, then falls back to direct lighting. Laptop uses the direct path. Low and Minimum use a reduced, single-sample RGBA8 target, then expand it to the full window before drawing menus and labels.
 - Detail walks add grass within 12 m. One 16-byte instance produces twelve blades. A 3 m margin around the visible area allows movement between snapshots. Grass seeds depend on the ground cell and stay fixed across changes in year. Woodland uses shorter, sparser tufts. Dry ground replaces them with rock and fine gravel. The outer slopes are scenery beyond the editable site. None of this terrain enters the plant list or changes irrigation.
 - Walk keeps a 100 m neighbourhood ready to turn in any direction. The camera and sun each test the actual bounds of each model against their own viewing volume. Geometry behind the visitor can still cast a shadow. This is frustum culling. The depth buffer handles objects hidden by nearer plants.
-- Each plant's seed staggers its transitions. The two meshes share complementary samples when multisampling and [ARB_sample_shading](https://registry.khronos.org/OpenGL/extensions/ARB/ARB_sample_shading.txt) are available. Other surfaces use a fixed screen pattern. The sun and mirror use the same weights. In God view the visible ground span and centre determine detail. The renderer prepares meshes in quarter-octave zoom steps, with a 5% margin across each boundary.
-- For planted patches in Walk, density sets the transition distances. The foreground and middle targets are 39 and 460 in Laptop, 75 and 1,200 in Detail. The far sampling budgets are about 14,000 and 40,000. Local crowding and overlap can change the number resident. A newly visible plant cannot displace another simply by becoming closer to the camera. Exported inventories include all positions.
+- Each plant's seed staggers its transitions. The two meshes share complementary samples when multisampling and [ARB_sample_shading](https://registry.khronos.org/OpenGL/extensions/ARB/ARB_sample_shading.txt) are available. Other surfaces use a fixed screen pattern. The sun and mirror use the same weights. In God view the visible ground span and centre determine detail. The renderer prepares meshes in quarter-octave zoom steps, with an overlap across each boundary. An off-centre scroll extends both ends of the predicted path by a factor of 1.20.
+- For planted patches in Walk, density sets the transition distances. The foreground and middle targets are 24 and 220 in Low and Minimum, 39 and 460 in Laptop and Balanced, and 75 and 1,200 in Detail. Their far sampling budgets are about 4,800, 14,000 and 40,000 respectively. Local crowding and overlap can change the number resident. A newly visible plant cannot displace another simply by becoming closer to the camera. Exported inventories include all positions.
 - Walk requests a new neighbourhood after 2.25 m of travel, with 3 m of overlap around transitions. The worker checks which vertex runs match the previous snapshot byte for byte. When enough geometry matches, the driver copies those ranges directly between GPU buffers and the CPU sends only the gaps, in chunks of up to 4 MiB. A different resident scene falls back to a complete upload. Detail alternates two buffers during movement and growth, with up to 12 MiB of room for new shoots per buffer. Laptop releases the spare on full rebuilds. Starting a mouse drag in Walk can turn the camera while a new neighbourhood is still being built.
 - On larger sites, Walk also simplifies hand-placed plants with a separate budget for each vegetation layer. In Detail, parks with a diagonal up to 70 m and at most 24 manual placements keep those plants at full detail. Benches keep their complete geometry. Open a plant study for the full model.
 - At playback speed the camera can move at display rate while geometry advances in steps of 1/30 or 1/60 of a simulated year. This limits the rate to approximately 25 or 50 geometry uploads per second at normal playback speed. Camera changes, edits and the final exact age can require separate updates. Clean PNG exports use Detail in both modes.
@@ -321,7 +377,7 @@ To add `gpu_ms` to a synchronized run, set `MIYAWAKI_GPU_TIMER=1`. The [OpenGL e
 
 ## Large park walk
 
-In the extracted folder, run `.\miyawaki.exe --check-walk | Out-Host` in PowerShell or `./miyawaki --check-walk` on Linux and macOS. Let the app move and turn without touching the keyboard or mouse. The default preset is Laptop. Use `--check-walk detail` for the same route with full lighting. It requests a small window (980 × 650 logical pixels) without multisampling via `MIYAWAKI_COMPACT=1`. The app closes after 100 measured frames. The command reports the renderer, CSV path, median, 95th percentile and slowest park draw separately for reused and refreshed scenery. It also reports the actual park viewport, rendering path and GL timer measurements when available. It rejects a run with no scenery updates or no reused frames. Every ten measured frames the app flushes the file so a partial run can still be useful.
+In the extracted folder, run `.\miyawaki.exe --check-walk | Out-Host` in PowerShell or `./miyawaki --check-walk` on Linux and macOS. Let the app move and turn without touching the keyboard or mouse. The default for this diagnostic is Laptop. Use `--check-walk detail` for the same route with full lighting. It requests a small window (980 × 650 logical pixels) without multisampling via `MIYAWAKI_COMPACT=1`. The app closes after 100 measured frames. The command reports the renderer, CSV path, median, 95th percentile and slowest park draw separately for reused and refreshed scenery. It also reports the actual park viewport, rendering path and GL timer measurements when available. It rejects a run with no scenery updates or no reused frames. Every ten measured frames the app flushes the file so a partial run can still be useful.
 
 A spike in `park_ms` on rows with `changed=1` points to extra work during a scenery update. In synchronized tests, `first_gl_error` holds the first nonzero OpenGL error code observed after a park draw, including warm-up. Zero means no error was observed. Ordinary profiles leave it blank. A clean run cannot rule out driver issues or identify the source of a Windows sound.
 

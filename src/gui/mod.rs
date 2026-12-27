@@ -79,6 +79,7 @@ pub struct Gui {
     dirty: bool,
     renderer: Renderer,
     graphics: graphics::Graphics,
+    trial: Option<graphics::Trial>,
     profile: Option<profile::Profile>,
 
     gallery: bool,
@@ -127,7 +128,10 @@ impl Gui {
                         let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
                         app.prepare_sample(&view)?;
                     }
-                    app.renderer.initialize(gl, app.graphics.laptop())?;
+                    if !scripted {
+                        app.graphics.attach(Renderer::adapter(gl));
+                    }
+                    app.renderer.initialize(gl, app.graphics.start_light())?;
                     Ok(Box::new(app))
                 }),
             )
@@ -226,6 +230,7 @@ impl Gui {
             scene_builder: Default::default(),
             dirty: true,
             graphics: graphics::Graphics::new(storage),
+            trial: None,
             profile,
             renderer: Renderer::default(),
 
@@ -688,7 +693,10 @@ impl eframe::App for Gui {
             self.renderer.destroy(gl);
         }
     }
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        if self.setup_graphics(ui, frame) {
+            return;
+        }
         if self.profile.is_some() {
             self.profile_frame(ui);
         } else {
@@ -786,6 +794,7 @@ impl Gui {
             self.scene.clone(),
             crate::render::View {
                 camera,
+                options: crate::render::Options::detail(),
                 // Compact driver checks exercise the live projection, including
                 // Detail lighting and focus, without four still-image samples.
                 still: self.capture.is_none() || std::env::var_os("MIYAWAKI_COMPACT").is_none(),

@@ -1,7 +1,7 @@
-//! The Detail path renders into linear floating-point color and a sampleable
-//! depth buffer. Allocate only on viewport changes. The direct path also works
-//! when the window has no multisampling or a driver rejects a target format.
-use super::{HasContext, Lighting, gl, shaders};
+//! Native direct rendering needs no intermediate color buffer. Scaling and
+//! explicit single-sampling can share a lighter RGBA8 path without effects.
+//! Only post-processing needs linear floating-point color and readable depth.
+use super::{HasContext, Lighting, Options, View, gl, shaders};
 use egui::epaint::ViewportInPixels;
 
 #[derive(Clone, Copy)]
@@ -110,6 +110,12 @@ impl Storage {
                 gl::UNSIGNED_BYTE,
                 gl::NEAREST,
             ),
+            gl::RGBA8 => (
+                gl::COLOR_ATTACHMENT0,
+                gl::RGBA,
+                gl::UNSIGNED_BYTE,
+                gl::LINEAR,
+            ),
             _ => (gl::COLOR_ATTACHMENT0, gl::RGBA, gl::HALF_FLOAT, gl::LINEAR),
         };
         unsafe {
@@ -168,11 +174,12 @@ impl Storage {
         gl: &gl::Context,
         [w, h]: [i32; 2],
         samples: i32,
+        color: u32,
     ) -> Result<gl::Framebuffer, String> {
         unsafe {
             let buffer = self.framebuffer(gl)?;
             for (attachment, format) in [
-                (gl::COLOR_ATTACHMENT0, gl::RGBA16F),
+                (gl::COLOR_ATTACHMENT0, color),
                 (gl::DEPTH_ATTACHMENT, gl::DEPTH_COMPONENT24),
             ] {
                 let r = gl.create_renderbuffer()?;
@@ -187,16 +194,60 @@ impl Storage {
     }
 }
 
+/// Include only settings that change attachments. Camera motion, wind, and
+/// switches between two uses of the same effects buffer can reuse storage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Layout {
+    size: [i32; 2],
+    samples: i32,
+    post: bool,
+    effects: bool,
+    bloom: bool,
+}
+
+impl Options {
+    fn shafts(self, walk: bool) -> bool {
+        self.sunbeams && walk && self.shadows
+    }
+}
+
+impl Layout {
+    fn new(native: [i32; 2], window_samples: i32, options: Options, walk: bool) -> Option<Self> {
+        let percent = i32::from(options.scale.clamp(50, 100));
+        let size = native.map(|n| ((n * percent + 50) / 100).max(1));
+        // A multisampled window still has per-sample color and depth costs
+        // when GL_MULTISAMPLE is disabled. Bypass it for the entire 3D scene.
+        if !options.post && size == native && (options.msaa || window_samples <= 1) {
+            return None;
+        }
+        Some(Self {
+            size,
+            samples: if options.msaa {
+                samples_for(size, window_samples)
+            } else {
+                0
+            },
+            post: options.post,
+            effects: options.post && (options.occlusion || options.shafts(walk)),
+            bloom: options.post && options.bloom,
+        })
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Frame {
     scene: Target,
     msaa: Option<gl::Framebuffer>,
-    effects: Target,
-    glare: [Target; 2],
-    pub mirror: Target,
+    effects: Option<Target>,
+    glare: Option<[Target; 2]>,
+    pub post: bool,
 }
 
 impl Frame {
+    pub fn size(&self) -> [i32; 2] {
+        self.scene.size
+    }
+
     pub fn multisampled(&self) -> bool {
         self.msaa.is_some()
     }
@@ -216,10 +267,10 @@ impl Frame {
     pub unsafe fn present(
         &self,
         gl: &gl::Context,
-        program: gl::Program,
+        pipeline: &Pipeline,
         window: Window<'_>,
         lighting: &Lighting,
-        focus_metres: Option<f32>,
+        view: &View,
         sample: usize,
     ) {
         unsafe {
@@ -236,19 +287,35 @@ impl Frame {
                     0,
                     w,
                     h,
-                    gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT,
+                    gl::COLOR_BUFFER_BIT | if self.post { gl::DEPTH_BUFFER_BIT } else { 0 },
                     gl::NEAREST,
                 );
             }
             gl.disable(gl::DEPTH_TEST);
+            if !self.post {
+                // A scaled framebuffer blit to a multisampled window is
+                // illegal in GL 3.3. A bilinear tap works on both window types.
+                window.restore(gl);
+                gl.use_program(Some(pipeline.copy));
+                gl.bind_texture(gl::TEXTURE_2D, Some(self.scene.color));
+                gl.draw_arrays(gl::TRIANGLES, 0, 3);
+                return;
+            }
+            let program = pipeline.program;
             gl.use_program(Some(program));
             lighting.bind(gl, program);
             let loc = |s| gl.get_uniform_location(program, s);
             gl.uniform_1_f32(loc("subframe").as_ref(), sample as f32);
             gl.uniform_1_i32(loc("smooth_edges").as_ref(), self.msaa.is_none() as i32);
+            gl.uniform_1_i32(loc("occlusion").as_ref(), view.options.occlusion as i32);
+            gl.uniform_1_i32(
+                loc("sunbeams").as_ref(),
+                view.options.shafts(lighting.walk) as i32,
+            );
+            gl.uniform_1_i32(loc("bloom").as_ref(), self.glare.is_some() as i32);
             gl.uniform_1_f32(
                 loc("focus_diopters").as_ref(),
-                focus_metres.map_or(0., f32::recip),
+                view.focus_metres.map_or(0., f32::recip),
             );
             let unit = |index, name, texture| {
                 gl.active_texture(gl::TEXTURE0 + index);
@@ -265,18 +332,22 @@ impl Frame {
                 gl.uniform_1_i32(pass.as_ref(), stage);
                 gl.draw_arrays(gl::TRIANGLES, 0, 3);
             };
-            self.effects.bind(gl);
-            draw(0);
-            self.glare[0].bind(gl);
-            draw(1);
-            for (stage, source, dest) in [(2, 0, 1), (3, 1, 0)] {
-                self.glare[dest].bind(gl);
-                unit(3, "glare_tex", Some(self.glare[source].color));
-                draw(stage);
+            if let Some(effects) = self.effects {
+                effects.bind(gl);
+                draw(0);
+                unit(4, "effects_tex", Some(effects.color));
+            }
+            if let Some(glare) = self.glare {
+                glare[0].bind(gl);
+                draw(1);
+                for (stage, source, dest) in [(2, 0, 1), (3, 1, 0)] {
+                    glare[dest].bind(gl);
+                    unit(3, "glare_tex", Some(glare[source].color));
+                    draw(stage);
+                }
+                unit(3, "glare_tex", Some(glare[0].color));
             }
             window.restore(gl);
-            unit(3, "glare_tex", Some(self.glare[0].color));
-            unit(4, "effects_tex", Some(self.effects.color));
             // Running average of the finished photo. The first draw replaces
             // the window. Later draws keep its opaque alpha and add 1/n of
             // the new sample without allocating a separate history buffer.
@@ -311,21 +382,30 @@ fn samples_for([w, h]: [i32; 2], window_samples: i32) -> i32 {
 }
 
 pub(super) struct Pipeline {
-    pub program: gl::Program,
+    program: gl::Program,
+    copy: gl::Program,
     storage: Storage,
     frame: Option<Frame>,
-    size: [i32; 2],
+    layout: Option<Layout>,
+    mirror_storage: Storage,
+    mirror: Option<Target>,
+    mirror_size: Option<[i32; 2]>,
     pub limit: i32,
 }
 
 impl Pipeline {
     pub unsafe fn new(gl: &gl::Context) -> Result<Self, String> {
         unsafe {
+            let program = shaders::post(gl)?;
             Ok(Self {
-                program: shaders::post(gl)?,
+                program,
+                copy: shaders::copy(gl).inspect_err(|_| gl.delete_program(program))?,
                 storage: Storage::default(),
                 frame: None,
-                size: [0; 2],
+                layout: None,
+                mirror_storage: Storage::default(),
+                mirror: None,
+                mirror_size: None,
                 limit: gl
                     .get_parameter_i32(gl::MAX_TEXTURE_SIZE)
                     .min(gl.get_parameter_i32(gl::MAX_RENDERBUFFER_SIZE)),
@@ -336,26 +416,41 @@ impl Pipeline {
     pub unsafe fn destroy(mut self, gl: &gl::Context) {
         unsafe {
             self.storage.release(gl);
+            self.mirror_storage.release(gl);
             gl.delete_program(self.program);
+            gl.delete_program(self.copy);
         }
     }
 
-    unsafe fn allocate(&mut self, gl: &gl::Context, samples: i32) -> Result<Frame, String> {
-        let half = self.size.map(|n| (n + 1) / 2);
-        let quarter = self.size.map(|n| (n + 3) / 4);
+    unsafe fn allocate(&mut self, gl: &gl::Context, layout: Layout) -> Result<Frame, String> {
+        let Layout {
+            size,
+            samples,
+            post,
+            effects,
+            bloom,
+        } = layout;
+        let format = if post { gl::RGBA16F } else { gl::RGBA8 };
+        let quarter = size.map(|n| (n + 3) / 4);
         let pool = &mut self.storage;
         unsafe {
             Ok(Frame {
                 msaa: (samples > 1)
-                    .then(|| pool.multisampled(gl, self.size, samples))
+                    .then(|| pool.multisampled(gl, size, samples, format))
                     .transpose()?,
-                scene: pool.target(gl, self.size, gl::RGBA16F, true)?,
-                effects: pool.target(gl, self.size, gl::RG8, false)?,
-                glare: [
-                    pool.target(gl, quarter, gl::RGBA16F, false)?,
-                    pool.target(gl, quarter, gl::RGBA16F, false)?,
-                ],
-                mirror: pool.target(gl, half, gl::RGBA16F, true)?,
+                scene: pool.target(gl, size, format, post || samples == 0)?,
+                effects: effects
+                    .then(|| pool.target(gl, size, gl::RG8, false))
+                    .transpose()?,
+                glare: if bloom {
+                    Some([
+                        pool.target(gl, quarter, gl::RGBA16F, false)?,
+                        pool.target(gl, quarter, gl::RGBA16F, false)?,
+                    ])
+                } else {
+                    None
+                },
+                post,
             })
         }
     }
@@ -365,38 +460,39 @@ impl Pipeline {
         gl: &gl::Context,
         window: Window<'_>,
         window_samples: i32,
-        laptop: bool,
+        view: &View,
     ) -> Option<Frame> {
         let v = window.viewport;
-        let size = if laptop {
-            [0, 0]
-        } else {
-            [v.width_px, v.height_px]
-        };
-        if self.size == size {
+        let layout = Layout::new(
+            [v.width_px, v.height_px],
+            window_samples,
+            view.options,
+            view.camera.walk,
+        );
+        if self.layout == layout {
             return self.frame;
         }
-        self.size = size;
+        self.layout = layout;
         self.frame = None;
         unsafe {
             self.storage.release(gl);
-            if size.iter().any(|&v| v < 1 || v > self.limit) {
+            let mut request = layout?;
+            if request.size.iter().any(|&v| v > self.limit) {
                 return None;
             }
-            let mut samples = samples_for(size, window_samples);
             loop {
-                match self.allocate(gl, samples) {
+                match self.allocate(gl, request) {
                     Ok(frame) => {
                         self.frame = Some(frame);
                         break;
                     }
                     Err(error) => {
                         self.storage.release(gl);
-                        if samples == 0 {
+                        if request.samples == 0 {
                             eprintln!("Using direct park rendering. {error}");
                             break;
                         }
-                        samples = 0;
+                        request.samples = 0;
                     }
                 }
             }
@@ -406,11 +502,126 @@ impl Pipeline {
         }
         self.frame
     }
+
+    /// Pond reflections also work in direct mode. Defer allocation until
+    /// water enters the view, then keep the target while turning the camera.
+    pub unsafe fn mirror(
+        &mut self,
+        gl: &gl::Context,
+        window: Window<'_>,
+        size: [i32; 2],
+        view: &View,
+    ) -> Option<Target> {
+        let half = size.map(|n| (n + 1) / 2);
+        if self
+            .mirror_size
+            .is_some_and(|s| !view.options.reflections || s != half)
+        {
+            unsafe { self.mirror_storage.release(gl) };
+            self.mirror = None;
+            self.mirror_size = None;
+        }
+        if !view.options.reflections || !view.water_visible || half.iter().any(|&n| n > self.limit)
+        {
+            return None;
+        }
+        if self.mirror_size.is_none() {
+            self.mirror_size = Some(half);
+            unsafe {
+                match self.mirror_storage.target(gl, half, gl::RGBA16F, true) {
+                    Ok(target) => self.mirror = Some(target),
+                    Err(error) => {
+                        self.mirror_storage.release(gl);
+                        eprintln!("Using sky reflections. {error}");
+                    }
+                }
+                gl.bind_texture(gl::TEXTURE_2D, None);
+                window.restore(gl);
+            }
+        }
+        self.mirror
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn presets_keep_native_direct_and_full_detail_paths() {
+        let native = [1400, 880];
+        for samples in [0, 4] {
+            for walk in [false, true] {
+                assert_eq!(Layout::new(native, samples, Options::laptop(), walk), None);
+                assert_eq!(
+                    Layout::new(native, samples, Options::detail(), walk),
+                    Some(Layout {
+                        size: native,
+                        samples,
+                        post: true,
+                        effects: true,
+                        bloom: true
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn single_sample_and_scaled_outputs_skip_all_optional_post_buffers() {
+        let native = [1085, 719];
+        let mut options = Options {
+            post: false,
+            ..Options::detail()
+        };
+        assert_eq!(Layout::new(native, 4, options, true), None);
+        options.msaa = false;
+        assert_eq!(Layout::new(native, 0, options, true), None);
+        for (scale, size) in [
+            (100, native),
+            (85, [922, 611]),
+            (75, [814, 539]),
+            (67, [727, 482]),
+            (50, [543, 360]),
+        ] {
+            options.scale = scale;
+            assert_eq!(
+                Layout::new(native, 4, options, true),
+                Some(Layout {
+                    size,
+                    samples: 0,
+                    post: false,
+                    effects: false,
+                    bloom: false
+                })
+            );
+        }
+        assert_eq!(Layout::new([1, 1], 4, options, true).unwrap().size, [1, 1]);
+        options.msaa = true;
+        assert_eq!(Layout::new(native, 4, options, true).unwrap().samples, 4);
+    }
+
+    #[test]
+    fn shafts_require_walk_and_shadows_but_occlusion_and_bloom_are_independent() {
+        let mut options = Options {
+            post: true,
+            sunbeams: true,
+            ..Options::laptop()
+        };
+        let layout = |o, walk| Layout::new([1400, 880], 4, o, walk).unwrap();
+        let shafts = layout(options, true);
+        assert!(shafts.post && shafts.effects && !shafts.bloom);
+        assert!(!layout(options, false).effects);
+        options.shadows = false;
+        assert!(!layout(options, true).effects);
+        options.occlusion = true;
+        assert_eq!(layout(options, false), shafts);
+        options.occlusion = false;
+        options.bloom = true;
+        let bloom = layout(options, true);
+        assert!(bloom.bloom && !bloom.effects);
+    }
+
     #[test]
     fn large_or_unmultisampled_windows_use_the_single_sample_path() {
         assert_eq!(samples_for([1400, 880], 4), 4);

@@ -1,3 +1,4 @@
+mod calibration;
 mod floor;
 mod grass;
 mod post;
@@ -15,11 +16,78 @@ fn shadow_resolution(laptop: bool) -> i32 {
     if laptop { 1024 } else { 3072 }
 }
 
+unsafe fn shadow_storage(gl: &gl::Context, texture: gl::Texture, size: i32) {
+    unsafe {
+        gl.bind_texture(gl::TEXTURE_2D, Some(texture));
+        gl.tex_image_2d(
+            gl::TEXTURE_2D,
+            0,
+            gl::DEPTH_COMPONENT24 as _,
+            size,
+            size,
+            0,
+            gl::DEPTH_COMPONENT,
+            gl::UNSIGNED_INT,
+            gl::PixelUnpackData::Slice(None),
+        );
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct Renderer(Arc<Mutex<Option<Device>>>);
 
+/// Per-view rendering choices. Geometry density is part of the scene so
+/// changing these settings doesn't invalidate streamed plant meshes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Options {
+    pub shadows: bool,
+    pub post: bool,
+    pub reflections: bool,
+    pub grass: bool,
+    pub wind: bool,
+    pub occlusion: bool,
+    pub sunbeams: bool,
+    pub bloom: bool,
+    pub msaa: bool,
+    /// Internal park resolution as a percentage of each viewport dimension.
+    pub scale: u8,
+}
+
+impl Options {
+    pub const fn detail() -> Self {
+        Self {
+            shadows: true,
+            post: true,
+            reflections: true,
+            grass: true,
+            wind: true,
+            occlusion: true,
+            sunbeams: true,
+            bloom: true,
+            msaa: true,
+            scale: 100,
+        }
+    }
+
+    pub const fn laptop() -> Self {
+        Self {
+            shadows: true,
+            post: false,
+            reflections: false,
+            grass: false,
+            wind: false,
+            occlusion: false,
+            sunbeams: false,
+            bloom: false,
+            msaa: true,
+            scale: 100,
+        }
+    }
+}
+
 pub struct View {
     pub camera: Camera,
+    pub options: Options,
     /// Only clean PNGs can afford several renders of a frozen instant.
     pub still: bool,
     pub focus_metres: Option<f32>,
@@ -49,7 +117,7 @@ struct Device {
     shadow_size: i32,
     shadow_light: Mat4,
     shadow_eye: Option<Eye>,
-    mirror_view: Option<(Mat4, i32, i32)>,
+    mirror_view: Option<(Mat4, Mat4, [i32; 2], bool)>,
     window_samples: i32,
     report_view: bool,
     sync_profile: bool,
@@ -260,18 +328,7 @@ impl Device {
             let (preview_vao, preview_vbo) = buffers()?;
             let shadow_size = shadow_resolution(laptop).min(post.limit);
             let shadow_map = gl.create_texture()?;
-            gl.bind_texture(gl::TEXTURE_2D, Some(shadow_map));
-            gl.tex_image_2d(
-                gl::TEXTURE_2D,
-                0,
-                gl::DEPTH_COMPONENT24 as _,
-                shadow_size,
-                shadow_size,
-                0,
-                gl::DEPTH_COMPONENT,
-                gl::UNSIGNED_INT,
-                gl::PixelUnpackData::Slice(None),
-            );
+            shadow_storage(gl, shadow_map, shadow_size);
             for (key, value) in [
                 (gl::TEXTURE_MIN_FILTER, gl::LINEAR),
                 (gl::TEXTURE_MAG_FILTER, gl::LINEAR),
@@ -457,24 +514,9 @@ impl Device {
     unsafe fn shadows(&mut self, gl: &gl::Context, scene: &Scene, light: Mat4, eye: Option<Eye>) {
         unsafe {
             let laptop = scene.scope.laptop;
-            let size = shadow_resolution(laptop).min(self.post.limit);
+            let size = self.shadow_size;
             let pass = gl.get_uniform_location(self.program, "pass");
             gl.disable(gl::SCISSOR_TEST);
-            if size != self.shadow_size {
-                gl.bind_texture(gl::TEXTURE_2D, Some(self.shadow_map));
-                gl.tex_image_2d(
-                    gl::TEXTURE_2D,
-                    0,
-                    gl::DEPTH_COMPONENT24 as _,
-                    size,
-                    size,
-                    0,
-                    gl::DEPTH_COMPONENT,
-                    gl::UNSIGNED_INT,
-                    gl::PixelUnpackData::Slice(None),
-                );
-                self.shadow_size = size;
-            }
             gl.bind_texture(gl::TEXTURE_2D, None);
             gl.bind_framebuffer(gl::FRAMEBUFFER, Some(self.fbo));
             gl.viewport(0, 0, size, size);
@@ -542,15 +584,30 @@ impl Device {
             gl.active_texture(gl::TEXTURE0);
             let window = post::Window::current(gl, &v);
             let laptop = scene.scope.laptop;
-            let frame = self.post.prepare(gl, window, self.window_samples, laptop);
-            if frame.is_none() && sample > 0 {
+            let frame = self.post.prepare(gl, window, self.window_samples, view);
+            let hdr = frame.is_some_and(|f| f.post);
+            if !hdr && sample > 0 {
                 return;
             }
-            let multisampled = frame
+            let size = frame
                 .as_ref()
-                .map_or(self.window_samples > 1, post::Frame::multisampled);
-            let projection = if view.still && frame.is_some() {
-                shifted_projection(vp, v.width_px, v.height_px, STILL_GRID[sample])
+                .map_or([v.width_px, v.height_px], post::Frame::size);
+            let [width, height] = size;
+            let mirror = self.post.mirror(gl, window, size, view);
+            let options = view.options;
+            // The park normally owns a single-sample target with MSAA off.
+            // Cover the native ghost overlay and a failed allocation as well.
+            let restore_msaa =
+                !options.msaa && self.window_samples > 1 && gl.is_enabled(gl::MULTISAMPLE);
+            if restore_msaa {
+                gl.disable(gl::MULTISAMPLE);
+            }
+            let multisampled = frame.as_ref().map_or(
+                options.msaa && self.window_samples > 1,
+                post::Frame::multisampled,
+            );
+            let projection = if view.still && hdr {
+                shifted_projection(vp, width, height, STILL_GRID[sample])
             } else {
                 vp
             };
@@ -568,21 +625,31 @@ impl Device {
             let changed = self.scene.as_ptr() != Arc::as_ptr(scene);
             if changed {
                 self.upload(gl, scene);
+                self.mirror_view = None;
+            }
+            // Return the full depth allocation to the driver while shadows
+            // are off. Keep the sampler and FBO complete across transitions.
+            let shadow_size = if options.shadows {
+                shadow_resolution(laptop).min(self.post.limit)
+            } else {
+                1
+            };
+            if self.shadow_size != shadow_size {
+                shadow_storage(gl, self.shadow_map, shadow_size);
+                self.shadow_size = shadow_size;
+                self.shadow_light = Mat4::ZERO;
             }
             let pose = Eye::new(view.camera, info.viewport);
-            let lighting = Lighting::new(
-                scene,
-                view,
-                projection,
-                shadow_resolution(laptop).min(self.post.limit),
-                pose,
-            );
+            let lighting = Lighting::new(scene, view, projection, shadow_size, pose);
             lighting.bind(gl, self.program);
             let loc = |s| gl.get_uniform_location(self.program, s);
             gl.uniform_1_i32(loc("blockers").as_ref(), 1);
             gl.uniform_1_i32(loc("mirror_tex").as_ref(), 2);
+            gl.uniform_1_i32(loc("shadows").as_ref(), options.shadows as i32);
             let eye = (view.camera.walk || scene.draw_list.blends()).then_some(pose);
-            if changed || self.shadow_light != lighting.light || self.shadow_eye != eye {
+            if options.shadows
+                && (changed || self.shadow_light != lighting.light || self.shadow_eye != eye)
+            {
                 self.shadows(gl, scene, lighting.light, eye);
             }
             gl.bind_texture(gl::TEXTURE_2D, Some(self.shadow_map));
@@ -599,7 +666,7 @@ impl Device {
             };
             gl.uniform_1_i32(loc("laptop").as_ref(), laptop as i32);
             gl.uniform_1_i32(loc("multisampled").as_ref(), multisampled as i32);
-            gl.uniform_1_i32(loc("hdr").as_ref(), frame.is_some() as i32);
+            gl.uniform_1_i32(loc("hdr").as_ref(), hdr as i32);
             gl.uniform_1_i32(loc("ground_cover").as_ref(), scene.ground_cover as i32);
             gl.uniform_2_f32(loc("site").as_ref(), scene.site.x(), scene.site.z());
             gl.uniform_1_f32(loc("grid_step").as_ref(), view.camera.grid_step());
@@ -608,18 +675,26 @@ impl Device {
                 (view.grid && !view.camera.walk) as i32,
             );
             gl.uniform_1_f32(loc("water_time").as_ref(), view.water_time);
-            gl.uniform_1_f32(loc("breeze").as_ref(), view.breeze);
+            gl.uniform_1_f32(
+                loc("breeze").as_ref(),
+                if options.wind { view.breeze } else { 0. },
+            );
+            gl.uniform_2_f32(loc("resolution").as_ref(), width as f32, height as f32);
+            let origin = if frame.is_some() {
+                [0, 0]
+            } else {
+                [v.left_px, v.from_bottom_px]
+            };
             gl.uniform_2_f32(
-                loc("resolution").as_ref(),
-                v.width_px as f32,
-                v.height_px as f32,
+                loc("viewport_origin").as_ref(),
+                origin[0] as f32,
+                origin[1] as f32,
             );
 
-            let mirror = frame.filter(|_| view.water_visible).map(|f| f.mirror);
             if let Some(target) = mirror {
                 // Reflection geometry only changes with the scene, sun or
                 // camera. Water ripples distort the cached image at draw time.
-                let key = (vp, v.width_px, v.height_px);
+                let key = (vp, lighting.light, size, options.shadows);
                 if self.mirror_view != Some(key) {
                     gl.disable(gl::SCISSOR_TEST);
                     target.bind(gl);
@@ -643,12 +718,19 @@ impl Device {
             }
             if self.report_view {
                 self.report_view = false;
-                let path = if frame.is_some() { "HDR" } else { "direct" };
-                let samples = gl.get_parameter_i32(gl::SAMPLES).max(1);
-                println!(
-                    "Park {} x {} px, {path}, {samples}x sampling",
-                    v.width_px, v.height_px
-                );
+                let path = if hdr {
+                    "HDR"
+                } else if frame.is_some() {
+                    "RGBA8"
+                } else {
+                    "direct"
+                };
+                let samples = if multisampled {
+                    gl.get_parameter_i32(gl::SAMPLES)
+                } else {
+                    1
+                };
+                println!("Park {width} x {height} px, {path}, {samples}x sampling");
             }
             gl.bind_texture(gl::TEXTURE_2D, mirror.map(|t| t.color));
             gl.uniform_1_i32(loc("has_mirror").as_ref(), mirror.is_some() as i32);
@@ -686,7 +768,7 @@ impl Device {
                 gl.disable(gl::SAMPLE_ALPHA_TO_COVERAGE);
                 gl.disable(gl::SAMPLE_ALPHA_TO_ONE);
             }
-            if view.camera.walk && !laptop {
+            if view.camera.walk && options.grass && !scene.grass.is_empty() {
                 gl.uniform_1_i32(pass.as_ref(), 7);
                 self.submitted += self.grass.draw(gl, scene);
                 gl.bind_vertex_array(Some(self.vao));
@@ -718,19 +800,15 @@ impl Device {
                 gl.draw_arrays(gl::TRIANGLES, 0, view.preview.vertices.len() as i32);
             }
             gl.bind_sampler(1, None);
-            if let Some(frame) = frame {
-                frame.present(
-                    gl,
-                    self.post.program,
-                    window,
-                    &lighting,
-                    view.focus_metres,
-                    sample,
-                );
-            } else {
+            if !hdr {
+                gl.active_texture(gl::TEXTURE2);
+                gl.bind_texture(gl::TEXTURE_2D, None);
                 gl.active_texture(gl::TEXTURE1);
                 gl.bind_texture(gl::TEXTURE_2D, None);
                 gl.active_texture(gl::TEXTURE0);
+            }
+            if let Some(frame) = frame {
+                frame.present(gl, &self.post, window, &lighting, view, sample);
             }
             if let Some(ghost) = &view.ghost
                 && !ghost.is_empty()
@@ -763,6 +841,9 @@ impl Device {
             gl.bind_buffer(gl::ARRAY_BUFFER, None);
             gl.bind_texture(gl::TEXTURE_2D, None);
             gl.disable(gl::DEPTH_TEST);
+            if restore_msaa {
+                gl.enable(gl::MULTISAMPLE);
+            }
         }
     }
 }
