@@ -2,7 +2,7 @@
   "references": {
     "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=353",
     "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122387",
-    "grove": "https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32",
+    "grove": "https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
   },
   "evidence": [

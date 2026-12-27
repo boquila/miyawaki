@@ -1,6 +1,6 @@
 {
   "references": {
-    "mma": "https://simbio.mma.gob.cl/Especies/Details/6733",
+    "mma": "https://cambioclimatico.mma.gob.cl/recursos/download/682#page=30",
     "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-261100_recurso_01.pdf#page=103",
     "taxon": "https://www.herbariodigital.cl/catalog/details/2981/",
     "range": "https://www.floramontiberica.org/Bouteloua/Flora_ornamental_espaola_2012_LULU_ebook.pdf#page=91",
@@ -12,7 +12,7 @@
       "fields": ["habitat"],
       "basis": "inferred",
       "source": "mma",
-      "notes": "Examples from the wetland inventory. Entries HUR-04-01 and HUR-02-02 record the species in marsh and river environments."
+      "notes": "Vicuña climate action plan, August 2025, p. 30. The riverside vegetation along the Elqui and its tributaries includes cortadera and sauce chileno."
     },
     {
       "fields": ["spread_m"],

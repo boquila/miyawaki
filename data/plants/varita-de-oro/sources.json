@@ -3,7 +3,7 @@
     "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=78",
     "flora": "https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=85",
     "anatomy": "https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=15",
-    "site": "https://www.chilebosque.cl/herb/gavilea_lutea.html"
+    "site": "https://www.chlorischile.cl/pdf-s/chloris%207-1.pdf#page=15"
   },
   "evidence": [
     {
@@ -34,7 +34,7 @@
       "fields": ["habitat"],
       "basis": "inferred",
       "source": "site",
-      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include NUB, BIO, ARA, LLA, AIS, MAG."
+      "notes": "Domínguez (2004), Chloris Chilensis 7(1), p. 15. In Torres del Paine, varita de oro grows in open patches under partial shade in lenga and ñirre woodland. Chilean catalogue regions include NUB, BIO, ARA, LLA, AIS, MAG."
     },
     {
       "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],

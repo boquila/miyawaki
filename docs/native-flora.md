@@ -10,15 +10,15 @@ These groups help browse the library. Individual sites within a group can differ
 
 ## Northern river terraces and salt flats
 
-Use **Northern river terrace** for a valley with a water table. The [MMA vegetation account](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32) places chañar and algarrobo blanco with brea and grama salada. Place willows at the wetter edge. Compare this with the sparser **Pampa del Tamarugal** mix. The [FAO tamarugo study](https://www.fao.org/4/ad315s/AD315S03.htm) provides an age-specific height in a dry landscape with groundwater. The park does not calculate groundwater depth or salinity.
+Use **Northern river terrace** for a valley with a water table. The [Tarapacá biodiversity strategy](https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38) describes a canopy of chañar and algarrobo blanco, with brea in the shrub layer and grama salada at ground level. Much of the original woodland has been converted to agriculture. Treat the mix as a reconstruction and put willows at the wetter edge. Compare this with the sparser **Pampa del Tamarugal** mix. The [FAO tamarugo study](https://www.fao.org/4/ad315s/AD315S03.htm) provides an age-specific height in a dry landscape with groundwater. The park does not calculate groundwater depth or salinity.
 
 | Plant and evidence | Scientific name | Representative site and source |
 |---|---|---|
-| [Chañar](../data/plants/chanar/sources.json) | *Geoffroea decorticans* | [Northern alluvial terraces and dry valleys with groundwater](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32) |
-| [Algarrobo blanco](../data/plants/algarrobo-blanco/sources.json) | *Prosopis alba* | [Northern desert valleys over an accessible water table](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32) |
+| [Chañar](../data/plants/chanar/sources.json) | *Geoffroea decorticans* | [Northern alluvial terraces and dry valleys with groundwater](https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38) |
+| [Algarrobo blanco](../data/plants/algarrobo-blanco/sources.json) | *Prosopis alba* | [Northern desert valleys over an accessible water table](https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38) |
 | [Sauce chileno](../data/plants/sauce-chileno/sources.json) | *Salix humboldtiana* | [Wet riverbanks and sandy stream margins from Arica to Araucanía](https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122400) |
-| [Brea](../data/plants/brea/sources.json) | *Tessaria absinthioides* | [Saline floodplains and moist edges of northern thorn groves](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32) |
-| [Grama salada](../data/plants/grama-salada/sources.json) | *Distichlis spicata* | [Salty meadow edges and low ground in northern valleys](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32) |
+| [Brea](../data/plants/brea/sources.json) | *Tessaria absinthioides* | [Saline floodplains and moist edges of northern thorn groves](https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38) |
+| [Grama salada](../data/plants/grama-salada/sources.json) | *Distichlis spicata* | [Salty meadow edges and low ground in northern valleys](https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38) |
 | [Tamarugo](../data/plants/tamarugo/sources.json) | *Prosopis tamarugo* | [Pampa del Tamarugal salt flats with groundwater](https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122389) |
 
 ## Cacti and dry scrub
@@ -134,7 +134,7 @@ Compare the five added *Alstroemeria* records with the earlier amancay, alstroem
 | [Amancay del desierto](../data/plants/amancay-del-desierto/sources.json) | *Alstroemeria patagonica* | [Patagonian steppe from Chile Chico to Última Esperanza](https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=88) |
 | [Orquídea magallánica](../data/plants/orquidea-magallanica/sources.json) | *Chloraea magellanica* | [Southern Andes from Talca south to Tierra del Fuego](https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=53) |
 | [Palomita](../data/plants/palomita/sources.json) | *Codonorchis lessonii* | [Southern woodland down to the lenga forests of Tierra del Fuego](https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=71) |
-| [Varita de oro](../data/plants/varita-de-oro/sources.json) | *Gavilea lutea* | [Southern forest, including lenga woods of Tierra del Fuego](https://www.chilebosque.cl/herb/gavilea_lutea.html) |
+| [Varita de oro](../data/plants/varita-de-oro/sources.json) | *Gavilea lutea* | [Partly shaded gaps in lenga and ñirre woods of Torres del Paine](https://www.chlorischile.cl/pdf-s/chloris%207-1.pdf#page=15) |
 | [Gavilú](../data/plants/gavilu/sources.json) | *Chloraea gavilu* | [Central Chile from Valparaíso to the woods of Los Ríos](https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=44) |
 | [Orquídea especiosa](../data/plants/orquidea-especiosa/sources.json) | *Chloraea speciosa* | [Southern Chile from Biobío to Llanquihue](https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=64) |
 
