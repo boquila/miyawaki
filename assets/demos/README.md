@@ -2,6 +2,8 @@
 
 [![Ferns at sunset, quiscos in morning light and a riverside crossing](gardens.webp)](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4)
 
+For an offline tour, [download the project ZIP](https://github.com/boquila/miyawaki/archive/refs/heads/main.zip), extract it and open `assets/demos/index.html`. The player includes nine chapters, a slow-motion setting, the plant guide and the 4K gallery. Under **Detail transitions**, select a garden and use **Pause at** to inspect the model change one frame at a time.
+
 **[Download the walkthrough](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4)** · 30 seconds · 1920 × 1080 · 60 fps · H.264 · 36.6 MiB
 
 The film follows a scripted camera through Miyawaki's native renderer. Each frame uses the clean export settings. The clip is silent and has six chapters. To explore the same parks, open **Scenarios**, choose a garden and select **Walk**. Press **H** to hide the controls, **L** to change the light and **F** to focus on a plant in Detail mode.
