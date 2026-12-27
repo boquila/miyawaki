@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 35,
+  "habitat": "Damp streambanks and south-facing slopes on humus-rich soil",
   "signature": "Nodding scarlet sepals surround a violet skirt",
   "fruit": {
     "shape": "Berry",

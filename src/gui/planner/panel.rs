@@ -1,7 +1,7 @@
 use super::*;
 use crate::gui::{
     files,
-    library::{name_rank, search_key},
+    library::{search_key, species_rank},
 };
 
 fn action(ui: &Ui, r: Rect, name: &str, primary: bool) -> Response {
@@ -71,7 +71,7 @@ fn choose_species(
             let term = filter.get_or_insert_default();
             let search = ui.add(
                 TextEdit::singleline(term)
-                    .hint_text("Name or scientific name")
+                    .hint_text("Name or habitat")
                     .desired_width(f32::INFINITY)
                     .background_color(PALE)
                     .margin(vec2(8., 6.)),
@@ -92,7 +92,7 @@ fn choose_species(
                     if query.is_empty() {
                         Some((u8::from(replace.is_some_and(|old| old.group != s.group)), i))
                     } else {
-                        name_rank(&query, &s.name, &s.scientific, &s.id).map(|rank| (rank, i))
+                        species_rank(&query, s).map(|rank| (rank, i))
                     }
                 })
                 .collect();
@@ -111,8 +111,8 @@ fn choose_species(
                     if query.is_empty() && group != Some(s.group) {
                         ui.strong(match s.group {
                             Group::Tree => "Trees",
-                            Group::Shrub => "Shrubs",
-                            Group::Flower => "Flowers and grasses",
+                            Group::Shrub => "Shrubs and cacti",
+                            Group::Flower => "Flowers, grasses and ferns",
                         });
                         group = Some(s.group);
                     }
@@ -146,6 +146,9 @@ fn choose_species(
                     }
                     if row.clicked() || (enter && !query.is_empty() && !exists && first_available) {
                         choice = Some(s.id.clone());
+                    }
+                    if !s.habitat.is_empty() {
+                        row.on_hover_text(&s.habitat);
                     }
                     first_available &= exists;
                 }

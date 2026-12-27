@@ -5,6 +5,12 @@
   },
   "evidence": [
     {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
+    {
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_center", "flower_scale"],
       "basis": "illustrative",
       "notes": "Display colors and scale settings."

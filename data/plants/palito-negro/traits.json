@@ -1,0 +1,23 @@
+{
+  "id": "palito-negro",
+  "name": "Palito negro",
+  "scientific": "Adiantum chilense",
+  "group": "Flower",
+  "form": "Fern",
+  "order": 147,
+  "signature": "Small fans on dark, wiry stalks",
+  "habitat": "Moist soil under woodland or at the forest edge",
+  "habit": "Perennial",
+  "bark": [69, 51, 42],
+  "foliage": [94, 158, 73],
+  "accent": [178, 200, 70],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Compound",
+  "leaf_scale": 1.1,
+  "crown_density": 1.35,
+  "bloom": [],
+  "winter_retention": 0.72,
+  "division_pairs": 6,
+  "frond": "Maidenhair",
+  "petiole": [52, 35, 39]
+}

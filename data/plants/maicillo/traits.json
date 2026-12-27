@@ -5,6 +5,7 @@
   "group": "Flower",
   "form": "Flower",
   "order": 69,
+  "habitat": "Sunny gaps in sclerophyll forest",
   "signature": "Cream stars rise in tiers along flattened stems",
   "habit": "Perennial",
   "bark": [132, 169, 100],

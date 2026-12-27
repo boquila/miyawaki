@@ -11,6 +11,7 @@ use std::{
 
 const SMOKE: &[&str] = &[
     "park",
+    "quisco-walk",
     "winter-walk",
     "arrayanes-walk",
     "arrayan",
@@ -22,17 +23,24 @@ const SMOKE: &[&str] = &[
     "water",
     "method",
     "new",
+    "graphics",
     "swap",
     "plan",
     "paths",
     "help",
     "neighbors",
     "waterfront",
+    "tineo-walk",
+    "tineo-focus",
+    "chanar-walk",
 ];
 const EXTRA: &[&str] = &[
     "placing",
     "inspect",
     "lagoon",
+    "tineo",
+    "quisco",
+    "chanar",
     "pocket",
     "soil",
     "costs",
@@ -43,6 +51,8 @@ const EXTRA: &[&str] = &[
     "walk",
     "compare",
     "study",
+    "ampe",
+    "quisco-study",
     "flowers",
     "espino",
     "quillay",
@@ -76,6 +86,9 @@ const CARDS: &[&str] = &[
     "pocket",
     "reserve",
     "arrayanes",
+    "tineo",
+    "quisco",
+    "chanar",
 ];
 
 pub fn run(binary: &Path, args: &[String]) -> Result<()> {
@@ -101,7 +114,7 @@ pub fn smoke(binary: &Path) -> Result<()> {
     )
 }
 
-fn configure(cmd: &mut Command, name: &str, card: bool) {
+fn configure(cmd: &mut Command, name: &str, card: bool, compact: bool) {
     for (key, _) in std::env::vars_os() {
         if key.to_string_lossy().starts_with("MIYAWAKI_") {
             cmd.env_remove(key);
@@ -118,6 +131,10 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
     let view = match name {
         "park" => "6",
         "waterfront" => "walk:lagoon",
+        "tineo-walk" | "tineo-focus" => "walk:tineo",
+        "quisco-walk" => "walk:quisco",
+        "chanar-walk" => "walk:chanar",
+        "tineo" | "quisco" | "chanar" if card => &format!("walk:{name}"),
         "lakeshore" | "arrayanes-walk" => "walk:arrayanes",
         "winter-walk" => "walk",
         "espino" => "spines",
@@ -126,9 +143,10 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
         "espino-pods" => "plant:espino",
         "blue" => "plant:azul-de-cordillera",
         "orchid" => "plant:orquidea",
+        "quisco-study" => "plant:quisco",
         "spring" | "summer" | "autumn" | "winter" => "10",
         "arrayan" | "araucaria" | "notro" | "chilco" | "coiron" | "nalca" | "litre"
-        | "algarrobo" | "boldo" | "patagua" => &format!("plant:{name}"),
+        | "algarrobo" | "boldo" | "patagua" | "ampe" => &format!("plant:{name}"),
         _ => name,
     };
     cmd.env("MIYAWAKI_VIEW", view)
@@ -136,12 +154,33 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
     if card {
         cmd.env("MIYAWAKI_THUMB", "1");
     }
-    if card || name == "winter-walk" || view == "10" {
+    let clean =
+        card || matches!(
+            name,
+            "winter-walk" | "tineo-walk" | "tineo-focus" | "quisco-walk" | "chanar-walk"
+        ) || view == "10";
+    if clean {
         cmd.env("MIYAWAKI_CLEAN", "1");
+    }
+    if compact {
+        // Check both rendering paths on Apple's software GL driver. Keep the
+        // initial view and clean walks in Detail, including the focus pass.
+        let preset = if clean || name == "park" {
+            "detail"
+        } else {
+            "laptop"
+        };
+        cmd.env("MIYAWAKI_COMPACT", "1")
+            .env("MIYAWAKI_GRAPHICS", preset);
     }
     match name {
         "lakeshore" => {
             cmd.env("MIYAWAKI_YAW", "-1.42");
+        }
+        "tineo-focus" => {
+            cmd.env("MIYAWAKI_YAW", "0.28")
+                .env("MIYAWAKI_ZOOM", "1.46")
+                .env("MIYAWAKI_FOCUS_M", "2.65");
         }
         "framework" | "seedling" => {
             cmd.env("MIYAWAKI_WOOD", "1")
@@ -154,11 +193,41 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
         "notro" => {
             cmd.env("MIYAWAKI_YEAR", "12");
         }
+        "quisco-study" => {
+            cmd.env("MIYAWAKI_YEAR", "14");
+        }
         _ => {}
     }
 }
 
+/// The near right corner of the Quisco walk is bare soil. A clipped
+/// triangle on Apple software GL used to lose its entire texture and
+/// shadows here, even though the full image passed the nonblank check.
+fn has_soil_detail(png: &image::DynamicImage) -> bool {
+    use image::GenericImageView;
+    let (w, h) = png.dimensions();
+    let mut edges = 0;
+    let mut pairs = 0;
+    for y in h * 82 / 100..h * 96 / 100 {
+        for x in w * 88 / 100..w * 97 / 100 {
+            let a = png.get_pixel(x, y)[1];
+            let b = png.get_pixel(x + 1, y)[1];
+            // Ignore display dithering. Textured soil usually clears this
+            // threshold in over half of the horizontally adjacent pairs.
+            edges += u32::from(a.abs_diff(b) >= 4);
+            pairs += 1;
+        }
+    }
+    edges * 20 > pairs
+}
+
 fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()> {
+    let compact = cfg!(target_os = "macos")
+        && std::env::var_os("GITHUB_ACTIONS").is_some()
+        && Path::new(output).starts_with("target");
+    // The slowest software-rendered walks take nearly five minutes. Keep
+    // the whole job under its existing hour limit on hosted hardware.
+    let timeout = Duration::from_secs(if compact { 420 } else { 300 });
     let headless = cfg!(target_os = "linux")
         && ["DISPLAY", "WAYLAND_DISPLAY"]
             .iter()
@@ -175,11 +244,10 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
         } else {
             Command::new(binary)
         };
-        configure(&mut cmd, name, card);
-        // Hosted Macs rasterize OpenGL in software. Exercise the same scenes
-        // without multisampling while keeping gallery captures at full size.
-        if cfg!(target_os = "macos") && std::env::var_os("GITHUB_ACTIONS").is_some() {
-            cmd.env("MIYAWAKI_COMPACT", "1");
+        configure(&mut cmd, name, card, compact);
+        // Exercise the scaled, single-sample color path in each package.
+        if name == "graphics" && Path::new(output).starts_with("target") {
+            cmd.env("MIYAWAKI_GRAPHICS", "low");
         }
         let mut child = cmd
             .current_dir(work.path())
@@ -191,7 +259,7 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
                 ensure!(status.success(), "{name} exited with {status}");
                 break;
             }
-            if start.elapsed() > Duration::from_secs(300) {
+            if start.elapsed() > timeout {
                 let _ = child.kill();
                 child.wait()?;
                 bail!("{name} timed out");
@@ -212,9 +280,46 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
             "{name} produced a small, blank or duplicate frame"
         );
         fs::write(Path::new(output).join(format!("{name}.png")), bytes)?;
+        if name == "quisco-walk" {
+            ensure!(
+                has_soil_detail(&png),
+                "Quisco foreground lost its soil detail"
+            );
+        }
         println!("Captured {name} ({w} x {h})");
     }
     Ok(())
+}
+
+#[test]
+fn soil_check_distinguishes_the_gallery_from_a_smooth_gradient() {
+    let shot = image::open("assets/screenshots/quisco-walk.png").unwrap();
+    assert!(has_soil_detail(&shot));
+    let gradient = image::RgbImage::from_fn(980, 650, |x, y| {
+        let dither = ((x + y) % 2) as u8;
+        image::Rgb([193, 149 + (y / 24) as u8 + dither, 102])
+    });
+    assert!(!has_soil_detail(&gradient.into()));
+}
+
+#[test]
+fn compact_captures_cover_both_presets_without_changing_the_gallery() {
+    let preset = |view, compact| {
+        let mut cmd = Command::new("miyawaki");
+        configure(&mut cmd, view, false, compact);
+        cmd.get_envs()
+            .find(|(k, _)| *k == "MIYAWAKI_GRAPHICS")
+            .and_then(|(_, v)| v.map(|v| v.to_owned()))
+    };
+    for view in ["park", "tineo-focus", "quisco-walk", "winter-walk"] {
+        assert_eq!(preset(view, true).unwrap(), "detail");
+    }
+    for view in ["arrayanes-walk", "waterfront", "neighbors"] {
+        assert_eq!(preset(view, true).unwrap(), "laptop");
+    }
+    for view in SMOKE {
+        assert_eq!(preset(view, false), None);
+    }
 }
 
 #[test]

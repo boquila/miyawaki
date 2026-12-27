@@ -1,0 +1,115 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=399",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122331",
+    "mma": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Legrandia_concinna_FINAL.pdf#page=1",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["name"],
+      "basis": "reported",
+      "source": "mma",
+      "notes": "Use Luma del norte to distinguish Legrandia from Amomyrtus luma."
+    },
+    {
+      "fields": ["petals", "flowers_per_cluster"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Each solitary flower has four white petals."
+    },
+    {
+      "fields": ["inflorescence"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Solitary flowers in the leaf axils."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Endemic to Chile."
+    },
+    {
+      "fields": ["group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Legrandia concinna, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include MAU, NUB."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "architecture", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Small smooth-barked tree with many ascending branches. Aromatic elliptical blades grow in opposite pairs."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "December and January."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoints of 3.5–7 × 1.2–2.4 cm in the tree flora."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_pollination", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.seasons", "fruit.calyx"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Globose reddish violet berries with persistent calyx ripen in March and April."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated sheltered young myrtle on the lower slopes of the Andes. Described adult heights reach 10 m."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["growth.branches_per_year", "growth.crown_widest_at", "growth.branch_rise", "growth.spray_depth"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Branch spacing and crown profile approximate the described habit. Settings are design choices for a young tree in open light."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower", "flower_center", "fruit.color", "leaf_scale", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

@@ -6,20 +6,20 @@ impl Gui {
         self.refresh_scene(r, None);
     }
     fn refresh_scene(&mut self, r: Rect, ctx: Option<&Context>) {
+        let previous = self.scene.scope;
         let camera = if self.walking { self.person } else { self.god };
         self.plan.sync(&self.park, &self.catalog);
-        let mut scope =
-            crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
-        if camera.walk {
-            scope.center = self.scene_builder.walk_center(camera.focus);
-        }
+        let synchronous = self.profile.as_ref().is_some_and(|p| p.synchronous);
+        let live = ctx.is_some() && !synchronous && self.capture.is_none();
+        let mut scope = self
+            .scene_builder
+            .scope(camera, r, &self.park, &self.plan, live);
         if !self.export_plan {
             scope.people = self.scale.people();
         }
-        scope.laptop = self.graphics.laptop()
-            && self.export.is_none()
-            && self.export_result.is_none()
-            && !self.clean_capture();
+        if self.export.is_none() && self.export_result.is_none() && !self.clean_capture() {
+            self.graphics.quality().apply(&mut scope);
+        }
         // A 144 Hz display need not regenerate every branch 144 times per
         // second. Keep interaction at display rate and bound geometry uploads.
         // Clicks, pauses, manual scrubbing and exports take the exact path.
@@ -30,7 +30,11 @@ impl Gui {
             self.year
         };
         if self.dirty || self.scene.scope != scope || self.scene.year != year {
-            let background = ctx.filter(|_| self.playing || self.scene.year == year);
+            // A synchronized benchmark may run much faster than a real
+            // walker. Wait for the requested scene so two runs draw the
+            // same route even when a background job would be superseded.
+            let background =
+                ctx.filter(|_| !synchronous && (self.playing || self.scene.year == year));
             self.scene_builder.update(
                 &mut self.scene,
                 &self.park,
@@ -43,19 +47,20 @@ impl Gui {
             );
             self.dirty = false;
         }
+        if self.scene_builder.settle_zoom(previous, self.scene.scope)
+            && let Some(ctx) = ctx
+        {
+            ctx.request_repaint();
+        }
     }
-    fn water_time(&self, ui: &Ui, camera: Camera, r: Rect) -> f32 {
+    fn animation_times(&self, ui: &Ui, animate: bool) -> (f32, f32) {
         if self.capture.is_some() {
-            return std::env::var("MIYAWAKI_WATER_TIME")
-                .ok()
-                .and_then(|v| v.parse::<f32>().ok())
-                .filter(|v| v.is_finite())
-                .unwrap_or_default();
+            return sample::motion_times();
         }
-        if self.profile.is_some() {
-            return 0.;
+        if let Some(profile) = &self.profile {
+            return (0., profile.wind_seconds());
         }
-        // Only schedule extra frames for nearby water in a focused design.
+        // Only schedule extra frames for nearby water or a walk in a focused design.
         // Movement already repaints at the normal interactive rate.
         let (seconds, focused) = ui.input(|i| (i.time as f32, i.focused));
         if focused
@@ -68,16 +73,15 @@ impl Gui {
             && self.study.is_none()
             && self.comparison.is_none()
             && !self.playing
-            && (camera.walk || camera.height(r) <= 100.)
-            && camera.sees_water(r, &self.park.surfaces)
+            && animate
         {
             let hz = if self.graphics.laptop() { 20. } else { 30. };
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_secs_f32(1. / hz));
         }
-        seconds
+        (seconds, seconds)
     }
-    pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect) {
+    pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect, walked: bool) {
         let response = ui.interact(r, ui.scope_id().with("scene"), Sense::click_and_drag());
         let p = ui.painter().with_clip_rect(r);
         let site = self.park.site;
@@ -87,16 +91,41 @@ impl Gui {
             self.fit_view(r);
             self.planner.fit = false;
         }
+        let focus_key = self.walking
+            && !self.care.open
+            && self.project.is_none()
+            && !self.help
+            && !ui.ctx().egui_wants_keyboard_input()
+            && ui.input(|i| {
+                i.modifiers.is_none()
+                    && i.events.iter().any(|e| {
+                        matches!(
+                            e,
+                            Event::Key {
+                                key: Key::F,
+                                pressed: true,
+                                repeat: false,
+                                ..
+                            }
+                        )
+                    })
+            });
         // Beginning a look-around drag in Walk never needs a pick. Let the
         // pending neighbourhood finish in the background while turning.
         if response.clicked()
             || (!self.walking && (response.secondary_clicked() || response.drag_started()))
+            || focus_key
             || ui.input(|i| i.key_pressed(Key::I))
         {
             self.build_scene(r);
         }
         let cursor = response.hover_pos();
         let delta = response.drag_delta();
+        let initial_zoom = if self.walking {
+            self.person.zoom
+        } else {
+            self.god.zoom
+        };
         let shift = ui.input(|i| i.modifiers.shift);
         let measuring = self.scale.dimensions && !self.walking && ui.input(|i| i.modifiers.alt);
         if measuring && let Some(pos) = cursor {
@@ -120,14 +149,7 @@ impl Gui {
         {
             let camera = if self.walking { self.person } else { self.god };
             let pick = cursor
-                .and_then(|pos| {
-                    self.scene.pick(
-                        &self.park,
-                        &self.catalog,
-                        camera.pick_tolerance(r),
-                        camera.ray(r, pos),
-                    )
-                })
+                .and_then(|pos| self.pick_visible(camera, r, pos))
                 .or(self.selected);
             if let Some(k) = pick {
                 let (id, seed) = if let Some(item) = self.park.items.get(k) {
@@ -151,9 +173,36 @@ impl Gui {
             }
         }
         if self.walking {
+            if cursor.is_some() && self.project.is_none() && !self.help && !self.care.open {
+                let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+                self.person.zoom =
+                    (self.person.zoom * (scroll * 0.003).exp()).clamp(1., Camera::MAX_WALK_ZOOM);
+            }
             if response.dragged() {
-                self.person.yaw -= delta.x * 0.005;
-                self.person.tilt = (self.person.tilt + delta.y * 0.005).clamp(-1.45, 1.45);
+                let turn = 0.005 / self.person.zoom;
+                self.person.yaw -= delta.x * turn;
+                self.person.tilt = (self.person.tilt + delta.y * turn).clamp(-1.45, 1.45);
+            }
+            if !self.graphics.quality().options.post {
+                self.focus_metres = None;
+                if focus_key {
+                    self.notify(
+                        ui.ctx(),
+                        "Enable cinematic lighting in Graphics (F8) to focus the lens.",
+                    );
+                }
+            } else if focus_key {
+                self.focus_metres = if self.focus_metres.is_some() {
+                    None
+                } else {
+                    let ray = self.person.ray(r, cursor.unwrap_or(r.center()));
+                    let point = self.scene.focus_point(&self.park, &self.catalog, ray);
+                    // A lens focuses on a plane perpendicular to the view axis.
+                    // Project to view depth even when picking off-centre.
+                    let distance = (self.person.matrix(r) * point.extend(1.)).w;
+                    Some(distance.clamp(0.35, 120.))
+                };
+                ui.ctx().request_repaint();
             }
         } else {
             let editing = !self.planner.active && !self.ground.active && !self.care.open;
@@ -269,19 +318,22 @@ impl Gui {
                 self.moving = None;
             }
         }
-        let moving = self.playing
-            || response.dragged()
-            || ui.input(|i| {
-                i.smooth_scroll_delta.y != 0. || self.walking && !i.keys_down.is_empty()
-            });
-        if self.graphics.observe(ui.input(|i| i.time), moving) {
-            self.notify(
-                ui.ctx(),
-                "Switched to Laptop graphics. Change graphics in Park settings.",
-            );
+        // A held drag, keys captured by a text field and scrolling a panel
+        // can all coincide with a deliberately slow idle animation.
+        let camera = if self.walking { self.person } else { self.god };
+        let moving = self.playing || walked || delta != Vec2::ZERO || camera.zoom != initial_zoom;
+        if self.profile.is_none()
+            && self.capture.is_none()
+            && let Some(message) = self
+                .graphics
+                .motion(ui, moving && self.project.is_none() && !self.help)
+        {
+            if !self.graphics.quality().options.post {
+                self.focus_metres = None;
+            }
+            self.notify(ui.ctx(), message);
         }
         self.refresh_scene(r, Some(ui.ctx()));
-        let camera = if self.walking { self.person } else { self.god };
         let mut preview = mesh::Mesh::new(self.season);
         if let (Some(id), Some(pos)) = (&self.brush, cursor)
             && !measuring
@@ -304,9 +356,14 @@ impl Gui {
         // Reserve the park's layer so controls above it can request a preview
         // in this same frame. The actual GL callback is filled below.
         let park_layer = p.add(Shape::Noop);
-        self.season_bar(ui, r);
-        self.scale_buttons(ui, r);
-        let dimensions = self.scale.dimensions ^ self.preview.dimensions;
+        let daylight = if self.hide_controls {
+            self.daylight
+        } else {
+            self.season_bar(ui, r);
+            self.scale_buttons(ui, r);
+            self.daylight_bar(ui, r)
+        };
+        let dimensions = !self.hide_controls && (self.scale.dimensions ^ self.preview.dimensions);
         if !self.walking {
             if let Some(id) = self.brush.as_ref().filter(|_| !measuring) {
                 if let Some(pos) = cursor {
@@ -351,6 +408,9 @@ impl Gui {
         let projected = self.preview_scene(ui.ctx(), camera, r);
         let shown = projected.as_ref().unwrap_or(&self.scene);
         let change = projected.as_ref().and(self.preview.request.as_ref());
+        let water_visible = camera.sees_water(r, &self.park.surfaces)
+            || matches!(change, Some(Change::Surface(_, s)) if s.kind == crate::terrain::garden::Kind::Water)
+            || matches!(change, Some(Change::History(_)));
         let hidden = matches!(change, Some(Change::Delete(_) | Change::History(_)));
         let replacement = match change {
             Some(Change::Species(_, i)) => Some(*i),
@@ -402,22 +462,42 @@ impl Gui {
             });
             self.height_guide(&p, camera, r, hover, preview_year, replacement);
         }
-        self.overlay(ui, r, camera, comparison);
+        if !self.hide_controls {
+            self.overlay(ui, r, camera, comparison);
+            self.graphics.counter(ui, r);
+        }
+        let options = self.graphics.quality().options;
+        let wind = camera.walk && options.wind;
+        let (water_time, breeze) = self.animation_times(
+            ui,
+            wind || (options.water_motion
+                && water_visible
+                && (camera.walk || camera.height(r) <= 100.)),
+        );
+        let ghost = self.care.overlay(&self.scene, &self.park, &self.catalog);
         p.set(
             park_layer,
-            self.renderer.callback(
+            self.park_shape(
+                ui.ctx(),
                 r,
                 displayed,
                 crate::render::View {
                     camera,
-                    water_time: self.water_time(ui, camera, r),
+                    lod_eye: self.scene_builder.lod_eye,
+                    options,
+                    still: false,
+                    focus_metres: self.focus_metres,
+                    daylight,
+                    water_visible,
+                    water_time,
+                    breeze: if wind { breeze } else { 0. },
                     grid: self.grid ^ self.preview.grid,
                     selected: if hidden || replacement.is_some() {
                         None
                     } else {
                         self.selected
                     },
-                    ghost: self.care.overlay(&self.scene, &self.park, &self.catalog),
+                    ghost,
                     preview,
                 },
             ),
@@ -457,7 +537,8 @@ impl Gui {
                 );
             }
         }
-        if !measuring
+        if !self.hide_controls
+            && !measuring
             && !self.scale.dimensions
             && self.scale.ruler.is_none()
             && !self.ground.active
@@ -480,12 +561,8 @@ impl Gui {
             if delay > 0. {
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_secs_f32(delay));
-            } else if let Some(idx) = self.scene.pick(
-                &self.park,
-                &self.catalog,
-                camera.pick_tolerance(r),
-                camera.ray(r, pos),
-            ) && self.selected != Some(idx)
+            } else if let Some(idx) = self.pick_visible(camera, r, pos)
+                && self.selected != Some(idx)
                 && !self.selected_stem.is_some_and(|s| {
                     idx.checked_sub(self.park.items.len())
                         .and_then(|i| self.scene.generated.get(i))
@@ -502,63 +579,7 @@ impl Gui {
                             .map(|plant| &self.catalog.plants[plant.species])
                     })
             {
-                let x = if pos.x + 266. > r.right() {
-                    pos.x - 260.
-                } else {
-                    pos.x + 16.
-                };
-                let bounds = rect(
-                    x,
-                    (pos.y - 39.).clamp(r.top() + 4., r.bottom() - 82.),
-                    244.,
-                    78.,
-                );
-                panel(&p, bounds);
-                let at = bounds.left_center();
-                p.image(
-                    self.thumbs[&species.id].id(),
-                    Rect::from_center_size(at + vec2(36., 0.), Vec2::splat(56.)),
-                    rect(0., 0., 1., 1.),
-                    WHITE,
-                );
-                let width = bounds.width() - 81.;
-                compare::fit_left(
-                    &p,
-                    at + vec2(72., -21.),
-                    width,
-                    &species.name,
-                    15.,
-                    INK,
-                    true,
-                );
-                compare::fit_left(
-                    &p,
-                    at + vec2(72., 0.),
-                    width,
-                    &species.scientific,
-                    12.5,
-                    MUTED,
-                    false,
-                );
-                compare::fit_left(
-                    &p,
-                    at + vec2(72., 20.),
-                    width,
-                    &format!(
-                        "{}  ·  {}",
-                        species.status(self.season, self.year),
-                        if self.walking {
-                            "Click to study"
-                        } else if self.planner.active || self.care.open || self.swap.is_some() {
-                            "I to study"
-                        } else {
-                            "Right-click to swap"
-                        }
-                    ),
-                    12.,
-                    GREEN,
-                    true,
-                );
+                self.plant_card(&p, r, pos, species);
             }
         }
         if self.dirty {
@@ -566,12 +587,88 @@ impl Gui {
         }
     }
 
+    fn plant_card(&self, p: &Painter, r: Rect, pos: Pos2, species: &Species) {
+        let area = r.shrink(6.);
+        let space = (area.right() - pos.x).max(pos.x - area.left()) - 16.;
+        let limit = space.clamp(244., 352.).min(area.width());
+        let column = (limit - 84.).max(1.);
+        let bold = |size| FontId::new(size, FontFamily::Name("strong".into()));
+        let action = if self.walking {
+            "Click to study"
+        } else if self.planner.active || self.care.open || self.swap.is_some() {
+            "I to study"
+        } else {
+            "Right-click to swap"
+        };
+        let status = species.status(self.season, self.year);
+        let hint = p.layout_no_wrap(format!("{status}  ·  {action}"), bold(12.), GREEN);
+        let lines = [
+            p.layout(species.name.clone(), bold(15.), INK, column),
+            p.layout(
+                species.scientific.clone(),
+                FontId::proportional(12.5),
+                MUTED,
+                column,
+            ),
+            if hint.size().x <= column {
+                hint
+            } else {
+                p.layout(format!("{status}\n{action}"), bold(12.), GREEN, column)
+            },
+        ];
+
+        // Keep short labels compact. Allow wrapped botanical names and
+        // habitat descriptions to take as many lines as their font needs.
+        let widest = lines.iter().map(|line| line.size().x).fold(160., f32::max);
+        let width = (84. + widest).min(limit);
+        let header = (lines.iter().map(|line| line.size().y).sum::<f32>() + 8.).max(56.);
+        let habitat = (!species.habitat.is_empty()).then(|| {
+            p.layout(
+                species.habitat.clone(),
+                FontId::proportional(12.5),
+                MUTED,
+                (width - 24.).max(1.),
+            )
+        });
+        let height = 20. + header + habitat.as_ref().map_or(0., |line| line.size().y + 8.);
+        let x = if pos.x + 16. + width <= area.right() {
+            pos.x + 16.
+        } else {
+            (pos.x - 16. - width).max(area.left())
+        };
+        let y = (pos.y - 10. - header * 0.5)
+            .min(area.bottom() - height)
+            .max(area.top());
+        panel(p, rect(x, y, width, height));
+        p.image(
+            self.thumbs[&species.id].id(),
+            Rect::from_center_size(pos2(x + 36., y + 10. + header * 0.5), Vec2::splat(56.)),
+            rect(0., 0., 1., 1.),
+            WHITE,
+        );
+        let mut at = pos2(x + 72., y + 10.);
+        for line in lines {
+            let step = line.size().y + 4.;
+            p.galley(at, line, INK);
+            at.y += step;
+        }
+        if let Some(line) = habitat {
+            p.galley(pos2(x + 12., y + 18. + header), line, MUTED);
+        }
+    }
+
     fn pick_at(&self, r: Rect, pos: Pos2) -> Option<usize> {
+        self.pick_visible(self.god, r, pos)
+    }
+
+    pub(super) fn pick_visible(&self, camera: Camera, r: Rect, pos: Pos2) -> Option<usize> {
         self.scene.pick(
             &self.park,
             &self.catalog,
-            self.god.pick_tolerance(r),
-            self.god.ray(r, pos),
+            camera,
+            r,
+            pos,
+            self.scene_builder.lod_eye,
         )
     }
 
@@ -890,12 +987,18 @@ impl Gui {
             return;
         }
         let label = self.preview.status(&self.scene, &self.catalog);
+        let lens = self.focus_metres.map(|m|
+            format!("Focus at {m:.1} m   ·   F Clear focus   ·   Scroll Zoom   ·   L Light   ·   H Hide UI   ·   Esc Exit"));
         let hint = if let Some(label) = label.as_deref() {
+            label
+        } else if let Some(label) = lens.as_deref() {
             label
         } else if self.walking && self.scale.dimensions {
             "Hover for height   ·   Click to study   ·   Esc to exit"
+        } else if self.walking && self.graphics.quality().options.post {
+            "WASD Move  ·  Drag Look  ·  Scroll Zoom  ·  Click Study  ·  F Focus  ·  L Light  ·  H Hide UI  ·  Esc Exit"
         } else if self.walking {
-            "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
+            "WASD Move  ·  Drag Look  ·  Scroll Zoom  ·  Click Study  ·  L Light  ·  H Hide UI  ·  Esc Exit"
         } else if self.swap.is_some() {
             "Hover to preview   ·   Click to replace   ·   Esc cancels"
         } else if self.scale.ruler.is_some() {
@@ -933,9 +1036,21 @@ impl Gui {
             return;
         }
         if self.walking || self.planner.active || self.god.zoom * self.park.site.scale() > 1.15 {
-            let bg = Rect::from_center_size(pos, vec2(478., 34.));
+            // The Linux bold face can be wider than the whole control strip.
+            // Measure the actual hint, including focus distances and previews.
+            let line = p.layout(
+                hint.into(),
+                FontId::new(13., FontFamily::Name("strong".into())),
+                WHITE,
+                (r.width() - 48.).max(1.),
+            );
+            let width = if self.walking { 598. } else { 478. };
+            let size = line.size() + vec2(36., 14.);
+            let size = vec2(size.x.max(width).min(r.width() - 12.), size.y.max(34.));
+            let y = pos.y.min(r.bottom() - size.y * 0.5 - 8.);
+            let bg = Rect::from_center_size(pos2(pos.x, y), size);
             p.rect_filled(bg, 17, Color32::from_black_alpha(150));
-            center(p, pos, hint, 13., WHITE, true);
+            p.galley(bg.center() - line.size() * 0.5, line, WHITE);
         } else {
             center(p, pos, hint, 13., MUTED, true);
         }
@@ -1226,6 +1341,56 @@ impl Gui {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plant_cards_keep_names_actions_and_habitats_inside_a_compact_view() {
+        let ctx = Context::default();
+        let app = Gui::new(&ctx, None);
+        let area = rect(50., 70., 480., 300.);
+        let cards = ctx.run_ui(Default::default(), |ui| {
+            for (i, species) in app.catalog.plants.iter().enumerate() {
+                let at = if i % 2 == 0 {
+                    area.center_top()
+                } else {
+                    area.right_bottom()
+                };
+                app.plant_card(ui.painter(), area, at, species);
+            }
+        });
+        let mut panel = Rect::NOTHING;
+        let mut labels = 0;
+        for item in cards.shapes {
+            match item.shape {
+                Shape::Rect(bg) if bg.fill == WHITE => {
+                    panel = bg.rect;
+                    assert!(area.contains_rect(panel));
+                }
+                Shape::Text(line) => {
+                    assert!(!line.galley.elided);
+                    assert!(
+                        panel.contains_rect(line.visual_bounding_rect()),
+                        "{}",
+                        line.galley.text()
+                    );
+                    labels += 1;
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(
+            labels,
+            app.catalog
+                .plants
+                .iter()
+                .map(|p| 3 + usize::from(!p.habitat.is_empty()))
+                .sum::<usize>()
+        );
+    }
+}
+
+#[cfg(test)]
 mod timing {
     use super::*;
 
@@ -1250,7 +1415,7 @@ mod timing {
         println!(
             "{} vertices, CPU scene {:.2} ms median, {:.2} ms p95",
             app.scene.mesh.vertices.len(),
-            times[14],
+            times[13].midpoint(times[14]),
             times[26]
         );
     }

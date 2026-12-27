@@ -1,11 +1,18 @@
 {
   "references": {
+    "philippi": "https://fundacionphilippi.cl/catalogo/alstroemeria-pelegrina/",
     "botany": "https://simbio.mma.gob.cl/Especies/VistaImpresion/6927",
     "portrait": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=90",
     "coast": "https://fundacionphilippi.cl/wp-content/uploads/2023/05/Flora-de-los-Acantilados-Federico-Santa-Mar%C3%ADa.pdf#page=56",
     "genus": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=13"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "philippi",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",

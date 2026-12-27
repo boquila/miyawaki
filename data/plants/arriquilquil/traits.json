@@ -1,0 +1,23 @@
+{
+  "id": "arriquilquil",
+  "name": "Arriquilquil",
+  "scientific": "Blechnum hastatum",
+  "group": "Flower",
+  "form": "Fern",
+  "order": 148,
+  "signature": "Low rosette of pointed fronds with ear-like pinna bases",
+  "habitat": "Open slopes, beneath shrubs and by springs",
+  "habit": "Perennial",
+  "bark": [117, 83, 56],
+  "foliage": [94, 133, 55],
+  "accent": [200, 135, 73],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Compound",
+  "leaf_scale": 0.75,
+  "crown_density": 0.96,
+  "bloom": [],
+  "winter_retention": 0.82,
+  "division_pairs": 14,
+  "frond": "Pinnate",
+  "petiole": [164, 138, 86]
+}

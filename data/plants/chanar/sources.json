@@ -1,0 +1,109 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=348",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122307",
+    "grove": "https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["division_pairs", "terminal_division", "thorn_count"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Three pairs with a terminal leaflet give seven of the reported five to eleven. A single thorn marks a spine-tipped shoot."
+    },
+    {
+      "fields": ["petals", "stamens", "floral_detail", "inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Short racemes of papilionoid flowers with standard, two wings, two keel petals and a 9 + 1 androecium."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Geoffroea decorticans, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "grove",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR, ANT, ATA, COQ."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "architecture", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A crooked tree with grey bark peeling in strips. Alternate, odd-pinnate leaves can be bunched on short shoots."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "September–October, often before the leaves expand fully."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Proxy for whole leaf length. Add midpoints of the 1.5–3.5 cm rachis and 0.6–2.5 cm terminal leaflet. Width unknown."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.seasons", "fruit.aspect"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Egg-shaped reddish drupes in January and February. Shape ratio approximates the silhouette."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated young tree in a groundwater-fed patch. The Chilean account describes trees to 7 m. No root-sucker spread is added to crown width."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["growth.branches_per_year", "growth.crown_widest_at", "growth.branch_rise", "growth.spray_depth", "growth.leader_wave"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Branch spacing and crown profile approximate the described habit. Settings are design choices for a young tree in open light."
+    },
+    {
+      "fields": ["bark", "bark_accent", "foliage", "accent", "flower", "flower_center", "autumn", "fruit.color", "leaf_scale", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

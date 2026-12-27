@@ -1,0 +1,9 @@
+{
+  "growth": {
+    "leaf_length_cm": 100,
+    "leaf_width_cm": 25
+  },
+  "height_m": [0.23, 0.41, 0.581, 0.72, 0.82, 0.904, 0.95, 0.968, 0.979, 0.989, 1.0],
+  "spread_m": [0.29, 0.55, 0.844, 1.08, 1.212, 1.314, 1.38, 1.419, 1.448, 1.473, 1.5],
+  "growth_source": "Illustrative clump. Sterile fronds can measure 0.5–1.5 m long. The arch of each frond makes vertical height different from blade length."
+}

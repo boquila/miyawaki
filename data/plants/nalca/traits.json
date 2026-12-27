@@ -5,6 +5,7 @@
   "group": "Flower",
   "form": "Flower",
   "order": 66,
+  "habitat": "Riverbanks, streams and lake margins in wet soils",
   "signature": "Giant lobed leaves shelter reddish flower spikes",
   "habit": "Perennial",
   "bark": [164, 94, 64],

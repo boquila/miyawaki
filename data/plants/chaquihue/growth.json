@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 2.15,
+    "crown_widest_at": 0.59,
+    "branch_rise": 0.56,
+    "spray_depth": 0.81,
+    "leader_wave": 0.094,
+    "leaf_length_cm": 5.5
+  },
+  "height_m": [0.31, 0.45, 0.63, 0.83, 1.039, 1.256, 1.47, 1.675, 1.878, 2.078, 2.28],
+  "spread_m": [0.22, 0.34, 0.485, 0.64, 0.798, 0.959, 1.12, 1.28, 1.44, 1.6, 1.76],
+  "first_bloom_year": 4,
+  "growth_source": "Estimated small tree sheltered from drying winds on a streambank. The Chilean flora gives an adult maximum of 8 m."
+}

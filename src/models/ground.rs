@@ -1,7 +1,9 @@
 //! Botanical geometry shared by non-tree strata. Nodes, leaf arrangements and
 //! pedicels are independent controls, following PlantStudio's organ model.
 //! https://kurtz-fernhout.com/PlantStudio/help/plantstudioInflorescence_parameters.html
+pub(super) mod cacti;
 pub(super) mod corm;
+pub(super) mod ferns;
 mod herbs;
 mod macro_view;
 mod rosette;
@@ -337,6 +339,59 @@ pub(super) fn grass(
 mod tests {
     use super::*;
     use crate::catalog::Catalog;
+
+    #[test]
+    fn fern_fiddleheads_and_divisions_are_independent_of_flowering() {
+        use crate::catalog::{Frond, Season};
+        let catalog = Catalog::embedded();
+        let mut s = catalog.get("ampe").unwrap().clone();
+        let render = |s: &Species, season| {
+            let mut m = Mesh::new(season);
+            m.close = true;
+            crate::models::plant(&mut m, s, 5., 35);
+            m.vertices
+        };
+        let spring = render(&s, Season::Spring);
+        let summer = render(&s, Season::Summer);
+        assert!(spring.len() > summer.len());
+        // The extra spring curl leaves all mature fronds in place.
+        assert!(spring.iter().zip(&summer).all(|(a, b)| a[..3] == b[..3]));
+        s.frond = Frond::Pinnate;
+        assert!(render(&s, Season::Spring).len() < spring.len());
+        s.frond = Frond::Maidenhair;
+        let fans = render(&s, Season::Spring);
+        s.division_pairs = Some(6);
+        assert!(render(&s, Season::Spring).len() < fans.len());
+    }
+
+    #[test]
+    fn cactus_ribs_and_spines_are_rigid_at_each_distance() {
+        use crate::{catalog::Season, mesh::Material};
+        let catalog = Catalog::embedded();
+        let mut s = catalog.get("quisco").unwrap().clone();
+        let render = |s: &Species, detail| {
+            let mut m = Mesh::new(Season::Spring);
+            m.material = Material::Plant;
+            m.close = true;
+            let plant = Seasonal::new(s, m.season, 10.);
+            cacti::draw(&mut m, &plant, Vec3::ZERO, 10., 35, detail);
+            assert!(matches!(m.material, Material::Plant));
+            assert!(m.vertices.iter().all(|v| v[3].is_sign_positive()));
+            m.vertices.len()
+        };
+        use cacti::Detail::*;
+        let normal = render(&s, Full);
+        let middle = render(&s, Middle);
+        let far = render(&s, Far);
+        assert!(normal > middle && middle > far);
+        s.thorn_count = 0;
+        let bare = render(&s, Full);
+        assert!(bare < normal);
+        s.ribs = Some(8);
+        assert!(render(&s, Full) < bare);
+        assert_eq!(render(&s, Middle), middle);
+        assert_eq!(render(&s, Far), far);
+    }
 
     #[test]
     fn shoots_develop_with_fixed_sizes_and_without_flowers() {

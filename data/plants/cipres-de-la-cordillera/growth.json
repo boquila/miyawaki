@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 2.42,
+    "crown_widest_at": 0.34,
+    "branch_rise": 0.39,
+    "spray_depth": 0.69,
+    "leader_wave": 0.026,
+    "branch_life_years": 9.0,
+    "leaf_length_cm": 0.25
+  },
+  "height_m": [0.24, 0.35, 0.485, 0.64, 0.815, 1.008, 1.21, 1.423, 1.646, 1.874, 2.1],
+  "spread_m": [0.14, 0.21, 0.299, 0.4, 0.512, 0.632, 0.75, 0.862, 0.972, 1.081, 1.19],
+  "growth_source": "Estimated young cypress on shallow stony soil. The Chilean flora describes slow development and trees reaching 20 m."
+}

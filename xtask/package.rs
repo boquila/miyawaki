@@ -97,6 +97,7 @@ pub fn run(binary: &Path, output: &Path) -> Result<()> {
     for name in [
         "README.md",
         "assets/miyawaki-logo.svg",
+        "assets/demos/gardens.webp",
         "data/templates.json",
         "data/reserva-central.json",
         "data/quillay-grove.json",

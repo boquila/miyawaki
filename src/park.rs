@@ -10,6 +10,30 @@ pub const Z: f32 = 9.;
 pub const BENCH: &str = "bench";
 pub const PATCH: &str = "patch";
 
+/// Visual treatment only. Soil and irrigation belong to the separate care model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(i32)]
+pub enum GroundCover {
+    #[default]
+    Meadow = 0,
+    Woodland = 1,
+    Dry = 2,
+}
+
+impl GroundCover {
+    fn is_default(&self) -> bool {
+        *self == Self::Meadow
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Meadow => "Meadow",
+            Self::Woodland => "Woodland",
+            Self::Dry => "Dry ground",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Item {
     pub id: String,
@@ -31,6 +55,8 @@ impl Item {
 #[serde(from = "SavedPark")]
 pub struct Park {
     pub name: String,
+    #[serde(skip_serializing_if = "GroundCover::is_default")]
+    pub ground_cover: GroundCover,
     pub surfaces: Vec<crate::terrain::garden::Surface>,
     #[serde(default)]
     pub care: crate::establishment::Care,
@@ -50,6 +76,8 @@ pub struct Park {
 #[derive(Deserialize)]
 struct SavedPark {
     name: String,
+    #[serde(default)]
+    ground_cover: GroundCover,
     items: Vec<Item>,
     #[serde(default)]
     surfaces: Vec<crate::terrain::garden::Surface>,
@@ -78,6 +106,7 @@ impl From<SavedPark> for Park {
         };
         Self {
             name: p.name,
+            ground_cover: p.ground_cover,
             items: p.items,
             surfaces,
             care: p.care,
@@ -106,6 +135,8 @@ pub struct Design {
 pub struct DesignView {
     pub yaw: f32,
     pub tilt: f32,
+    #[serde(default)]
+    pub daylight: crate::mesh::Daylight,
     pub people: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub people_pose: Option<PeoplePose>,
@@ -121,6 +152,7 @@ impl Park {
     pub fn empty() -> Self {
         Self {
             name: "Untitled park".into(),
+            ground_cover: GroundCover::default(),
             surfaces: vec![],
             items: vec![],
             care: Default::default(),

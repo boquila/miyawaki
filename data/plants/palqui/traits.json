@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 42,
+  "habitat": "Disturbed ground in sclerophyll scrub and forest",
   "signature": "Pale yellow tubes open into five-pointed stars",
   "fruit": {
     "shape": "Berry",

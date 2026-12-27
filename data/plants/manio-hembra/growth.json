@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 2.36,
+    "crown_widest_at": 0.41,
+    "branch_rise": 0.22,
+    "spray_depth": 0.66,
+    "secondary_drop": 0.045,
+    "leaf_length_cm": 1.75,
+    "leaf_width_cm": 0.275
+  },
+  "height_m": [0.25, 0.35, 0.495, 0.66, 0.825, 0.996, 1.17, 1.349, 1.532, 1.716, 1.9],
+  "spread_m": [0.16, 0.24, 0.345, 0.46, 0.575, 0.693, 0.81, 0.925, 1.04, 1.155, 1.27],
+  "growth_source": "Slow juvenile profile for moist forest. The flora describes slow development to a height up to 20 m. Annual gains are estimated."
+}

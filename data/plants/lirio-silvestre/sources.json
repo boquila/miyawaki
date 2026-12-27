@@ -1,0 +1,82 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=67",
+    "flora": "https://www.corma.cl/wp-content/uploads/2023/03/Guia-Plantas-de-Alta-Montana-2022-WEB.pdf#page=172"
+  },
+  "evidence": [
+    {
+      "fields": ["inflorescence", "petals", "stamens", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Three of one to five flowers. Six pointed tepals open from a funnel. The three stamens are joined into a column."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Sisyrinchium patagonicum, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include COQ, VAL, MAU, NUB, BIO, ARA, LRI, LLA, AIS, MAG."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Numerous narrow basal blades, a winged stem and small flowers clustered in a subtending bract."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Spring and summer."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Length of 10 cm with midpoint of 1–4 mm width."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated iris relative in an alpine opening. Flowering shoots remain within 10–30 cm once established."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["autumn_retention", "winter_retention"],
+      "basis": "estimated",
+      "notes": "Approximate visible fraction for one seasonal display, independent of survival or water treatment."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower_center", "leaf_scale", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

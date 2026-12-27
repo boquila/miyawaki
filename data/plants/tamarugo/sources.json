@@ -1,0 +1,141 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=354",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122389",
+    "field": "https://www.fao.org/4/ad315s/AD315S03.htm",
+    "bloom": "https://www.fao.org/4/AD318S/AD318S03.htm",
+    "yield": "https://www.fao.org/4/ad318s/AD318S04.htm",
+    "age": "https://www.fao.org/4/ad315s/AD315S04.htm",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["bipinnate", "division_pairs", "leaflet_pairs", "thorn_count"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Twin stipular spines, one pair of secondary axes with six to twelve leaflet pairs each."
+    },
+    {
+      "fields": ["petals", "stamens", "inflorescence"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Spike-like yellow racemes. Petals joined nearly to their tips and ten protruding stamens."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "height_m[10]"],
+      "basis": "measured",
+      "source": "field",
+      "notes": "FAO, table 13. Stand 148, plot 31, ten-year mean total height 6.4 m, CV 20%."
+    },
+    {
+      "fields": ["first_fruit_year"],
+      "basis": "inferred",
+      "source": "age",
+      "notes": "FAO cites INFOR (1971) for fruit production from approximately eight years. Nursery age is unknown."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "yield",
+      "notes": "Fruit falls from late February to early April. Display on branches in summer and autumn."
+    },
+    {
+      "fields": ["winter_retention"],
+      "basis": "estimated",
+      "source": "yield",
+      "notes": "Partial leaf loss in July and August. Remaining fraction is an illustration."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Endemic to Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Prosopis tamarugo, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR, ANT."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "architecture", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Low forks support arching branches over dark fissured bark. The crown is irregularly rounded and the twigs carry alternating bipinnate leaves."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "bloom",
+      "notes": "Peak August–November flowering represented by the main spring flush. The monthly timing varies among years."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoints of 2.5–4.5 × 0.8–1 cm."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_pollination", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.aspect", "fruit.round"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A curved cylindrical pod. Ratio from midpoints of 2–5 × 0.7–1 cm."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "field",
+      "notes": "Pampa del Tamarugal, FAO table 13. Plot 31 at age ten averaged 6.4 m with groundwater 4–6 m down. Other ten-year plots ranged from 4.7 to 8.8 m. Earlier heights are interpolated estimates."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["increment_retention"],
+      "basis": "estimated",
+      "notes": "Post-decade taper of the last annual gain, chosen to keep the extrapolation within the species size range."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["growth.branches_per_year", "growth.crown_widest_at", "growth.branch_rise", "growth.spray_depth", "growth.leader_wave"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Branch spacing and crown profile approximate the described habit. Settings are design choices for a young tree in open light."
+    },
+    {
+      "fields": ["bark", "twig_bark", "foliage", "accent", "flower", "flower_center", "autumn", "fruit.color", "leaf_scale", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

@@ -7,6 +7,12 @@
   },
   "evidence": [
     {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
+    {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
       "basis": "inferred",
       "source": "leaf",

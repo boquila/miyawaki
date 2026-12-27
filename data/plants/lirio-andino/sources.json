@@ -1,0 +1,95 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=25",
+    "flora": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=31",
+    "anatomy": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=13"
+  },
+  "evidence": [
+    {
+      "fields": ["petals", "stamens"],
+      "basis": "inferred",
+      "source": "anatomy",
+      "notes": "Six tepals in two whorls. Six stamens. The model uses the petal field for all perianth segments."
+    },
+    {
+      "fields": ["inflorescence", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Select three of the one to four single-flowered rays."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Chilean endemic. Select the nominal variety of Alstroemeria andina in the Chilean catalogue."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Alstroemeria andina var. andina, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include ATA, COQ."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Thick, pale green spoon-shaped leaves on densely leafy erect shoots. Select the pink form with purple anthers."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "January–February."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoints of 1.5–3 × 0.5–1.8 cm."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated small rhizomatous patch. The guide describes flowering stems no taller than 15 cm."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["autumn_retention", "winter_retention"],
+      "basis": "estimated",
+      "notes": "Approximate visible fraction for one seasonal display, independent of survival or water treatment."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower_center", "anther", "leaf_scale", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["lower_tepal_marks"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 4,
+    "leaf_width_cm": 0.55
+  },
+  "height_m": [0.24, 0.39, 0.576, 0.78, 0.994, 1.215, 1.42, 1.601, 1.77, 1.934, 2.1],
+  "spread_m": [0.18, 0.32, 0.504, 0.71, 0.933, 1.167, 1.38, 1.563, 1.732, 1.894, 2.06],
+  "first_bloom_year": 4,
+  "growth_source": "Estimated on a dry inland site. This scenario retains a shrubby habit well within the 4 m height in the flora."
+}

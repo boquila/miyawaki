@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 49,
+  "habitat": "Evergreen southern beech forest and coastal scrub in the south",
   "signature": "Sharp leaf tips, white urns and pink berries",
   "fruit": {
     "shape": "Berry",

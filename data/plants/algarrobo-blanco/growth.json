@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 1.93,
+    "crown_widest_at": 0.55,
+    "branch_rise": 0.44,
+    "spray_depth": 0.84,
+    "leader_wave": 0.064,
+    "leaf_length_cm": 6
+  },
+  "height_m": [0.37, 0.82, 1.368, 1.96, 2.573, 3.202, 3.8, 4.352, 4.879, 5.397, 5.92],
+  "spread_m": [0.26, 0.62, 1.175, 1.84, 2.555, 3.323, 4.1, 4.874, 5.658, 6.445, 7.23],
+  "first_bloom_year": 5,
+  "first_fruit_year": 6,
+  "growth_source": "Estimated open-grown algarrobo with roots reaching groundwater. Mature trees are described to 15 m, with broad rounded crowns."
+}

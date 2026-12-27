@@ -26,7 +26,7 @@ pub(in super::super) fn flower(
         palmately_lobed(m, s, h, r, phase, bloom, &cohorts);
         return;
     }
-    if kind == Rosette {
+    if matches!(kind, Rosette | Capitulum) {
         super::rosette::draw(m, s, h, r, phase, bloom, &cohorts);
         return;
     }
@@ -207,10 +207,32 @@ pub(in super::super) fn flower(
             limb(m, foot, scape, stalk, stalk * 0.72, 4, c);
         }
         if lateral {
+            let whorl = kind == Orchid && s.phyllotaxis == Phyllotaxis::Whorled;
+            if whorl {
+                // Two small sheathing scales below the single whorl. The
+                // blades expand independently of the solitary flower.
+                for k in 0..2 {
+                    let growth = cohorts.extension(1.2 + k as f32 * 2.4, 1.05);
+                    if growth > 0. {
+                        let at = foot.lerp(scape, 0.04 + k as f32 * 0.09);
+                        let dir = radial(phase + k as f32 * GOLDEN_ANGLE);
+                        let tip = at + (dir * r * 0.12 + y * 0.08) * growth;
+                        let w = UP.cross(dir) * r * growth * 0.052;
+                        blade(m, at, at.lerp(tip, 0.43), tip, w, shade(c, 0.81));
+                    }
+                }
+            }
             let leaves = match kind {
                 Raceme => 4,
                 Lily if i >= stems => 7,
                 Lily => (13. * s.crown_density).round().clamp(6., 20.) as usize,
+                Orchid if whorl => {
+                    if year < 2.5 {
+                        2
+                    } else {
+                        3
+                    }
+                }
                 Orchid => {
                     // A single leafy axis. Unfold additional stem leaves instead of
                     // adding a basal rosette as the plant matures.
@@ -222,13 +244,23 @@ pub(in super::super) fn flower(
             for k in 0..leaves {
                 let (rank, a) = node(k, s.phyllotaxis);
                 let u = (rank + 1) as f32 / (node(leaves - 1, s.phyllotaxis).0 + 1) as f32;
-                let b = foot.lerp(base, u * if kind == Raceme { 0.62 } else { 1. });
+                let b = if whorl {
+                    foot.lerp(scape, 1. / 3.)
+                } else {
+                    foot.lerp(base, u * if kind == Raceme { 0.62 } else { 1. })
+                };
                 let dir = if i >= stems && k + 1 == leaves {
                     d
                 } else {
                     radial(phase + a + i as f32)
                 };
-                let reach = if kind == Orchid {
+                let reach = if whorl {
+                    if k == 2 {
+                        cohorts.extension(2.4, 1.28)
+                    } else {
+                        1.
+                    }
+                } else if kind == Orchid {
                     // The lower stem leaves set the spread, with shorter blades
                     // above them as the stem approaches the flowering spike.
                     1. - 0.63 * k as f32 / (leaves - 1) as f32
@@ -236,7 +268,7 @@ pub(in super::super) fn flower(
                     0.52 - 0.21 * u
                 };
                 let tip = b + dir * r * reach + y * 0.106;
-                let w = UP.cross(dir) * s.leaf_scale * r * 0.114;
+                let w = UP.cross(dir) * s.leaf_scale * r * if whorl { reach * 0.24 } else { 0.114 };
                 let color = shade(s.foliage, 0.85 + 0.32 * u);
                 if kind == Lily {
                     twisted_leaf(m, b, tip, w * 0.65, color);
@@ -523,12 +555,21 @@ fn corolla(m: &mut Mesh, s: &Seasonal<'_>, root: Vec3, d: Vec3, r: f32, c: Color
             };
             if kind == Lily {
                 p.tepal::<5>(m, s, j);
+            } else if kind == Orchid
+                && j % 2 == 0
+                && let Some(ink) = s.tepal_spot
+            {
+                p.veined_sepal::<5>(m, ink);
             } else {
                 p.sample::<5>(m);
             }
             continue;
         }
-        let outer = mix(petal, [255, 246, 214], 0.27);
+        let outer = if kind == Orchid && j % 2 == 0 {
+            s.tepal_spot.unwrap_or(petal)
+        } else {
+            mix(petal, [255, 246, 214], 0.27)
+        };
         let notch = root.lerp(tip, 0.89);
         let fold = mid - normal * r * 0.069;
         for sign in [-1., 1.] {

@@ -1,0 +1,95 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=274",
+    "flora": "https://www.corma.cl/wp-content/uploads/2020/03/cactaceas_chilenas_2013.pdf#page=57",
+    "calendar": "https://www.scielo.cl/scielo.php?pid=S0716-078X2013000400011&script=sci_arttext"
+  },
+  "evidence": [
+    {
+      "fields": ["ribs", "thorn_count", "stem_diameter_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Use midpoints of 12–16 ribs and 12–15 cm stem diameter. Ten of eight to twelve radial spines surround a central one."
+    },
+    {
+      "fields": ["inflorescence", "petals", "stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Show a funnel of overlapping tepals as a cup. The study samples the perianth and stamens for legibility."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Fruit from mid-October until late December or mid-January. Summer represents the ripe end of the window."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Endemic to Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Succulent in the shrub layer. The common name is a display label. Height and width refer to the full plant including branches."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include ANT, ATA, COQ, VAL, RME, LBO, MAU."
+    },
+    {
+      "fields": ["signature", "form", "architecture"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Model the nominate subspecies. Several nearly parallel columns fork near the base. White flowers emerge from areoles along the sides."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "The perennial green stem is visible year-round. Evergreen here describes stem persistence."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Spring flowers in central Chile. The cited field work gives early September to mid-November."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.aspect"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Globose fruit with a slightly extended apex. Ratio is approximate."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated development of an established young stem. The field guide describes much older plants approaching 8 m. Width expands when secondary stems emerge."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["increment_retention"],
+      "basis": "estimated",
+      "notes": "Post-decade taper of the last annual gain, chosen to keep the extrapolation within the species size range."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower", "flower_center", "fruit.color", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

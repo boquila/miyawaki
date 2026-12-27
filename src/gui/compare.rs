@@ -1,5 +1,13 @@
 use super::*;
-use crate::catalog::{Form, LeafShape, Phyllotaxis};
+use crate::catalog::{Form, Frond, LeafShape, Phyllotaxis};
+
+pub(super) fn frond_label(frond: Frond) -> &'static str {
+    match frond {
+        Frond::Pinnate => "Pinnate",
+        Frond::Divided => "Finely divided",
+        Frond::Maidenhair => "Maidenhair",
+    }
+}
 
 pub(super) struct Comparison {
     pub ids: [String; 2],
@@ -232,7 +240,13 @@ impl Gui {
                 false,
             );
             if card_hit.hover_pos().is_some_and(|q| q.y < card.top() + 60.) {
-                card_hit.clone().on_hover_text(format!("{} · {}\nClick a card or press A or B, then choose from the library. Drag a portrait to turn it.", s.name, s.scientific));
+                card_hit.clone().on_hover_ui(|ui| {
+                    ui.strong(format!("{} · {}", s.name, s.scientific));
+                    if !s.habitat.is_empty() {
+                        ui.label(&s.habitat);
+                    }
+                    ui.small("Click a card or press A or B, then choose from the library. Drag a portrait to turn it.");
+                });
             }
             let table = card.bottom() - if compact { 171. } else { 193. };
             let stage = rect(
@@ -270,6 +284,10 @@ impl Gui {
                     "Spiral".to_owned()
                 } else if s.form == Form::Palm {
                     "Pinnate".into()
+                } else if s.form == Form::Fern {
+                    "Frond".into()
+                } else if s.form == Form::Cactus {
+                    "Areoles".into()
                 } else {
                     format!("{:?}", s.phyllotaxis)
                 },
@@ -392,7 +410,9 @@ fn traits(
         Some(v) => v,
         None => "—",
     };
-    let leaf = if s.bipinnate {
+    let leaf = if s.form == Form::Fern {
+        frond_label(s.frond).into()
+    } else if s.bipinnate {
         "Bipinnate".to_owned()
     } else if s.form == Form::Whorled {
         "Triangular".to_owned()
@@ -415,7 +435,9 @@ fn traits(
             .collect::<Vec<_>>()
             .join(" / ")
     };
-    let (k, v) = if s.group == Group::Flower {
+    let (k, v) = if s.form == Form::Fern {
+        ("Reproduction", "Spores".to_owned())
+    } else if s.group == Group::Flower {
         ("Flower form", format!("{:?}", s.inflorescence))
     } else {
         ("Pollination / fruit", format!("{pollination}  ·  {fruit}"))
@@ -428,15 +450,28 @@ fn traits(
             format!("{:.0}%  ·  estimate", s.retention(Season::Winter) * 100.),
         )
     };
-    for (i, (key, val)) in [
-        ("Leaf habit", habit),
-        ("Leaf shape", leaf),
-        ("Bloom", windows),
-        (k, v),
-        (last, value),
-    ]
-    .into_iter()
-    .enumerate()
+    let (habit, leaf) = if let Some(ribs) = s.ribs {
+        (
+            (
+                "Stem shape",
+                if s.stem_diameter_cm.is_some() {
+                    "Columnar"
+                } else {
+                    "Globose"
+                }
+                .into(),
+            ),
+            (
+                "Stem surface",
+                format!("{ribs} ribs  ·  {} spines per areole", s.thorn_count),
+            ),
+        )
+    } else {
+        (("Leaf habit", habit), ("Leaf shape", leaf))
+    };
+    for (i, (key, val)) in [habit, leaf, ("Bloom", windows), (k, v), (last, value)]
+        .into_iter()
+        .enumerate()
     {
         let y = top + 67. + i as f32 * if compact { 21. } else { 25.5 };
         left(p, pos2(x, y), key, 12.5, MUTED, false);
@@ -489,7 +524,7 @@ fn keyboard_comparison_keeps_the_park_selection() {
     assert_eq!(gui.selected, Some(0));
 }
 
-/// Reference sketch of a leafy shoot even in the plant's dormant season.
+/// Reference sketch of a shoot even in the plant's dormant season.
 pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
     let along = vec2(0.26, -0.966);
     let side = along.rot90();
@@ -497,6 +532,101 @@ pub(super) fn shoot(p: &Painter, c: Pos2, r: f32, s: &Species) {
     let leaf = Color32::from_rgb(red, g, b);
     let base = c - along * r * 0.72;
     let vein = s.leaf_vein.map(|[r, g, b]| Color32::from_rgb(r, g, b));
+    if let Some(ribs) = s.ribs {
+        // A plan view of the stem exposes the actual rib count. Sample the
+        // radiating spines of three areoles at intervals around the rim.
+        let [red, green, blue] = s.bark;
+        let spine = Color32::from_rgb(red, green, blue);
+        let [red, green, blue] = s.accent;
+        let pad = Color32::from_rgb(red, green, blue);
+        let step = std::f32::consts::TAU / ribs as f32;
+        p.circle_filled(c, r * 0.53, leaf);
+        for i in 0..ribs {
+            let angle = i as f32 * step;
+            let point = |a| c + Vec2::angled(a) * r * 0.51;
+            let peak = c + Vec2::angled(angle) * r * 0.68;
+            for sign in [-1., 1.] {
+                p.add(Shape::convex_polygon(
+                    vec![c, peak, point(angle + sign * step * 0.5)],
+                    leaf.gamma_multiply(if sign < 0. { 0.76 } else { 1. }),
+                    Stroke::NONE,
+                ));
+            }
+            if i % (ribs / 3) == 0 {
+                p.circle_filled(peak, r * 0.063, pad);
+                for k in 0..s.thorn_count {
+                    let a = angle + k as f32 * std::f32::consts::TAU / s.thorn_count as f32;
+                    let end = peak + Vec2::angled(a) * r * if k == 0 { 0.27 } else { 0.15 };
+                    p.line_segment([peak, end], Stroke::new((r * 0.013).max(0.7), spine));
+                }
+            }
+        }
+        return;
+    }
+    if s.form == Form::Fern {
+        let [red, green, blue] = s.petiole.unwrap_or(s.bark);
+        let stem = Stroke::new((r * 0.023).max(0.65), Color32::from_rgb(red, green, blue));
+        let foot = c - along * r * 0.86;
+        let tip = c + along * r * 0.87;
+        p.line_segment([foot, tip], stem);
+        let pairs = s.division_pairs.unwrap_or(12);
+        let pinnate = s.frond == Frond::Pinnate;
+        for i in 0..pairs {
+            let t = (i as f32 + 0.5) / pairs as f32;
+            let base = foot.lerp(tip, 0.24 + 0.69 * t);
+            let span = if pinnate {
+                (t * 2.85 + 0.29).sin().sqrt() * 0.34
+            } else {
+                (1. - t * 0.91) * 0.68
+            };
+            for sign in [-1., 1.] {
+                let edge = (side * sign + along * 0.45) * span * r;
+                let width = along * (0.55 * r / pairs.max(4) as f32);
+                if pinnate {
+                    p.add(Shape::convex_polygon(
+                        vec![
+                            base,
+                            base + edge * 0.4 - width,
+                            base + edge,
+                            base + edge * 0.4 + width,
+                        ],
+                        leaf,
+                        Stroke::NONE,
+                    ));
+                    continue;
+                }
+                p.line_segment([base, base + edge], stem);
+                let fan = s.frond == Frond::Maidenhair;
+                let count = if fan { 4 } else { 8 };
+                let step = edge / count as f32;
+                for j in 0..count {
+                    let origin = base + step * j as f32;
+                    for side in [-1., 1.] {
+                        let end = origin + width * side + step * 0.53;
+                        if fan {
+                            p.add(Shape::convex_polygon(
+                                vec![
+                                    origin,
+                                    end - step * 0.45,
+                                    end + width * (side * 0.23),
+                                    end + step * 0.45,
+                                ],
+                                leaf,
+                                Stroke::NONE,
+                            ));
+                        } else {
+                            p.add(Shape::convex_polygon(
+                                vec![origin, end, origin + step * 0.86],
+                                leaf,
+                                Stroke::NONE,
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        return;
+    }
     if s.form == Form::Palm {
         // A single pinnate frond with paired, folded leaflets.
         let foot = c - along * r * 0.86;

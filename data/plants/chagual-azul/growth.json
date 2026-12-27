@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 80,
+    "leaf_width_cm": 2.5
+  },
+  "height_m": [0.48, 0.665, 0.888, 1.13, 1.398, 1.673, 1.89, 2.036, 2.156, 2.265, 2.38],
+  "spread_m": [0.32, 0.46, 0.635, 0.806, 0.949, 1.08, 1.19, 1.279, 1.357, 1.43, 1.505],
+  "first_bloom_year": 6,
+  "growth_source": "Estimated peak envelope given a reported height to 3 m in flower. Before the flowering threshold the plant stays at rosette height."
+}

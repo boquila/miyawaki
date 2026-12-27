@@ -53,6 +53,7 @@ impl Scale {
 
 impl Gui {
     pub(super) fn restore_view(&mut self, view: DesignView) {
+        self.daylight = view.daylight;
         if view.yaw.is_finite() && view.tilt.is_finite() {
             self.god.yaw = view.yaw;
             self.god.tilt = view.tilt.clamp(0.16, 1.569);
@@ -189,12 +190,7 @@ impl Gui {
         cursor: Option<Pos2>,
     ) -> Option<(Vec3, &Species)> {
         if let Some(pos) = cursor
-            && let Some(i) = self.scene.pick(
-                &self.park,
-                &self.catalog,
-                camera.pick_tolerance(r),
-                camera.ray(r, pos),
-            )
+            && let Some(i) = self.pick_visible(camera, r, pos)
         {
             if let Some(item) = self.park.items.get(i) {
                 if let Some(s) = self.catalog.get(&item.id) {

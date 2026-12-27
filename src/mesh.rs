@@ -9,10 +9,51 @@ use rayon::prelude::*;
 use std::ops::Range;
 
 // XYZ remain unquantized for picking. The last word carries GL's RGB10_A2
-// layout, with headroom for sunlit values above 1.0. The unused two high
-// bits stay zero, so the bit carrier is always a finite float.
+// layout, with headroom for the water material above 1.0. The sign bit tags
+// vegetation. Bit 30 stays zero, keeping the bit carrier a finite float.
 pub type Vertex = [f32; 4];
 const COLOR_SCALE: f32 = 1023. / 1.25;
+// The low red bit distinguishes solid objects from leaf masses in the
+// simplified crowns. Nine bits still recover every source red byte exactly.
+#[derive(Default, Clone, Copy)]
+#[repr(u32)]
+pub(crate) enum Material {
+    #[default]
+    Rigid = 0,
+    Plant = 1 << 31,
+    Crown = (1 << 31) | 1,
+}
+
+/// Artistic presets. The seasonal elevation also sets the portrait lighting.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Daylight {
+    Morning,
+    #[default]
+    Day,
+    Golden,
+}
+
+impl Daylight {
+    pub fn sun(self, season: Season) -> Vec3 {
+        let high = season.elevation();
+        let (azimuth, elevation): (f32, f32) = match self {
+            Self::Morning => (1.04, 0.45 * high),
+            Self::Day => (-0.34, high),
+            Self::Golden => (-1.04, 0.28 * high),
+        };
+        // North is -Z. The low sun skims the mountains from opposite sides.
+        let horizontal = vec3(azimuth.sin(), 0., -azimuth.cos());
+        horizontal * elevation.cos() + Vec3::Y * elevation.sin()
+    }
+
+    pub fn warmth(self) -> f32 {
+        match self {
+            Self::Morning => 0.38,
+            Self::Day => 0.,
+            Self::Golden => 1.,
+        }
+    }
+}
 
 fn rgb(v: &Vertex) -> [u8; 3] {
     let packed = v[3].to_bits();
@@ -20,15 +61,13 @@ fn rgb(v: &Vertex) -> [u8; 3] {
         .map(|shift| (((packed >> shift) & 1023) as f32 * (255. / COLOR_SCALE)).round() as u8)
 }
 impl Season {
-    pub fn sun(self) -> Vec3 {
-        let elevation = match self {
+    fn elevation(self) -> f32 {
+        match self {
             Self::Spring => 0.93,
             Self::Summer => 1.15,
             Self::Autumn => 0.73,
             Self::Winter => 0.54,
-        };
-        let (sin, cos) = f32::sin_cos(elevation);
-        vec3(-0.824 * cos, sin, 0.567 * cos)
+        }
     }
 }
 #[derive(Default)]
@@ -38,6 +77,7 @@ pub struct Mesh {
     pub(crate) woodland: bool,
     pub vertices: Vec<Vertex>,
     rotation: Quat,
+    pub(crate) material: Material,
 }
 impl Mesh {
     pub fn new(season: Season) -> Self {
@@ -47,19 +87,10 @@ impl Mesh {
         }
     }
     pub fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, color: [u8; 3]) {
-        // Keep normals in glam's aligned SIMD type through rotation and
-        // lighting. The packed scene vertex remains 16 bytes.
-        let mut n = self.rotation
-            * Vec3A::from(b - a)
-                .cross(Vec3A::from(c - a))
-                .normalize_or_zero();
-        if n.y < 0. {
-            n = -n;
-        }
-        let light = 0.74 + 0.34 * n.dot(Vec3A::from(self.season.sun())).max(0.) + 0.065 * n.y;
-        let gain = light * (COLOR_SCALE / 255.);
-        let [r, g, bv] = color.map(|channel| (channel as f32 * gain + 0.5) as u32);
-        let packed = f32::from_bits(r | (g << 10) | (bv << 20));
+        // Keep unlit colors. The park shader derives its normal after placement
+        // and crown compression, while portraits shade only in raster().
+        let [r, g, bv] = color.map(|channel| (channel as f32 * (COLOR_SCALE / 255.) + 0.5) as u32);
+        let packed = f32::from_bits((r & !1) | (g << 10) | (bv << 20) | self.material as u32);
         self.vertices
             .extend([a, b, c].map(|p| [p.x, p.y, p.z, packed]));
     }
@@ -73,10 +104,39 @@ impl Mesh {
         if item.id == BENCH {
             models::bench(self);
         } else if let Some(s) = cat.get(&item.id) {
+            self.material = Material::Plant;
             models::plant(self, s, year, item.seed);
+            self.material = Material::Rigid;
         }
         self.place(start, item.center());
         start..self.vertices.len()
+    }
+
+    pub(crate) fn manual(
+        &mut self,
+        item: &Item,
+        cat: &Catalog,
+        year: f32,
+        detail: crate::landscape::Detail,
+        woodland: bool,
+    ) {
+        use crate::landscape::Detail;
+        self.close = detail == Detail::Close;
+        self.woodland = woodland && !self.close;
+        if matches!(detail, Detail::Middle | Detail::Far)
+            && let Some(s) = cat.get(&item.id)
+        {
+            models::proxy(
+                self,
+                item.center(),
+                s,
+                year,
+                item.seed,
+                detail == Detail::Middle,
+            );
+        } else {
+            self.item(item, cat, year);
+        }
     }
 
     fn people(&mut self, at: Vec3, yaw: f32) {
@@ -97,7 +157,9 @@ impl Mesh {
     pub(crate) fn generated(&mut self, plant: crate::planting::Plant, cat: &Catalog, year: f32) {
         let start = self.vertices.len();
         self.rotation = Quat::from_rotation_y(plant.yaw());
+        self.material = Material::Plant;
         models::plant(self, &cat.plants[plant.species], year, plant.seed);
+        self.material = Material::Rigid;
         self.place(start, vec3(plant.at[0], 0., plant.at[1]));
     }
 
@@ -119,21 +181,22 @@ pub(crate) struct Scratch {
     manual: Vec<Vec<Vertex>>,
     pub near: Vec<Vec<Vertex>>,
     pub far: Vec<Vec<Vertex>>,
+    pub fades: Vec<Vec<Vertex>>,
 }
 
 #[derive(Default)]
 pub struct Scene {
     pub mesh: Mesh,
+    pub(crate) grass: std::sync::Arc<Vec<[f32; 4]>>,
     pub(crate) crowns: std::sync::Arc<crate::crowns::Frame>,
     pub site: crate::planting::Site,
+    pub ground_cover: crate::park::GroundCover,
     pub sampled: bool,
     pub generated: std::sync::Arc<Vec<crate::planting::Plant>>,
     pub scope: crate::landscape::Scope,
-    pub shadow_extent: f32,
-    pub shadow_center: Vec3,
     pub ground_end: usize,
-    pub(crate) walk: crate::landscape::walk::Walk,
-    pub(crate) manual_proxy: Vec<bool>,
+    pub(crate) ground_casters: Range<usize>,
+    pub(crate) draw_list: crate::landscape::draw::DrawList,
     pub items: Vec<Range<usize>>,
     pub year: f32,
 }
@@ -209,99 +272,49 @@ impl Scene {
             cat,
             year,
             season,
-            scope,
+            &crate::landscape::Layout::new(&Default::default(), cat, scope, park),
             stand.frame(cat, year),
             &mut Scratch::default(),
         )
     }
 
-    pub fn build_reusing(
+    pub(crate) fn build_reusing(
         park: &Park,
         cat: &Catalog,
         year: f32,
         season: Season,
-        scope: crate::landscape::Scope,
+        layout: &crate::landscape::Layout,
         competition: crate::crowns::Frame,
         scratch: &mut Scratch,
     ) -> Self {
+        let scope = layout.scope;
         let mut mesh = Mesh::new(season);
         mesh.vertices = std::mem::take(&mut scratch.vertices);
         mesh.vertices.clear();
-        terrain::build(&mut mesh, park);
+        // The basic terrain bakes tiny turf triangles into the ground.
+        // With an explicit grass switch, keep those out of the mesh so
+        // toggling the blade instances leaves the ground itself unchanged.
+        let walk_detail = scope.walk && (!scope.laptop || scope.grass.is_some());
+        let ground_casters = terrain::build(&mut mesh, park, walk_detail);
         terrain::litter(&mut mesh, park, cat, year);
         let ground_end = mesh.vertices.len();
         if let Some((at, yaw)) = scope.people {
             mesh.people(at, yaw);
         }
-        let mut nearest = Vec::new();
-        let mut simplified = vec![false; park.items.len()];
         let large_walk = scope.walk && park.site.scale() > 1.;
-        if large_walk || (scope.laptop && park.items.len() > 32) {
-            // Spend most of the budget on tree silhouettes. Limit work even
-            // when the designer adds many individual beds in the same place.
-            let mut candidates: Vec<_> = park
-                .items
-                .iter()
-                .enumerate()
-                .filter_map(|(i, item)| {
-                    let species = cat.get(&item.id)?;
-                    let d = item.center().distance_squared(scope.center);
-                    Some((d, i, species.group))
-                })
-                .collect();
-            candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-            let mut remaining = if large_walk && !scope.laptop {
-                [42usize, 16, 32]
-            } else {
-                [24, 12, 24]
-            };
-            for (d, i, group) in candidates {
-                let (layer, reach) = match group {
-                    crate::catalog::Group::Tree => (0, 20.),
-                    crate::catalog::Group::Shrub => (1, 6.),
-                    crate::catalog::Group::Flower => (2, 5.),
-                };
-                let in_range = if large_walk {
-                    d < crate::landscape::walk::full_radius(scope).powi(2)
-                } else if scope.near {
-                    d <= reach * reach
-                } else {
-                    layer == 0 && scope.radius <= 64.
-                };
-                if in_range && remaining[layer] > 0 {
-                    remaining[layer] -= 1;
-                } else {
-                    simplified[i] = true;
-                }
-            }
-        }
-        if scope.near && !scope.laptop && !large_walk {
-            for (i, item) in park.items.iter().enumerate() {
-                let d = item.center().distance_squared(scope.center);
-                if d <= 81. && item.id != BENCH {
-                    nearest.push((d, i));
-                }
-            }
-            nearest.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-            let mut budget = crate::landscape::DetailBudget::default();
-            nearest.retain(|&(d, i)| {
-                cat.get(&park.items[i].id)
-                    .is_some_and(|s| budget.take(s.group, d))
-            });
-        }
         let crowns = std::sync::Arc::new(competition);
         let mut scene = Self {
             crowns: crowns.clone(),
             mesh,
+            grass: Default::default(),
             site: park.site,
+            ground_cover: park.ground_cover,
             sampled: false,
-            shadow_extent: 19.,
-            shadow_center: Vec3::ZERO,
             scope,
             generated: Default::default(),
             ground_end,
-            walk: Default::default(),
-            manual_proxy: Vec::new(),
+            ground_casters,
+            draw_list: Default::default(),
             items: vec![],
             year,
         };
@@ -311,34 +324,13 @@ impl Scene {
             let first = scene.items.len();
             scene.append_batches(&mut scratch.manual, items, 1, |mesh, i, item| {
                 let start = mesh.vertices.len();
-                mesh.woodland = large_walk;
-                mesh.close = nearest.iter().any(|&(_, j)| first + i == j);
-                if simplified[first + i]
-                    && let Some(s) = cat.get(&item.id)
-                {
-                    let dist = item.center().distance_squared(scope.center);
-                    let middle = if large_walk {
-                        crate::landscape::walk::middle_radius(scope)
-                    } else {
-                        34.
-                    };
-                    models::proxy(
-                        mesh,
-                        item.center(),
-                        s,
-                        year,
-                        item.seed,
-                        dist < middle * middle,
-                    );
-                } else {
-                    mesh.item(item, cat, year);
-                }
+                let detail = layout.manual[first + i];
+                mesh.manual(item, cat, year, detail, large_walk);
                 crowns
                     .manual(first + i)
                     .shape(&mut mesh.vertices[start..], [item.x, item.z]);
             });
         }
-        scene.manual_proxy = simplified;
         scene
     }
 
@@ -347,9 +339,45 @@ impl Scene {
         &self,
         park: &Park,
         cat: &Catalog,
+        camera: crate::camera::Camera,
+        viewport: egui::Rect,
+        cursor: egui::Pos2,
+        lod_eye: Option<crate::landscape::Eye>,
+    ) -> Option<usize> {
+        let eye = lod_eye.unwrap_or_else(|| crate::landscape::Eye::new(camera, viewport));
+        self.trace(
+            park,
+            cat,
+            camera.pick_tolerance(viewport),
+            camera.ray(viewport, cursor),
+            eye,
+        )
+        .0
+    }
+
+    /// Use the same triangle and LOD as a study click. If there is no
+    /// specimen under the pointer, focus on the ground or the horizon.
+    pub(crate) fn focus_point(&self, park: &Park, cat: &Catalog, ray: (Vec3, Vec3)) -> Vec3 {
+        let (origin, dir) = ray;
+        let (_, nearest) = self.trace(
+            park,
+            cat,
+            0.,
+            ray,
+            crate::landscape::Eye::walker(glam::vec2(origin.x, origin.z)),
+        );
+        let ground = if dir.y < 0. { -origin.y / dir.y } else { 200. };
+        origin + dir * nearest.min(ground).clamp(0., 200.)
+    }
+
+    fn trace(
+        &self,
+        park: &Park,
+        cat: &Catalog,
         tolerance: f32,
         (o, d): (Vec3, Vec3),
-    ) -> Option<usize> {
+        eye: crate::landscape::Eye,
+    ) -> (Option<usize>, f32) {
         let mut hit = None;
         let mut nearest = f32::MAX;
         let mut stem_hit = None;
@@ -388,7 +416,7 @@ impl Scene {
             {
                 continue;
             }
-            let picked = self.walk.pick_range(i, glam::vec2(o.x, o.z), range.clone());
+            let picked = self.draw_list.pick_range(i, eye, range.clone());
             for tri in self.mesh.vertices[picked].as_chunks::<3>().0 {
                 let a = position(&tri[0]);
                 let b = position(&tri[1]) - a;
@@ -415,7 +443,7 @@ impl Scene {
                 }
             }
         }
-        hit.or(stem_hit)
+        (hit.or(stem_hit), nearest)
     }
 }
 
@@ -536,11 +564,13 @@ fn raster<const N: usize>(
     } else {
         0.
     };
-    for (tri, v) in pts
+    let (sin, cos) = m.season.elevation().sin_cos();
+    let sun = vec3(-0.824 * cos, sin, 0.567 * cos);
+    for (tri, local) in pts
         .as_chunks::<3>()
         .0
         .iter()
-        .zip(m.vertices.iter().step_by(3))
+        .zip(m.vertices.as_chunks::<3>().0)
     {
         let [a, b, c] = [tri[0], tri[1], tri[2]].map(|p| {
             (p - (lo + hi) * 0.5) * scale + Vec3::splat(N as f32 * 0.5) + Vec3::Y * offset
@@ -551,6 +581,14 @@ fn raster<const N: usize>(
         if den.abs() < 1e-6 {
             continue;
         }
+        let [pa, pb, pc] = local.each_ref().map(position);
+        let mut normal = (pb - pa).cross(pc - pa).normalize_or_zero();
+        if normal.y < 0. {
+            normal = -normal;
+        }
+        let light = 0.74 + 0.34 * normal.dot(sun).max(0.) + 0.065 * normal.y;
+        let [red, green, blue] = rgb(&local[0]).map(|v| (v as f32 * light).round() as u8);
+        let color = egui::Color32::from_rgb(red, green, blue);
         for y in min.y..=max.y {
             for x in min.x..=max.x {
                 let p = vec3(x as f32 + 0.5, y as f32 + 0.5, 0.) - a;
@@ -560,8 +598,7 @@ fn raster<const N: usize>(
                 let idx = y as usize * N + x as usize;
                 if u >= 0. && w >= 0. && u + w <= 1. && z > depth[idx] {
                     depth[idx] = z;
-                    let [r, g, b] = rgb(v);
-                    image.pixels[idx] = egui::Color32::from_rgb(r, g, b);
+                    image.pixels[idx] = color;
                 }
             }
         }
@@ -572,6 +609,48 @@ fn raster<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vegetation_tag_preserves_color_and_skips_rigid_objects() {
+        let mut mesh = Mesh::default();
+        for material in [Material::Rigid, Material::Plant, Material::Crown] {
+            mesh.material = material;
+            for byte in 0..=255 {
+                mesh.tri(Vec3::ZERO, Vec3::X, Vec3::Y, [byte; 3]);
+                let vertex = mesh.vertices.last().unwrap();
+                assert_eq!(rgb(vertex), [byte; 3]);
+                assert_eq!(vertex[3].to_bits() & 0x80000001, material as u32);
+            }
+        }
+        assert!(mesh.vertices.iter().all(|v| v[3].is_finite()));
+
+        let catalog = Catalog::embedded();
+        let mut park = Park::empty();
+        park.add("quillay", 1., 0., 0.);
+        park.add(BENCH, -1., 1., 0.);
+        let scope = crate::landscape::Scope {
+            people: Some((Vec3::ZERO, 0.)),
+            ..Default::default()
+        };
+        let scene = Scene::build(&park, &catalog, 6., Season::Spring, scope);
+        for (i, v) in scene.mesh.vertices.iter().enumerate() {
+            assert_eq!(v[3].is_sign_negative(), scene.items[0].contains(&i));
+        }
+    }
+
+    #[test]
+    fn lighting_presets_track_season_and_direction() {
+        for season in Season::ALL {
+            let morning = Daylight::Morning.sun(season);
+            let day = Daylight::Day.sun(season);
+            let golden = Daylight::Golden.sun(season);
+            assert!(morning.x > 0. && golden.x < 0.);
+            assert!(day.y > morning.y && morning.y > golden.y && golden.y > 0.);
+            for sun in [morning, day, golden] {
+                assert!((sun.length() - 1.).abs() < 0.001);
+            }
+        }
+    }
 
     #[test]
     fn picking_ranges_follow_vertex_order_across_batches() {

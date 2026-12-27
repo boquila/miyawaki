@@ -1,4 +1,4 @@
-use super::library::{fitted_name, name_rank, search_key};
+use super::library::{fitted_name, name_rank, search_key, species_rank};
 use super::*;
 
 #[derive(Default)]
@@ -30,7 +30,7 @@ impl Picker {
             }
             let rank = if query.is_empty() {
                 0
-            } else if let Some(rank) = name_rank(&query, &s.name, &s.scientific, &s.id) {
+            } else if let Some(rank) = species_rank(&query, s) {
                 rank
             } else {
                 continue;
@@ -105,7 +105,7 @@ impl Gui {
             search.shrink2(vec2(29., 5.)),
             TextEdit::singleline(&mut picker.query)
                 .id(search_id)
-                .hint_text("Name or scientific name")
+                .hint_text("Name or habitat")
                 .font(FontId::proportional(13.))
                 .frame(Frame::NONE),
         );
@@ -225,6 +225,9 @@ impl Gui {
                 );
                 if resp.clicked() {
                     choice = Some(i);
+                }
+                if !s.habitat.is_empty() {
+                    resp.on_hover_text(&s.habitat);
                 }
             }
         });

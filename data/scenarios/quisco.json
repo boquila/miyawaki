@@ -1,0 +1,50 @@
+{
+  "name": "Mirador del Quisco",
+  "ground_cover": "Dry",
+  "site": {"width": 36.0, "depth": 28.0},
+  "year": 15.0,
+  "season": "Spring",
+  "view": {"yaw": -0.46, "tilt": 0.79, "daylight": "Morning", "people": false},
+  "surfaces": [
+    {"kind": "Gravel", "points": [[-5.0, 14.0], [-2.7, 11.0], [0.0, 7.2], [1.7, 4.1], [1.8, 1.4], [0.2, -1.5], [-2.8, -4.7], [-4.3, -8.0], [-1.6, -11.2], [4.1, -14.0]], "width": 1.85, "closed": false, "smooth": true},
+    {"kind": "Gravel", "points": [[0.2, -1.5], [5.1, -2.6], [9.4, -5.7], [9.9, -9.1], [6.8, -11.8], [2.4, -13.1]], "width": 1.5, "closed": false, "smooth": true}
+  ],
+  "items": [
+    {"id": "bench", "x": 11.3, "z": -6.7, "yaw": 0.92, "seed": 902},
+    {"id": "bench", "x": -5.7, "z": -7.3, "yaw": -1.54, "seed": 903},
+    {"id": "quisco", "x": -1.1, "z": 4.7, "yaw": 2.6, "seed": 617},
+    {"id": "quisco", "x": -2.2, "z": 3.9, "yaw": 1.52, "seed": 83348},
+    {"id": "quisco", "x": 3.9, "z": 5.2, "yaw": 3.4, "seed": 9144},
+    {"id": "quisco", "x": 4.1, "z": 1.7, "yaw": 2.97, "seed": 2186},
+    {"id": "quisco", "x": 5.3, "z": 0.1, "yaw": 5.64, "seed": 28175},
+    {"id": "sandillon", "x": 2.7, "z": 6.0, "yaw": 5.4, "seed": 1845},
+    {"id": "sandillon", "x": 3.3, "z": 5.9, "yaw": 3.7, "seed": 1076},
+    {"id": "sandillon", "x": -0.9, "z": 5.8, "yaw": 0.1, "seed": 753},
+    {"id": "chagualillo", "x": -0.6, "z": 2.3, "yaw": 3.9, "seed": 31171},
+    {"id": "chagualillo", "x": 3.6, "z": 3.3, "yaw": 5.2, "seed": 38571},
+    {"id": "chagualillo", "x": 5.6, "z": -0.9, "yaw": 4.3, "seed": 41611},
+    {"id": "colliguay", "x": -2.4, "z": 1.8, "yaw": 1.2, "seed": 61327},
+    {"id": "colliguay", "x": 7.6, "z": 5.8, "yaw": 2.1, "seed": 61328},
+    {"id": "quillay", "x": -3.2, "z": 0.4, "yaw": 2.57, "seed": 45162},
+    {"id": "quillay", "x": 8.6, "z": -8.8, "yaw": 0.4, "seed": 41436}
+  ],
+  "patches": [
+    {
+      "points": [[-18, -14], [18, -14], [18, 14], [-18, 14]],
+      "seed": 17351,
+      "recipe": {"name": "Central rocky slope", "density": 0.08, "cluster_m": 3.2,
+        "mix": [["quillay", 11], ["litre", 9], ["colliguay", 46], ["quisco", 34]]}
+    },
+    {
+      "points": [[-4.1, 0.4], [6, -2.4], [7, 3.1], [4.8, 7.3], [0, 9.2], [-3, 5]],
+      "seed": 110,
+      "recipe": {"name": "Clearing", "density": 0.0, "cluster_m": 0.0, "mix": []}
+    },
+    {
+      "points": [[-14, -8.5], [-7.3, -9.9], [-4.8, -5.2], [-8, -1.5], [-15.4, -3.2]],
+      "seed": 611,
+      "recipe": {"name": "Cactus outcrop", "density": 0.33, "cluster_m": 1.5,
+        "mix": [["quisco", 19], ["sandillon", 31], ["chagualillo", 35], ["colliguay", 15]]}
+    }
+  ]
+}

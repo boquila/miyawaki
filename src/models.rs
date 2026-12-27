@@ -60,7 +60,7 @@ pub fn seasonal_colors(s: &Species, season: Season) -> ([u8; 3], [u8; 3]) {
             let c = s.autumn.unwrap_or([202, 92, 35]);
             (mix(c, [131, 47, 26], 0.21), mix(c, [255, 194, 61], 0.37))
         }
-        Season::Autumn if s.group == Group::Flower => {
+        Season::Autumn if s.group == Group::Flower && s.form != Form::Fern => {
             (mix(a, [184, 137, 60], 0.34), mix(b, [209, 155, 66], 0.25))
         }
         Season::Autumn => (mix(a, [142, 117, 43], 0.12), b),
@@ -128,6 +128,15 @@ pub fn display(m: &mut Mesh, original: &Species, year: f32, seed: u32, wood_only
         Form::Shrub => ground::shrub(m, species, h, r, year, &mut random, leaves, bloom),
         Form::Flower => ground::flower(m, species, h, r, year, &mut random, leaves, bloom),
         Form::Grass => ground::grass(m, species, h, r, year, &mut random, leaves, bloom),
+        Form::Fern => ground::ferns::draw(m, species, h, r, year, &mut random, leaves),
+        Form::Cactus => ground::cacti::draw(
+            m,
+            species,
+            glam::Vec3::ZERO,
+            year,
+            seed,
+            ground::cacti::Detail::Full,
+        ),
     }
 }
 

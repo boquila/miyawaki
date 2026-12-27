@@ -1,0 +1,11 @@
+{
+  "growth": {
+    "leaf_length_cm": 2.1,
+    "leaf_width_cm": 1.5
+  },
+  "height_m": [0.26, 0.46, 0.743, 1.05, 1.342, 1.629, 1.89, 2.119, 2.33, 2.533, 2.74],
+  "spread_m": [0.21, 0.4, 0.647, 0.91, 1.161, 1.409, 1.64, 1.851, 2.05, 2.244, 2.44],
+  "first_bloom_year": 4,
+  "first_fruit_year": 4,
+  "growth_source": "Estimated thicket-forming plant. The tree flora describes a 7 m upper limit and notes that tree-sized examples are infrequent."
+}

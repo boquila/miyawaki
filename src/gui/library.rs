@@ -40,6 +40,21 @@ pub(super) fn name_rank(query: &str, name: &str, scientific: &str, id: &str) -> 
         .min()
 }
 
+// Habitat hits follow all name matches so an exact name still wins in
+// the library, the change-plant picker and patch recipes.
+pub(super) fn species_rank(query: &str, s: &Species) -> Option<u8> {
+    use crate::catalog::Form;
+    // Both forms share a library tab with other plants. Search for them
+    // directly in either language, including the patch and swap pickers.
+    let form = matches!(
+        (s.form, query),
+        (Form::Fern, "fern" | "ferns" | "helecho" | "helechos")
+            | (Form::Cactus, "cactus" | "cacti" | "cactacea" | "cactaceas")
+    );
+    name_rank(query, &s.name, &s.scientific, &s.id)
+        .or_else(|| (form || search_key(&s.habitat).contains(query)).then_some(3))
+}
+
 // Indices remain valid through season, age and care edits. Rebuilding the
 // portraits on catalog reload also clears this cache.
 #[derive(Default)]
@@ -81,26 +96,35 @@ impl Search {
                 if tab == Some(s.group) || (comparing && tab.is_none()) {
                     self.matches.push((0, i));
                 }
-            } else if let Some(rank) = name_rank(&query, &s.name, &s.scientific, &s.id) {
+                continue;
+            }
+            // A mix title such as "dry valley" can also occur in habitat
+            // notes for unrelated species. Put its members after names.
+            let rank = species_rank(&query, s);
+            if let Some(rank @ 0..=2) = rank {
                 self.matches.push((rank, i));
             } else if mixes
                 .iter()
                 .any(|mix| mix.mix.iter().any(|(id, _)| id == &s.id))
-                || search_key(&format!(
-                    "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {} {}",
-                    s.group,
-                    s.form,
-                    s.habit,
-                    s.bloom,
-                    s.leaf_shape,
-                    s.phyllotaxis,
-                    s.inflorescence,
-                    s.signature,
-                    s.rasgos_pollination.as_deref().unwrap_or("")
-                ))
-                .contains(&query)
             {
                 self.matches.push((3, i));
+            } else if rank.is_some() {
+                self.matches.push((4, i));
+            } else if search_key(&format!(
+                "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {} {}",
+                s.group,
+                s.form,
+                s.habit,
+                s.bloom,
+                s.leaf_shape,
+                s.phyllotaxis,
+                s.inflorescence,
+                s.signature,
+                s.rasgos_pollination.as_deref().unwrap_or("")
+            ))
+            .contains(&query)
+            {
+                self.matches.push((5, i));
             }
         }
         // The bench follows the last plant, outside the catalog.
@@ -203,7 +227,7 @@ impl Gui {
             search.shrink2(vec2(32., 6.)),
             TextEdit::singleline(&mut self.search)
                 .id(Id::unique("library_search"))
-                .hint_text("Name, trait, season or mix")
+                .hint_text("Name, habitat, trait or mix")
                 .frame(Frame::NONE)
                 .desired_width(w - 64.)
                 .font(FontId::proportional(14.)),
@@ -248,7 +272,9 @@ impl Gui {
                     self.tab = group;
                 }
                 if group == Some(Group::Flower) {
-                    response.clone().on_hover_text("Flowers and grasses");
+                    response.clone().on_hover_text("Flowers, grasses and ferns");
+                } else if group == Some(Group::Shrub) {
+                    response.clone().on_hover_text("Shrubs and cacti");
                 }
                 let active = self.tab == group;
                 center(
@@ -434,6 +460,9 @@ impl Gui {
                     ui.strong(format!("{name}  ·  {scientific}"));
                     if let Some(s) = species {
                         ui.label(&s.signature);
+                        if !s.habitat.is_empty() {
+                            ui.label(&s.habitat);
+                        }
                         ui.label(format!(
                             "{:?}   ·   {}",
                             self.season,
@@ -528,6 +557,40 @@ impl Gui {
             }
         }
     }
+}
+
+#[test]
+fn habitat_search_accepts_ascii_and_keeps_species_names_first() {
+    let catalog = Catalog::embedded();
+    let mut fern = catalog.get("ampe").unwrap().clone();
+    fern.habitat = "Moist forests near Aysén".into();
+    assert_eq!(species_rank("aysen", &fern), Some(3));
+    assert_eq!(species_rank("ampe", &fern), Some(0));
+    assert_eq!(species_rank("lophosoria", &fern), Some(1));
+    assert_eq!(species_rank("desert", &fern), None);
+    for (query, expected) in [
+        ("helechos", "ampe"),
+        ("ferns", "costilla-de-vaca"),
+        ("cacti", "sandillon"),
+        ("cactáceas", "quisco"),
+    ] {
+        let hits: Vec<_> = catalog
+            .plants
+            .iter()
+            .filter(|s| species_rank(&search_key(query), s).is_some())
+            .map(|s| s.id.as_str())
+            .collect();
+        assert!(hits.contains(&expected) && hits.len() >= 5);
+    }
+    let mut search = Search::default();
+    let planner = planner::Planner::new(&catalog, None, &mut None);
+    search.sync(&catalog, &planner, "valdivian", Some(Group::Flower), false);
+    assert!(
+        search
+            .matches
+            .iter()
+            .any(|&(_, i)| catalog.plants[i].id == "tineo")
+    );
 }
 
 #[test]

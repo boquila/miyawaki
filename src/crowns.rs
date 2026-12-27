@@ -7,7 +7,7 @@ use crate::{
     planting::{Plan, Plant, Site},
 };
 use glam::{Vec2, Vec4, vec2};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 const CELL: f32 = 3.;
 
@@ -33,6 +33,8 @@ pub(crate) struct Stand {
     cols: usize,
     cells: Vec<Vec<Stem>>,
     manual: Vec<Option<Stem>>,
+    present: Vec<bool>,
+    previous: Mutex<Weak<Solved>>,
 }
 impl Stand {
     pub fn new(park: &Park, plan: &Plan, cat: &Catalog) -> Self {
@@ -44,6 +46,8 @@ impl Stand {
             cols,
             cells: vec![Vec::new(); cols * rows],
             manual: Vec::with_capacity(park.items.len()),
+            present: vec![false; cat.plants.len()],
+            previous: Mutex::default(),
         };
         for (i, item) in park.items.iter().enumerate() {
             let tree = cat
@@ -76,20 +80,25 @@ impl Stand {
     }
     fn insert(&mut self, stem: Stem) {
         let (x, y) = self.cell(stem.at);
+        self.present[stem.species] = true;
         self.cells[y * self.cols + x].push(stem);
     }
     pub fn frame(self: &Arc<Self>, cat: &Catalog, year: f32) -> Frame {
         let mut max_radius = 0_f32;
-        let sizes = cat
+        let sizes: Vec<_> = cat
             .plants
             .iter()
-            .map(|s| {
+            .enumerate()
+            .map(|(i, s)| {
                 if s.group != Group::Tree {
                     return Size::default();
                 }
                 let (height, width) = s.size(year);
                 let radius = width * 0.5;
-                max_radius = max_radius.max(radius);
+                // Only trees growing in this park can extend a neighbour search.
+                if self.present[i] {
+                    max_radius = max_radius.max(radius);
+                }
                 Size {
                     height,
                     radius,
@@ -97,26 +106,61 @@ impl Stand {
                 }
             })
             .collect();
+        // The stand fixes stem positions. A care change can alter height or
+        // spread at the same age, so check the actual inputs to solve as well.
+        // Season affects the drawn foliage but never the competition planes.
+        let mut previous = self.previous.lock().unwrap();
+        let solved = if let Some(old) = previous
+            .upgrade()
+            .filter(|o| o.year == year && o.sizes == sizes)
+        {
+            // A second view at the same age is the first opportunity for
+            // reuse. Growth ticks need no table and keep no old solutions.
+            old.cells
+                .get_or_init(|| (0..self.cells.len()).map(|_| OnceLock::new()).collect());
+            old
+        } else {
+            let fresh = Arc::new(Solved {
+                year,
+                sizes,
+                cells: OnceLock::new(),
+            });
+            *previous = Arc::downgrade(&fresh);
+            fresh
+        };
         Frame {
             stand: Some(self.clone()),
-            sizes,
+            solved,
             max_radius,
         }
     }
 }
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, PartialEq)]
 struct Size {
     height: f32,
     radius: f32,
     base: f32,
 }
+type Cell = OnceLock<Box<[OnceLock<Crown>]>>;
+
+#[derive(Default)]
+struct Solved {
+    year: f32,
+    sizes: Vec<Size>,
+    cells: OnceLock<Vec<Cell>>,
+}
+
 #[derive(Default)]
 pub(crate) struct Frame {
     stand: Option<Arc<Stand>>,
-    sizes: Vec<Size>,
+    solved: Arc<Solved>,
     max_radius: f32,
 }
 impl Frame {
+    pub fn uses_stand(&self, stand: &Arc<Stand>) -> bool {
+        self.stand.as_ref().is_some_and(|s| Arc::ptr_eq(s, stand))
+    }
+
     pub fn manual(&self, index: usize) -> Crown {
         self.stand
             .as_ref()
@@ -126,16 +170,40 @@ impl Frame {
             .map_or_else(Crown::default, |stem| self.solve(stem))
     }
     pub fn generated(&self, plant: Plant) -> Crown {
-        if self.sizes.get(plant.species).is_some_and(|s| s.radius > 0.) {
-            self.solve(Stem::generated(plant))
-        } else {
-            Crown::default()
+        if self
+            .solved
+            .sizes
+            .get(plant.species)
+            .is_none_or(|s| s.radius <= 0.)
+        {
+            return Crown::default();
         }
+        let tree = Stem::generated(plant);
+        let Some(cells) = self.solved.cells.get() else {
+            return self.solve(tree);
+        };
+        let stand = self.stand.as_ref().unwrap();
+        let (x, y) = stand.cell(tree.at);
+        let i = y * stand.cols + x;
+        let stems = &stand.cells[i];
+        // Allocate only visited cells. Bound all cached planes together
+        // even at the four-million-stem planning limit. Extra stems use
+        // the ordinary solver, as do edits outside this immutable stand.
+        let limit =
+            (64 * 1024 * 1024 / size_of::<OnceLock<Crown>>() / cells.len()).min(stems.len());
+        let Some(index) = stems[..limit]
+            .iter()
+            .position(|t| t.key == tree.key && t.at == tree.at && t.species == tree.species)
+        else {
+            return self.solve(tree);
+        };
+        let solved = cells[i].get_or_init(|| (0..limit).map(|_| OnceLock::new()).collect());
+        *solved[index].get_or_init(|| self.solve(tree))
     }
 
     fn solve(&self, tree: Stem) -> Crown {
         let stand = self.stand.as_ref().unwrap();
-        let size = self.sizes[tree.species];
+        let size = self.solved.sizes[tree.species];
         let reach = Vec2::splat(size.radius + self.max_radius);
         let (x0, y0) = stand.cell(tree.at - reach);
         let (x1, y1) = stand.cell(tree.at + reach);
@@ -149,7 +217,7 @@ impl Frame {
             let offset = row * stand.cols;
             for cell in &stand.cells[offset + x0..=offset + x1] {
                 for other in cell {
-                    let neighbor = self.sizes[other.species];
+                    let neighbor = self.solved.sizes[other.species];
                     let delta = other.at - tree.at;
                     let sq = delta.length_squared();
                     let reach = size.radius + neighbor.radius;
@@ -315,6 +383,57 @@ mod tests {
         park.items.pop();
         let alone = Arc::new(Stand::new(&park, &Plan::default(), &c));
         assert_eq!(alone.frame(&c, 20.).manual(0).mean_width(h, d), d);
+    }
+
+    #[test]
+    fn only_unchanged_stands_and_growth_inputs_share_crowns() {
+        let mut c = Catalog::embedded();
+        let mut park = Park::empty();
+        park.add("quillay", 0., 0., 0.);
+        let species = c.plants.iter().position(|s| s.id == "quillay").unwrap();
+        let tree = Plant {
+            at: [2., 0.],
+            species,
+            patch: 0,
+            seed: 1,
+        };
+        let mut plan = Plan::default();
+        plan.plants = Arc::new(vec![tree]);
+        let stand = Arc::new(Stand::new(&park, &plan, &c));
+        let first = stand.frame(&c, 20.);
+        let (h, d) = c.plants[species].size(20.);
+        let width = first.generated(tree).mean_width(h, d);
+        assert!(width < d);
+        assert!(first.solved.cells.get().is_none());
+        let next = stand.frame(&c, 20.);
+        assert!(Arc::ptr_eq(&first.solved, &next.solved));
+        assert_eq!(next.generated(tree).mean_width(h, d), width);
+        assert_eq!(first.generated(tree).mean_width(h, d), width);
+        let cells = next.solved.cells.get().unwrap();
+        assert_eq!(cells.iter().filter(|cell| cell.get().is_some()).count(), 1);
+        let moved = Plant {
+            at: [2.4, 0.],
+            ..tree
+        };
+        assert_eq!(
+            next.generated(moved).mean_width(h, d),
+            next.solve(Stem::generated(moved)).mean_width(h, d)
+        );
+
+        let young = stand.frame(&c, 2.);
+        assert!(!Arc::ptr_eq(&first.solved, &young.solved));
+        assert!(!young.generated(tree).crowded());
+        let grown = stand.frame(&c, 20.);
+        c.plants[species].spread_m[20] = 0.5;
+        let cared = stand.frame(&c, 20.);
+        assert!(!Arc::ptr_eq(&grown.solved, &cared.solved));
+        assert!(!cared.generated(tree).crowded());
+        assert_eq!(first.generated(tree).mean_width(h, d), width);
+
+        c.plants[species].spread_m[20] = d;
+        park.items.clear();
+        let edited = Arc::new(Stand::new(&park, &plan, &c)).frame(&c, 20.);
+        assert!(!edited.generated(tree).crowded());
     }
 
     #[test]

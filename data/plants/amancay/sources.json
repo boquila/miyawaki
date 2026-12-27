@@ -1,10 +1,17 @@
 {
   "references": {
+    "philippi": "https://fundacionphilippi.cl/catalogo/alstroemeria-aurea/",
     "botany": "https://gefhumedales.mma.gob.cl/wp-content/uploads/2022/06/GUIA_FLORA_COSTERA_23-06-2022.pdf#page=94",
     "portrait": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=39",
     "genus": "https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf#page=13"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "philippi",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",

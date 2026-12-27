@@ -1,10 +1,17 @@
 {
   "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=110",
     "botany": "https://www.herbariodigital.cl/catalog/details/5120/",
     "roof": "https://finarq.ucentral.cl/wp-content/uploads/2025/12/manual_techos_verdes_.pdf#page=46",
     "flora": "https://www.scielo.cl/pdf/gbot/v64n2/art01.pdf#page=34"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "chile",
+      "notes": "Use the continental range and elevation from the Chilean catalogue. The flora of Juan Fernández describes the island population as introduced."
+    },
     {
       "fields": ["bark", "leaf_scale", "crown_density", "foliage", "accent", "flower_scale"],
       "basis": "illustrative",

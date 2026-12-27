@@ -348,9 +348,6 @@ impl Shape {
             let timber = self.kind == Kind::Timber;
             let unit = if timber { 0.18 } else { 0.85 };
             let count = (a.distance(b) / unit).round().clamp(1., 128.) as usize;
-            if timber {
-                strip(0., 1., -inner, inner, level - 0.007, [112, 83, 60]);
-            }
             for j in 0..count {
                 let t = j as f32 / count as f32;
                 let end = (j + 1) as f32 / count as f32;
@@ -362,7 +359,9 @@ impl Shape {
                         [207, 157, 107],
                         [188, 138, 88],
                     ][plank % 5];
-                    strip(t, end - 0.05 / count as f32, -inner, inner, level, color);
+                    // The shader filters the narrow gap between planks.
+                    // Geometric slits break into dashes without MSAA.
+                    strip(t, end, -inner, inner, level, color);
                 } else {
                     let color = match plank % 14 {
                         0 => [203, 177, 137],

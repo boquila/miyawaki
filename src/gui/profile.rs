@@ -11,6 +11,7 @@ pub(super) fn enabled() -> bool {
 }
 
 pub(super) struct Profile {
+    pub(super) synchronous: bool,
     output: Option<io::BufWriter<std::fs::File>>,
     frames: usize,
     pending: Option<Sample>,
@@ -23,6 +24,7 @@ struct Sample {
     interval: f64,
     ui: f64,
     draw: f64,
+    gpu_ms: Option<f64>,
     year: f32,
     vertices: usize,
     submitted: usize,
@@ -31,6 +33,12 @@ struct Sample {
 }
 
 impl Profile {
+    // Exercise the same wind shader as a live walk without depending on the
+    // foreground application's load or on the window manager's frame pacing.
+    pub(super) fn wind_seconds(&self) -> f32 {
+        (self.frames + 1) as f32 / 60.
+    }
+
     pub fn start() -> Option<Self> {
         let path = std::env::var_os("MIYAWAKI_PROFILE")?;
         // Never fall back to opening a user's saved design on a file error.
@@ -39,7 +47,9 @@ impl Profile {
             .ok();
         let route = std::env::var("MIYAWAKI_TRAVERSE").ok();
         let traverse = route.is_some();
+        let synchronous = std::env::var_os("MIYAWAKI_SYNC_GL").is_some();
         Some(Self {
+            synchronous,
             traverse,
             output,
             frames: 0,
@@ -48,7 +58,7 @@ impl Profile {
                 120
             } else if traverse {
                 480
-            } else if std::env::var_os("MIYAWAKI_SYNC_GL").is_some() {
+            } else if synchronous {
                 40
             } else {
                 120
@@ -61,7 +71,7 @@ impl Profile {
         let mut f = io::BufWriter::new(std::fs::File::create_new(path)?);
         writeln!(
             f,
-            "phase,interval_ms,ui_ms,park_ms,year,vertices,changed,submitted,first_gl_error"
+            "phase,interval_ms,ui_ms,park_ms,year,vertices,changed,submitted,first_gl_error,gpu_ms"
         )?;
         f.flush()?;
         Ok(f)
@@ -78,7 +88,7 @@ impl Profile {
         let phase = if i < self.length { "camera" } else { "growth" };
         writeln!(
             f,
-            "{phase},{:.4},{:.4},{:.4},{:.4},{},{},{},{}",
+            "{phase},{:.4},{:.4},{:.4},{:.4},{},{},{},{},{}",
             s.interval,
             s.ui,
             s.draw,
@@ -86,7 +96,8 @@ impl Profile {
             s.vertices,
             u8::from(s.changed),
             s.submitted,
-            s.gl_error.map(|code| code.to_string()).unwrap_or_default()
+            s.gl_error.map(|code| code.to_string()).unwrap_or_default(),
+            s.gpu_ms.map(|ms| format!("{ms:.5}")).unwrap_or_default()
         )?;
         // Leave a partial route if the driver or the app stops responding.
         if self.traverse && self.frames.is_multiple_of(10) {
@@ -102,7 +113,7 @@ impl Gui {
         let k = p.frames;
         let length = p.length;
         if let Some(mut last) = p.pending.take() {
-            (last.draw, last.submitted, last.gl_error) = self.renderer.profile_stats();
+            (last.draw, last.submitted, last.gl_error, last.gpu_ms) = self.renderer.profile_stats();
             last.interval = start.duration_since(p.previous).as_secs_f64() * 1000.;
             if let Err(e) = p.record(last) {
                 eprintln!("Could not write profile: {e}");
@@ -141,6 +152,7 @@ impl Gui {
             interval: 0.,
             ui: start.elapsed().as_secs_f64() * 1000.,
             draw: 0.,
+            gpu_ms: None,
             year: self.scene.year,
             submitted: 0,
             gl_error: None,

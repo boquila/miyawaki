@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 70,
+    "leaf_width_cm": 1.5
+  },
+  "height_m": [0.16, 0.22, 0.272, 0.316, 0.353, 0.386, 0.41, 0.426, 0.438, 0.449, 0.461],
+  "spread_m": [0.27, 0.418, 0.565, 0.694, 0.797, 0.886, 0.954, 1.002, 1.04, 1.075, 1.112],
+  "first_bloom_year": 4,
+  "growth_source": "A maturing clump estimated from a 50 cm upper height and leaves to 70 cm. Plant spread varies with the arch of the blades."
+}

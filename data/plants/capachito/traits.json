@@ -5,6 +5,7 @@
   "group": "Flower",
   "form": "Flower",
   "order": 58,
+  "habitat": "Sandy, stony ground in the Patagonian steppe",
   "signature": "A swollen orange pouch with a broad white ledge",
   "habit": "Perennial",
   "bark": [85, 122, 50],

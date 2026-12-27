@@ -1,0 +1,59 @@
+{
+  "name": "Sendero del Tineo",
+  "ground_cover": "Woodland",
+  "site": {"width": 42.0, "depth": 34.0},
+  "year": 14.0,
+  "season": "Spring",
+  "view": {"yaw": 0.38, "tilt": 0.83, "daylight": "Golden", "people": false},
+  "surfaces": [
+    {"kind": "Water", "points": [[-12.0, -7.0], [-9.0, -10.0], [-4.6, -9.0], [-3.8, -5.0], [-0.5, -2.0], [1.0, 0.4], [-1.0, 3.2], [-3.4, 3.1], [-7.8, 5.8], [-11.2, 4.2], [-10.2, -0.5]], "width": 2.0, "closed": true, "smooth": true},
+    {"kind": "Timber", "points": [[4.8, 17.0], [3.7, 11.6], [0.1, 7.3], [-2.7, 4.6], [-3.4, 1.5], [-2.6, -1.6], [-0.9, -5.2], [-1.9, -10.0], [-5.7, -13.6], [-7.0, -17.0]], "width": 2.05, "closed": false, "smooth": true},
+    {"kind": "Gravel", "points": [[0.1, 7.3], [4.1, 6.1], [9.4, 4.7], [13.5, 0.6], [11.3, -5.5], [6.8, -8.3], [1.0, -8.5], [-1.9, -10.0]], "width": 1.6, "closed": false, "smooth": true}
+  ],
+  "items": [
+    {"id": "bench", "x": -4.8, "z": 6.2, "yaw": 3.45, "seed": 49171},
+    {"id": "bench", "x": 10.6, "z": 5.5, "yaw": -2.6, "seed": 49172},
+    {"id": "tineo", "x": -2.5, "z": 8.3, "yaw": 1.7, "seed": 23085},
+    {"id": "tepa", "x": 3.3, "z": 3.3, "yaw": 4.5, "seed": 23087},
+    {"id": "arrayan", "x": -6.6, "z": 7.0, "yaw": 4.0, "seed": 24001},
+    {"id": "tiaca", "x": 1.5, "z": -4.2, "yaw": 1.27, "seed": 24002},
+    {"id": "manio-macho", "x": -13.6, "z": 1.8, "yaw": 2.3, "seed": 24003},
+    {"id": "luma", "x": -6.1, "z": -10.8, "yaw": 2.78, "seed": 24004},
+    {"id": "olivillo", "x": 8.2, "z": 1.4, "yaw": 3.48, "seed": 24005},
+    {"id": "ampe", "x": -2.8, "z": 6.7, "yaw": 2.4, "seed": 54123},
+    {"id": "ampe", "x": 1.5, "z": 4.1, "yaw": 0.43, "seed": 54124},
+    {"id": "costilla-de-vaca", "x": -0.4, "z": 5.0, "yaw": 2.02, "seed": 54201},
+    {"id": "costilla-de-vaca", "x": 0.6, "z": 4.6, "yaw": 0.6, "seed": 54202},
+    {"id": "chilco", "x": -1.4, "z": 8.0, "yaw": 1.03, "seed": 55331},
+    {"id": "chilco", "x": -5.1, "z": 5.0, "yaw": 4.74, "seed": 55332},
+    {"id": "nalca", "x": -10.8, "z": 0.4, "yaw": 2.2, "seed": 55333},
+    {"id": "junquillo", "x": -4.8, "z": 4.5, "yaw": 0.8, "seed": 55334},
+    {"id": "junquillo", "x": -4.5, "z": 4.3, "yaw": 0.2, "seed": 55335}
+  ],
+  "patches": [
+    {
+      "points": [[-21, -17], [21, -17], [21, 17], [-21, 17]],
+      "seed": 3812,
+      "recipe": {"name": "Valdivian canopy", "density": 0.14, "cluster_m": 3.0,
+        "mix": [["tineo", 16], ["tepa", 16], ["olivillo", 13], ["ulmo", 13], ["manio-hembra", 11], ["tiaca", 10], ["luma", 8], ["meli", 7], ["avellano", 6]]}
+    },
+    {
+      "points": [[-16, -8], [-6, -12], [-2, -9], [3, -3], [4, 3], [0, 6], [-9, 8], [-15, 5]],
+      "seed": 6493,
+      "recipe": {"name": "Pond fringe", "density": 0.62, "cluster_m": 1.55,
+        "mix": [["tepu", 7], ["arrayan", 6], ["canelo", 6], ["chilco", 13], ["costilla-de-vaca", 24], ["nalca", 10], ["junquillo", 34]]}
+    },
+    {
+      "points": [[3.5, -7.9], [10, -6.5], [15.2, -1.2], [12.4, 6], [4.3, 5.7], [1.8, 1.5]],
+      "seed": 734,
+      "recipe": {"name": "Fern garden", "density": 0.61, "cluster_m": 1.5,
+        "mix": [["fuinque", 10], ["manio-macho", 5], ["luma", 7], ["chilco", 9], ["ampe", 14], ["costilla-de-vaca", 25], ["palito-negro", 30]]}
+    },
+    {
+      "points": [[-7.5, 7.8], [0.3, 5.8], [7, 6], [10, 12], [4, 15], [-3.3, 12.5]],
+      "seed": 53191,
+      "recipe": {"name": "Boardwalk approach", "density": 0.54, "cluster_m": 1.2,
+        "mix": [["tiaca", 7], ["meli", 7], ["arrayan", 7], ["chilco", 16], ["ampe", 13], ["costilla-de-vaca", 17], ["palito-negro", 33]]}
+    }
+  ]
+}

@@ -30,12 +30,16 @@ impl Tree<'_> {
             .y
             .min((self.h * 0.978 - center.y).max(self.h * 0.012));
         let width = (self.r * 1.013 - center.with_y(0.).length()).max(self.r * 0.045);
-        let size = radius.with_y(limited).min(V::new(width, limited, width)) * fullness.sqrt();
+        let twig_extent = radius.with_y(limited).min(V::new(width, limited, width));
+        let size = twig_extent * fullness.sqrt();
         // Preserve the seeded leader and every scaffold branch in a walking
         // stand. Represent a spray with a folded outer fan and a leafy core.
         if m.woodland {
             if fullness > 0. {
+                let material = m.material;
+                m.material = crate::mesh::Material::Crown;
                 crown::<4>(m, &mut rng, center, size * 0.70, color);
+                m.material = material;
                 for i in 0..6 {
                     let dir = radial(angle + i as f32 * super::GOLDEN_ANGLE);
                     let tip = center + (dir * 0.88 + V::Y * rng.range(-0.74, 0.82)) * size;
@@ -161,7 +165,11 @@ impl Tree<'_> {
             && t > 0.04
         {
             let d = radial(angle);
-            let origin = center + size * (d - V::Y * 0.28) + d * length * 0.64;
+            // A fruiting twig keeps its length even when the leaves drop.
+            // A heavy fruit hangs closer to the branch, keeping even the
+            // large drupes of queule inside the measured crown envelope.
+            let overhang = length * 0.64 / fruit.scale.max(1.).powi(2);
+            let origin = center + twig_extent * (d - V::Y * 0.28) + d * overhang;
             let scale = self.r.min(self.h * 0.46).min(1.05)
                 * 0.036
                 * fruit.scale
@@ -345,6 +353,23 @@ impl Tree<'_> {
         };
         let v = axis.cross(u);
         let ray = |a: f32| u * a.cos() + v * a.sin();
+        if s.petals == Some(0) && s.inflorescence == Inflorescence::Pendant {
+            // Male willow catkin. Dust the hanging axis with stamens, with
+            // no petals between the stamens and their subtending bracts.
+            let end = tip + axis * size * 4.6;
+            limb(m, tip, end, size * 0.21, size * 0.13, 4, s.foliage);
+            for i in 0..count {
+                let at = tip.lerp(end, (i as f32 + 0.5) / count as f32);
+                let angle = i as f32 * super::GOLDEN_ANGLE;
+                let w = ray(angle + TAU * 0.25) * size * 0.21;
+                let brush = at + (ray(angle) * 0.69 + axis * 0.31) * size;
+                m.tri(at, brush - w, brush + w, color);
+                if m.close {
+                    m.tri(brush - w, brush + w, brush + axis * size * 0.36, center);
+                }
+            }
+            return;
+        }
         let start = tip - axis * size * 1.6;
         if matches!(
             s.inflorescence,

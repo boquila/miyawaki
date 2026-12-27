@@ -1,0 +1,8 @@
+{
+  "growth": {
+    "leaf_length_cm": 27.5
+  },
+  "height_m": [0.11, 0.18, 0.224, 0.255, 0.276, 0.293, 0.3, 0.3, 0.3, 0.3, 0.3],
+  "spread_m": [0.14, 0.245, 0.32, 0.37, 0.395, 0.413, 0.425, 0.433, 0.439, 0.444, 0.45],
+  "growth_source": "Illustrative low clump. The reported 15–40 cm is frond length. The plant’s vertical height and lateral expansion are estimates."
+}

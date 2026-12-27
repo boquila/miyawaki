@@ -80,6 +80,39 @@ impl Petal {
         }
     }
 
+    /// Chloraea sepals have longitudinal veins joined by transverse veinlets.
+    /// Tint just the existing surface so no parallel decals can flicker.
+    pub(super) fn veined_sepal<const ROW: usize>(&self, m: &mut Mesh, ink: Color) {
+        let n = ROW - 1;
+        for i in 0..n {
+            let t = i as f32 / n as f32;
+            let end = (i + 1) as f32 / n as f32;
+            for j in 0..n {
+                let x = 2. * j as f32 / n as f32 - 1.;
+                let y = 2. * (j + 1) as f32 / n as f32 - 1.;
+                let a = self.surface(t, x);
+                let b = self.surface(end, x);
+                let c = self.surface(end, y);
+                let d = self.surface(t, y);
+                let vein = mix(ink, self.color, 0.18);
+                let ground = mix(self.throat, self.color, (t * 3.).min(1.));
+                let u = if j % 3 == 0 { 0.22 } else { 0. };
+                let v = if i % 3 == j / 3 % 3 { 0.14 } else { 0. };
+                let p = a.lerp(d, u);
+                let q = b.lerp(c, u);
+                let r = p.lerp(q, v);
+                let s = d.lerp(c, v);
+                if u > 0. {
+                    m.quad(a, b, q, p, vein);
+                }
+                if v > 0. {
+                    m.quad(p, r, s, d, vein);
+                }
+                m.quad(r, q, c, s, if i + 1 == n { ink } else { ground });
+            }
+        }
+    }
+
     pub(super) fn sample<const ROW: usize>(&self, m: &mut Mesh) {
         let n = ROW - 1;
         let row = |t| {
@@ -334,6 +367,11 @@ pub fn blossom(m: &mut Mesh, s: &Species) {
                 petal.roll *= 1.23;
             }
             petal.tepal::<13>(m, s, j);
+        } else if kind == Orchid
+            && j % 2 == 0
+            && let Some(ink) = s.tepal_spot
+        {
+            petal.veined_sepal::<13>(m, ink);
         } else {
             petal.draw(m);
         }

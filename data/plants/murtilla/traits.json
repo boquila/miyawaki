@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 36,
+  "habitat": "Sunny forest edges on moist, well-drained soil",
   "signature": "Pale pink bells above small, fragrant paired leaves",
   "fruit": {
     "shape": "Berry",

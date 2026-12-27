@@ -1,0 +1,26 @@
+{
+  "growth": {
+    "branches_per_year": 1.94,
+    "crown_widest_at": 0.56,
+    "branch_rise": 0.58,
+    "spray_depth": 0.83,
+    "branch_girth": 1.16,
+    "leaf_length_cm": 10,
+    "leaf_width_cm": 6.5
+  },
+  "height_m": [0.24, 0.325, 0.43, 0.579, 0.78, 1.03, 1.32, 1.65, 2.01, 2.4, 2.81],
+  "spread_m": [0.14, 0.206, 0.29, 0.39, 0.53, 0.69, 0.875, 1.07, 1.28, 1.5, 1.72],
+  "observations": [
+    {
+      "year": 0,
+      "height_m": 0.24
+    },
+    {
+      "year": 2,
+      "height_m": 0.43,
+      "survival_pct": 26
+    }
+  ],
+  "first_bloom_year": 10,
+  "growth_source": "Post-fire restoration at El Desprecio, Maule. Rooted cuttings averaged 24 cm in 2019 and 43 cm after two seasons with 26% survival. The later recovery of a survivor is estimated."
+}

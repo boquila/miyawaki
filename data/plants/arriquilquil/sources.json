@@ -1,0 +1,84 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=4",
+    "flora": "https://www.corma.cl/wp-content/uploads/2022/04/Guia-de-Campo-Helechos-de-Chile-Continental-Insular.pdf#page=38",
+    "fronds": "https://www.corma.cl/wp-content/uploads/2022/04/Guia-de-Campo-Helechos-de-Chile-Continental-Insular.pdf#page=13"
+  },
+  "evidence": [
+    {
+      "fields": ["frond"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Pinnate, similarly shaped fertile and sterile fronds on a short rhizome."
+    },
+    {
+      "fields": ["division_pairs"],
+      "basis": "illustrative",
+      "source": "fronds",
+      "notes": "Sampled pairs of primary divisions along one frond. The guide shows several orders of branching, simplified with distance."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Filed with the low vegetation layer. This fern reproduces by spores. The field guide gives the vernacular names."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include COQ, VAL, RME, LBO, MAU, NUB, BIO, ARA, LRI, LLA, JFE."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A smaller fern with a broad, arrow-shaped blade base. The pairs along the tapering frond join the central axis near the tip."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A perennial fern. The displayed winter retention is an estimate of standing green fronds."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Ferns reproduce by spores. Unfurling tips are illustrated in spring. The model omits sori."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoint of the ordinary 10–70 cm frond length."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "The model uses a small open-site clump. Reported frond length of 10–70 cm constrains the design, with an estimated arch and width."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["winter_retention"],
+      "basis": "estimated",
+      "notes": "Approximate visible fraction for one seasonal display, independent of survival or water treatment."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "petiole", "leaf_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

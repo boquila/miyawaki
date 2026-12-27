@@ -1,0 +1,22 @@
+{
+  "id": "chonta",
+  "name": "Chonta de Juan Fernández",
+  "scientific": "Juania australis",
+  "group": "Tree",
+  "form": "Palm",
+  "order": 106,
+  "signature": "Pinnate green fronds above a smooth, ringed stem",
+  "habitat": "Island forest and exposed ridges of Robinson Crusoe, 190–900 m",
+  "habit": "Evergreen",
+  "architecture": "Standard",
+  "bark_pattern": "Smooth",
+  "bark": [120, 147, 95],
+  "foliage": [57, 121, 69],
+  "accent": [149, 186, 100],
+  "phyllotaxis": "Alternate",
+  "leaf_shape": "Compound",
+  "leaf_scale": 1.34,
+  "crown_density": 1.0,
+  "bloom": [],
+  "bark_accent": [128, 96, 64]
+}

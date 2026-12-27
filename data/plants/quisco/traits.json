@@ -1,0 +1,33 @@
+{
+  "id": "quisco",
+  "name": "Quisco",
+  "scientific": "Echinopsis chiloensis",
+  "group": "Shrub",
+  "form": "Cactus",
+  "order": 117,
+  "signature": "Parallel stems, long central spines and white lateral flowers",
+  "habitat": "Sunlit central Chilean hills from Elqui to the Maule basin",
+  "habit": "Evergreen",
+  "architecture": "MultiStem",
+  "bark": [190, 163, 101],
+  "foliage": [100, 134, 71],
+  "accent": [214, 196, 150],
+  "crown_density": 1.1,
+  "bloom": ["Spring"],
+  "inflorescence": "Cup",
+  "flower": [255, 248, 233],
+  "flower_center": [215, 178, 74],
+  "flower_scale": 1.25,
+  "petals": 18,
+  "stamens": 21,
+  "thorn_count": 11,
+  "ribs": 14,
+  "fruit": {
+    "shape": "Berry",
+    "color": [134, 148, 67],
+    "seasons": ["Summer"],
+    "scale": 1.04,
+    "aspect": 1.09
+  },
+  "stem_diameter_cm": 13.5
+}

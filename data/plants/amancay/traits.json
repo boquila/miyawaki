@@ -5,6 +5,7 @@
   "group": "Flower",
   "form": "Flower",
   "order": 55,
+  "habitat": "Partial shade in temperate forest and sunny openings",
   "signature": "Orange tepals with rusty streaks and gold anthers",
   "habit": "Perennial",
   "bark": [89, 125, 51],

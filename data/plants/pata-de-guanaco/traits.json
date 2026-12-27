@@ -5,6 +5,7 @@
   "group": "Flower",
   "form": "Flower",
   "order": 60,
+  "habitat": "Sandy and stony ground along the coast",
   "signature": "Fleshy leaves and pink flowers in loose racemes",
   "habit": "Evergreen",
   "bark": [116, 136, 90],

@@ -1,5 +1,6 @@
 {
   "references": {
+    "mma": "https://cambioclimatico.mma.gob.cl/recursos/download/682#page=30",
     "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-261100_recurso_01.pdf#page=103",
     "taxon": "https://www.herbariodigital.cl/catalog/details/2981/",
     "range": "https://www.floramontiberica.org/Bouteloua/Flora_ornamental_espaola_2012_LULU_ebook.pdf#page=91",
@@ -7,6 +8,12 @@
     "persistence": "https://d2qv5f444n933g.cloudfront.net/downloads/Guia_de_reconocimiento_BAJA.pdf#page=24"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "mma",
+      "notes": "Vicuña climate action plan, August 2025, p. 30. The riverside vegetation along the Elqui and its tributaries includes cortadera and sauce chileno."
+    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",

@@ -1,0 +1,9 @@
+{
+  "growth": {
+    "leaf_length_cm": 50
+  },
+  "height_m": [0.126, 0.174, 0.216, 0.251, 0.28, 0.306, 0.324, 0.336, 0.345, 0.353, 0.361],
+  "spread_m": [0.2, 0.298, 0.398, 0.487, 0.56, 0.625, 0.671, 0.7, 0.722, 0.742, 0.763],
+  "first_bloom_year": 4,
+  "growth_source": "Estimated low clump. The arching blades are described to 50 cm long. The displayed height is their upright component."
+}

@@ -10,6 +10,12 @@
   },
   "evidence": [
     {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
+    {
       "fields": ["fruit.seasons"],
       "basis": "estimated",
       "source": "seeds",

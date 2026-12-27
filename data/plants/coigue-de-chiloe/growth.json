@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 2.31,
+    "crown_widest_at": 0.45,
+    "branch_rise": 0.48,
+    "spray_depth": 0.79,
+    "leader_wave": 0.036,
+    "leaf_length_cm": 3,
+    "leaf_width_cm": 2.05
+  },
+  "height_m": [0.34, 0.46, 0.603, 0.778, 0.981, 1.21, 1.48, 1.78, 2.12, 2.5, 2.9],
+  "spread_m": [0.16, 0.24, 0.34, 0.47, 0.61, 0.77, 0.94, 1.12, 1.31, 1.51, 1.72],
+  "first_bloom_year": 11,
+  "growth_source": "Coastal restoration study, five-year mean increment about 17.4 cm per year. Add 87 cm over five years to an assumed 34 cm planting height. Absolute heights and the later acceleration remain estimates."
+}

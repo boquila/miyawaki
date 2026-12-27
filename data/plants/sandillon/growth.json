@@ -1,0 +1,7 @@
+{
+  "height_m": [0.066, 0.076, 0.087, 0.098, 0.109, 0.121, 0.132, 0.144, 0.155, 0.167, 0.179],
+  "spread_m": [0.081, 0.094, 0.106, 0.117, 0.129, 0.142, 0.154, 0.166, 0.179, 0.191, 0.203],
+  "increment_retention": 0.94,
+  "first_bloom_year": 15,
+  "growth_source": "Estimated growth of a young solitary plant. Stay well below the reported 55 cm mature diameter throughout the twenty-year view."
+}

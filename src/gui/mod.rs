@@ -26,7 +26,7 @@ mod viewport;
 use crate::{
     camera::Camera,
     catalog::{Catalog, Group, LAST_YEAR, Season, Species},
-    mesh::{self, Scene},
+    mesh::{self, Daylight, Scene},
     park::{BENCH, Design, DesignView, History, PATCH, Park},
     planting::{Patch, Plan, Point, Recipe, Site},
     render::Renderer,
@@ -52,6 +52,7 @@ pub struct Gui {
     library_search: library::Search,
     year: f32,
     season: Season,
+    daylight: Daylight,
     comparison: Option<compare::Comparison>,
     study: Option<study::Study>,
     export: Option<std::path::PathBuf>,
@@ -61,6 +62,8 @@ pub struct Gui {
     god: Camera,
     person: Camera,
     walking: bool,
+    hide_controls: bool,
+    focus_metres: Option<f32>,
     grid: bool,
     scale: scale::Scale,
     brush: Option<String>,
@@ -76,6 +79,7 @@ pub struct Gui {
     dirty: bool,
     renderer: Renderer,
     graphics: graphics::Graphics,
+    trial: Option<graphics::Trial>,
     profile: Option<profile::Profile>,
 
     gallery: bool,
@@ -88,46 +92,49 @@ pub struct Gui {
 
 impl Gui {
     pub fn run() -> eframe::Result {
-        let compact = (profile::enabled() || std::env::var_os("MIYAWAKI_CAPTURE").is_some())
-            && std::env::var_os("MIYAWAKI_COMPACT").is_some();
-        let run = |multisampling| {
-            let mut opts = eframe::NativeOptions {
-                viewport: ViewportBuilder::default()
-                    .with_inner_size(if compact { [980., 650.] } else { [1400., 880.] })
-                    .with_min_inner_size([970., 640.]),
-                depth_buffer: 24,
-                multisampling,
-                renderer: eframe::Renderer::Glow,
-                persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none()
-                    && !profile::enabled(),
-
-                ..Default::default()
-            };
-            opts.glow_options.vsync = !profile::enabled();
-            eframe::run_native(
-                "Miyawaki",
-                opts,
-                Box::new(|cc| {
-                    let gl = cc.gl.as_ref().ok_or("Missing OpenGL context")?;
-                    let mut app = Self::new(&cc.egui_ctx, cc.storage);
-                    if app.capture.is_some() || app.profile.is_some() {
-                        let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
-                        app.prepare_sample(&view)?;
-                    }
-                    app.renderer.initialize(gl, app.graphics.laptop())?;
-                    Ok(Box::new(app))
-                }),
-            )
+        let scripted = profile::enabled() || std::env::var_os("MIYAWAKI_CAPTURE").is_some();
+        let compact = scripted && std::env::var_os("MIYAWAKI_COMPACT").is_some();
+        // A scripted render may need a larger surface than the current
+        // monitor. Keep the editor and compact driver check within bounds.
+        let size = match std::env::var("MIYAWAKI_SIZE").as_deref() {
+            Ok("1080p") if scripted && !compact => Some([1920., 1080.]),
+            Ok("1440p") if scripted && !compact => Some([2560., 1440.]),
+            Ok("4k") if scripted && !compact => Some([3840., 2160.]),
+            _ => None,
         };
-        // Some desktop drivers and Xvfb expose OpenGL 3.3 without a
-        // multisampled window. Only retry failures during config selection.
-        if compact {
-            return run(0);
-        }
-        match run(4) {
-            Err(eframe::Error::NoGlutinConfigs(..)) => run(0),
-            result => result,
-        }
+        let default_size = if compact { [980., 650.] } else { [1400., 880.] };
+        // A multisampled window charges even Minimum for resolving every UI
+        // pixel. Request extra samples only inside the park's render target.
+        let mut opts = eframe::NativeOptions {
+            viewport: ViewportBuilder::default()
+                .with_inner_size(size.unwrap_or(default_size))
+                .with_clamp_size_to_monitor_size(size.is_none())
+                .with_min_inner_size([970., 640.]),
+            depth_buffer: 24,
+            renderer: eframe::Renderer::Glow,
+            persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none() && !profile::enabled(),
+
+            ..Default::default()
+        };
+        opts.glow_options.vsync = !profile::enabled();
+        eframe::run_native(
+            "Miyawaki",
+            opts,
+            Box::new(|cc| {
+                let gl = cc.gl.as_ref().ok_or("Missing OpenGL context")?;
+                let mut app = Self::new(&cc.egui_ctx, cc.storage);
+                if app.capture.is_some() || app.profile.is_some() {
+                    let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
+                    app.prepare_sample(&view)?;
+                }
+                if !scripted {
+                    app.graphics.attach(Renderer::adapter(gl));
+                }
+                app.renderer
+                    .initialize(gl, app.graphics.start_light(), compact)?;
+                Ok(Box::new(app))
+            }),
+        )
     }
 
     fn new(ctx: &Context, storage: Option<&dyn eframe::Storage>) -> Self {
@@ -186,6 +193,7 @@ impl Gui {
             search: String::new(),
             library_search: Default::default(),
             season: restored.0,
+            daylight: Daylight::default(),
             comparison: None,
             study: None,
             export: None,
@@ -196,6 +204,8 @@ impl Gui {
             god: Camera::default(),
             person: Camera::walker(),
             walking: false,
+            hide_controls: false,
+            focus_metres: None,
             grid: false,
             scale: Default::default(),
             brush: None,
@@ -210,6 +220,7 @@ impl Gui {
             scene_builder: Default::default(),
             dirty: true,
             graphics: graphics::Graphics::new(storage),
+            trial: None,
             profile,
             renderer: Renderer::default(),
 
@@ -235,24 +246,27 @@ impl Gui {
         app
     }
     fn thumbnails(&mut self, ctx: &Context) {
+        use rayon::prelude::*;
         self.library_search = Default::default();
         self.thumbs.clear();
         let options = TextureOptions::LINEAR;
-        // Library portraits describe the reference species independently of the site.
-        for s in &self.care.reference.plants {
-            self.thumbs.insert(
-                s.id.clone(),
-                ctx.load_texture(
-                    &s.id,
-                    mesh::portrait::<160>(
-                        Some(s),
-                        s.bloom.first().copied().unwrap_or_default(),
-                        10.,
-                        -0.47,
-                    ),
-                    options,
-                ),
-            );
+        // Generate the reference portraits in parallel, then register textures
+        // in catalog order on the UI thread.
+        let plants = &self.care.reference.plants;
+        let portraits: Vec<_> = plants
+            .par_iter()
+            .map(|s| {
+                mesh::portrait::<160>(
+                    Some(s),
+                    s.bloom.first().copied().unwrap_or_default(),
+                    10.,
+                    -0.47,
+                )
+            })
+            .collect();
+        for (s, portrait) in plants.iter().zip(portraits) {
+            self.thumbs
+                .insert(s.id.clone(), ctx.load_texture(&s.id, portrait, options));
         }
         self.thumbs.insert(
             BENCH.into(),
@@ -280,6 +294,9 @@ impl Gui {
         self.swap = None;
     }
     fn change_view(&mut self, walk: bool) {
+        self.hide_controls = false;
+        self.focus_metres = None;
+        self.person.zoom = 1.;
         self.scale.ruler = None;
         self.cancel();
         self.care.close();
@@ -411,6 +428,7 @@ impl Gui {
         self.history
             .push(&self.park, Some(project::View::capture(self)));
         self.park = p;
+        self.daylight = Daylight::default();
         self.care.remember(None);
         self.scale = Default::default();
         self.apply_care();
@@ -449,6 +467,7 @@ impl Gui {
         DesignView {
             yaw: camera.yaw,
             tilt: camera.tilt,
+            daylight: self.daylight,
             people: self.scale.people().is_some(),
             people_pose: self
                 .scale
@@ -584,14 +603,33 @@ impl Gui {
     fn clean_capture(&self) -> bool {
         self.capture.is_some() && (self.export_plan || std::env::var_os("MIYAWAKI_CLEAN").is_some())
     }
+
+    const REQUEST_FRAME: u64 = 2;
+
+    fn park_shape(
+        &self,
+        ctx: &Context,
+        r: Rect,
+        scene: Arc<Scene>,
+        view: crate::render::View,
+    ) -> Shape {
+        // Glow handles the screenshot command after presenting the requesting
+        // frame, then reads the NEXT paint. Let egui settle its layout and
+        // process Close without rasterizing the entire forest on those frames.
+        if self.capture.is_some() && ctx.cumulative_frame_nr() != Self::REQUEST_FRAME + 1 {
+            return Shape::Noop;
+        }
+        Shape::Callback(self.renderer.callback(r, scene, view))
+    }
+
     fn capture(&self, ctx: &Context) {
         let Some(path) = &self.capture else { return };
         // Layout can run multiple passes before the first frame is painted.
-        if ctx.cumulative_frame_nr() < 2 {
+        if ctx.cumulative_frame_nr() < Self::REQUEST_FRAME {
             ctx.request_repaint();
             return;
         }
-        if ctx.cumulative_frame_nr() != 2 || ctx.current_pass_index() != 0 {
+        if ctx.cumulative_frame_nr() != Self::REQUEST_FRAME || ctx.current_pass_index() != 0 {
             return;
         }
         let path = path.clone();
@@ -645,12 +683,23 @@ impl eframe::App for Gui {
             self.renderer.destroy(gl);
         }
     }
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         if self.profile.is_some() {
             self.profile_frame(ui);
-        } else {
-            self.show(ui);
+            return;
         }
+        if self.capture.is_none() {
+            self.graphics.refresh_display(ui.input(|i| i.time), || {
+                frame
+                    .winit_window()?
+                    .current_monitor()?
+                    .refresh_rate_millihertz()
+            });
+            if self.setup_graphics(ui, frame) {
+                return;
+            }
+        }
+        self.show(ui);
     }
 }
 
@@ -688,6 +737,7 @@ impl Gui {
             self.capture(&ctx);
             return;
         }
+        let walk_start = self.person.focus;
         if self.export.is_none() && self.export_result.is_none() {
             if self.planner.active
                 && !self.care.open
@@ -719,7 +769,7 @@ impl Gui {
         if self.export.is_some() || self.clean_capture() {
             return self.draw_export(ui);
         }
-        self.draw_editor(ui);
+        self.draw_editor(ui, self.walking && self.person.focus != walk_start);
     }
 
     fn draw_export(&mut self, ui: &Ui) {
@@ -732,12 +782,31 @@ impl Gui {
         let camera = if self.walking { self.person } else { self.god };
         self.build_scene(full);
         self.god = original;
-        ui.painter().add(self.renderer.callback(
+        let (water_time, breeze) = if self.capture.is_some() {
+            sample::motion_times()
+        } else {
+            (0., 0.)
+        };
+        ui.painter().add(self.park_shape(
+            ctx,
             full,
             self.scene.clone(),
             crate::render::View {
+                lod_eye: None,
                 camera,
-                water_time: 0.,
+                options: crate::render::Options::detail(),
+                // Compact driver checks exercise the live projection, including
+                // Detail lighting and focus, without four still-image samples.
+                still: self.capture.is_none() || std::env::var_os("MIYAWAKI_COMPACT").is_none(),
+                focus_metres: self.focus_metres,
+                daylight: if self.export_plan {
+                    Daylight::Day
+                } else {
+                    self.daylight
+                },
+                water_visible: camera.sees_water(full, &self.park.surfaces),
+                breeze,
+                water_time,
                 grid: false,
                 selected: None,
                 ghost: None,
@@ -775,9 +844,15 @@ impl Gui {
         ctx.request_repaint();
     }
 
-    fn draw_editor(&mut self, ui: &mut Ui) {
+    fn draw_editor(&mut self, ui: &mut Ui, walked: bool) {
         let full = ui.max_rect();
         let ctx = ui.ctx().clone();
+        if self.walking && self.hide_controls {
+            self.viewport(ui, full, walked);
+            self.show_message(ui, full);
+            self.capture(&ctx);
+            return;
+        }
         let w = full.width();
         let h = full.height();
         ui.painter().rect_filled(full, 0, WHITE);
@@ -807,7 +882,7 @@ impl Gui {
         if self.comparison.is_some() {
             self.comparison_view(ui, view);
         } else {
-            self.viewport(ui, view);
+            self.viewport(ui, view, walked);
         }
         self.dialogs(&ctx);
         self.show_message(ui, view);

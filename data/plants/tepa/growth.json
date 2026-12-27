@@ -1,0 +1,22 @@
+{
+  "growth": {
+    "branches_per_year": 2,
+    "crown_widest_at": 0.48,
+    "branch_rise": 0.41,
+    "spray_depth": 0.81,
+    "secondary_drop": 0.12,
+    "leader_wave": 0.04,
+    "leaf_length_cm": 7.25,
+    "leaf_width_cm": 3.25
+  },
+  "height_m": [0.32, 0.44, 0.68, 0.96, 1.28, 1.62, 1.96, 2.3, 2.64, 2.98, 3.32, 3.66],
+  "spread_m": [0.17, 0.23, 0.33, 0.46, 0.6, 0.75, 0.91, 1.07, 1.23, 1.39, 1.55, 1.7],
+  "observations": [
+    {
+      "year": 11,
+      "height_m": 3.66
+    }
+  ],
+  "first_bloom_year": 7,
+  "growth_source": "Isla del Rey, 20 surviving trees averaged 3.66 m at year 11. Earlier sizes and post-study taper are estimates."
+}

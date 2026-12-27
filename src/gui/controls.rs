@@ -1,5 +1,19 @@
 use super::*;
 
+fn fit_tab(p: &Painter, area: Rect, label: &str, size: f32, color: Color32) {
+    let mut font = FontId::new(size, FontFamily::Name("strong".into()));
+    let mut text = p.layout_no_wrap(label.into(), font.clone(), color);
+    if text.size().x > area.width() {
+        font.size *= (area.width() - 1.) / text.size().x;
+        text = p.layout_no_wrap(label.into(), font, color);
+    }
+    p.galley(
+        area.center() - text.size() * 0.5 - vec2(0., 0.75),
+        text,
+        color,
+    );
+}
+
 impl Gui {
     fn mode_tabs(&mut self, ui: &Ui, w: f32) {
         let p = ui.painter();
@@ -56,14 +70,11 @@ impl Gui {
             if wide {
                 icon(p, b.left_center() + vec2(19., 0.), ico, color);
             }
-            center(
-                p,
-                b.center() + vec2(if wide { 12. } else { 0. }, -0.7),
-                label,
-                if wide { 14. } else { 13. },
-                color,
-                true,
-            );
+            let mut text = b.shrink2(vec2(5., 0.));
+            if wide {
+                text.min.x += 25.;
+            }
+            fit_tab(p, text, label, if wide { 14. } else { 13. }, color);
             if response.clicked() && (!active || self.care.open) && !self.unfinished_patch(ui.ctx())
             {
                 match ico {
@@ -90,12 +101,12 @@ impl Gui {
         p.line_segment([pos2(185., 18.), pos2(185., 48.)], Stroke::new(1., LINE));
         let project = rect(196., 5., 161., 31.);
         let resp = hit(ui, project, "project")
-            .on_hover_text("Rename park, resize site or change graphics");
+            .on_hover_text("Change park name, size, ground cover or graphics (F8)");
         if resp.hovered() {
             p.rect_filled(project, 7, PALE);
         }
-        compare::fit_left(p, pos2(206., 20.), 124., &self.park.name, 15., INK, true);
-        icon(p, pos2(341., 20.), Icon::Down, MUTED);
+        compare::fit_left(p, pos2(202., 20.), 137., &self.park.name, 15., INK, true);
+        icon(p, pos2(348., 20.), Icon::Down, MUTED);
         let browse = rect(196., 34., 80., 28.);
         let create = rect(278., 34., 84., 28.);
         for (area, title) in [(browse, "Scenarios"), (create, "+ New park")] {
@@ -103,7 +114,7 @@ impl Gui {
             if response.hovered() {
                 p.rect_filled(area, 6, TINT);
             }
-            center(p, area.center() - vec2(0., 1.), title, 13., GREEN, true);
+            fit_tab(p, area.shrink2(vec2(5., 0.)), title, 13., GREEN);
             if response.clicked() && !self.unfinished_patch(ui.ctx()) {
                 if area == create {
                     self.new_park();
@@ -352,7 +363,11 @@ impl Gui {
                 &[
                     (
                         "Start",
-                        "Use the top tabs to switch modes. Choose God view to return to the asset library. Click the park name to resize it.",
+                        "Choose God view to return to the library. Click the park name to change the size or ground cover.",
+                    ),
+                    (
+                        "Find a plant",
+                        "Ctrl+F finds names, habitats, traits and mixes. Look under Flowers for ferns or Shrubs for cacti.",
                     ),
                     (
                         "Place",
@@ -466,11 +481,23 @@ impl Gui {
                 &[
                     (
                         "Move",
-                        "Use WASD or the arrow keys. Hold Shift to speed up. Drag to look around.",
+                        "Use WASD or the arrow keys. Hold Shift to speed up. Drag to look around. Scroll to zoom.",
                     ),
                     (
                         "Inspect",
                         "Click a plant to study it. Esc returns to the park.",
+                    ),
+                    (
+                        "Focus",
+                        "With cinematic lighting, point at a plant and press F to focus at its distance. Press F again to clear.",
+                    ),
+                    (
+                        "Light and controls",
+                        "L cycles Morning, Day and Golden hour. Press H to hide or restore the controls while walking.",
+                    ),
+                    (
+                        "Graphics",
+                        "F8 opens graphics settings. Choose Auto to target up to 60 fps or switch individual effects off.",
                     ),
                     ("Finish", "Press Esc to leave Walk."),
                 ],
@@ -527,7 +554,7 @@ impl Gui {
                     "Close help",
                     false,
                 );
-                let (_, body) = ui.allocate_space(vec2(662., 354.));
+                let (_, body) = ui.allocate_space(vec2(662., 462.));
                 for (i, (title, _)) in topics.iter().enumerate() {
                     let tab = rect(body.left(), body.top() + i as f32 * 42., 170., 38.);
                     let response = hit(ui, tab, ("help-section", i));
@@ -642,6 +669,11 @@ impl Gui {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
+        if key(Key::F8) {
+            self.hide_controls = false;
+            self.open_graphics();
+            return;
+        }
         if key(Key::Space) {
             self.play();
         }
@@ -691,6 +723,18 @@ impl Gui {
             self.remove();
         }
         if self.walking {
+            if key(Key::H) && !self.care.open {
+                self.hide_controls = !self.hide_controls;
+                ctx.request_repaint();
+            }
+            if key(Key::L) {
+                self.daylight = match self.daylight {
+                    Daylight::Morning => Daylight::Day,
+                    Daylight::Day => Daylight::Golden,
+                    Daylight::Golden => Daylight::Morning,
+                };
+                ctx.request_repaint();
+            }
             let axis = |a, b| {
                 ctx.input(|i| {
                     if i.key_down(a) || i.key_down(b) {
