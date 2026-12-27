@@ -235,6 +235,7 @@ impl Layout {
         cat: &Catalog,
         year: f32,
         scratch: &mut crate::mesh::Scratch,
+        cache: Option<&draw::PlantCache>,
     ) {
         let scope = self.scope;
         scene.sampled = self.sampled;
@@ -243,6 +244,10 @@ impl Layout {
         scene.grass = self.grass.clone();
         let crowns = scene.crowns.clone();
         let draw = |mesh: &mut Mesh, i: usize, &plant: &Plant| {
+            if let Some(vertices) = cache.and_then(|c| c.vertices(plant, self.details[i])) {
+                mesh.vertices.extend_from_slice(vertices);
+                return;
+            }
             let start = mesh.vertices.len();
             self.details[i].draw(mesh, plant, cat, year, scope.walk);
             crowns

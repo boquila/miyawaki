@@ -117,6 +117,10 @@ pub(crate) struct Frame {
     max_radius: f32,
 }
 impl Frame {
+    pub fn uses_stand(&self, stand: &Arc<Stand>) -> bool {
+        self.stand.as_ref().is_some_and(|s| Arc::ptr_eq(s, stand))
+    }
+
     pub fn manual(&self, index: usize) -> Crown {
         self.stand
             .as_ref()

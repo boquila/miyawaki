@@ -1,10 +1,16 @@
 //! Keep the meshes for both sides of each transition resident. The camera,
 //! sun, reflections and selection overlay all use the same coverage split.
-use super::{Eye, lod::Band};
-use crate::{catalog::Catalog, mesh::Scene, park::Park};
+use super::{Detail, Eye, lod::Band};
+use crate::{
+    catalog::Catalog,
+    mesh::{Scene, Vertex},
+    park::Park,
+    planting::Plant,
+};
 use glam::{Mat4, Vec2, Vec3A, Vec4, vec2};
 use rayon::prelude::*;
 use std::{
+    collections::HashMap,
     ops::Range,
     sync::{Arc, Weak},
 };
@@ -24,12 +30,53 @@ struct Packet {
     low: Vec3A,
     high: Vec3A,
     root: Vec2,
+    level: Detail,
     fades: Range<usize>,
 }
 
 struct Fade {
     band: Band,
+    level: Option<Detail>,
     lower: Range<usize>,
+}
+
+/// Borrow generated plants from the displayed overview for one background
+/// build. A primary model in one view can be the lower model in the next.
+/// The seed is just a fast lookup. Check the entire plant before copying.
+pub(super) struct PlantCache<'a> {
+    scene: &'a Scene,
+    indices: HashMap<u32, usize>,
+}
+
+impl<'a> PlantCache<'a> {
+    pub fn new(scene: &'a Scene) -> Self {
+        let indices = scene
+            .generated
+            .iter()
+            .enumerate()
+            .map(|(i, plant)| (plant.seed, i))
+            .collect();
+        Self { scene, indices }
+    }
+
+    pub fn vertices(&self, plant: Plant, level: Detail) -> Option<&'a [Vertex]> {
+        let i = *self.indices.get(&plant.seed)?;
+        if self.scene.generated[i] != plant {
+            return None;
+        }
+        let manual = self.scene.items.len() - self.scene.generated.len();
+        let list = &self.scene.draw_list;
+        let packet = list.packets.get(manual + i)?;
+        let range = if packet.level == level {
+            &self.scene.items[manual + i]
+        } else {
+            &list.fades[packet.fades.clone()]
+                .iter()
+                .find(|f| f.level == Some(level))?
+                .lower
+        };
+        Some(&self.scene.mesh.vertices[range.clone()])
+    }
 }
 
 struct Blend {
@@ -107,6 +154,7 @@ impl DrawList {
         cat: &Catalog,
         layout: &super::Layout,
         scratch: &mut crate::mesh::Scratch,
+        cache: Option<&PlantCache>,
     ) {
         if !scene.scope.walk && layout.transitions.is_empty() {
             return;
@@ -135,8 +183,12 @@ impl DrawList {
                     crowns.manual(i).shape(&mut mesh.vertices, [item.x, item.z]);
                 } else {
                     let plant = layout.plants[i - manual];
-                    level.draw(mesh, plant, cat, year, layout.scope.walk);
-                    crowns.generated(plant).shape(&mut mesh.vertices, plant.at);
+                    if let Some(vertices) = cache.and_then(|c| c.vertices(plant, level)) {
+                        mesh.vertices.extend_from_slice(vertices);
+                    } else {
+                        level.draw(mesh, plant, cat, year, layout.scope.walk);
+                        crowns.generated(plant).shape(&mut mesh.vertices, plant.at);
+                    }
                 }
             },
         );
@@ -146,6 +198,7 @@ impl DrawList {
             .zip(scene.items.drain(count..))
             .map(|(step, lower)| Fade {
                 band: step.band,
+                level: step.next,
                 lower,
             })
             .collect();
@@ -168,6 +221,11 @@ impl DrawList {
                 }
                 Packet {
                     root,
+                    level: if index < manual {
+                        layout.manual[index]
+                    } else {
+                        layout.details[index - manual]
+                    },
                     fades: begin..next,
                     low: Vec3A::splat(f32::INFINITY),
                     high: Vec3A::splat(f32::NEG_INFINITY),
@@ -225,7 +283,6 @@ impl DrawList {
     }
 
     pub(super) fn reuse(scene: &mut Scene, previous: &Arc<Scene>) {
-        use std::collections::HashMap;
         if previous.draw_list.packets.is_empty()
             || scene.draw_list.packets.is_empty()
             || previous.year != scene.year
@@ -357,6 +414,7 @@ mod tests {
         let frustum = Frustum::new(view.matrix(screen));
         let at = Vec3A::from(view.focus);
         let mut packet = Packet {
+            level: Detail::Full,
             low: at + Vec3A::new(-1., -1., -6.),
             high: at + Vec3A::new(1., 1., -4.),
             root: Vec2::ZERO,
@@ -370,6 +428,7 @@ mod tests {
         assert!(frustum.contains(&packet));
         for (z, w) in [(0., 1.), (9., 1.), (15., 0.), (20., 0.)] {
             let fades = [Fade {
+                level: Some(Detail::Middle),
                 band: Band {
                     end: 15.,
                     span: f32::INFINITY,
@@ -471,6 +530,7 @@ mod tests {
     #[test]
     fn two_transitions_can_fit_in_one_walk_snapshot_in_either_direction() {
         let p = Packet {
+            level: Detail::Full,
             low: Vec3A::ZERO,
             high: Vec3A::ONE,
             root: Vec2::ZERO,
@@ -478,6 +538,7 @@ mod tests {
         };
         let mut fades = [
             Fade {
+                level: Some(Detail::Middle),
                 band: Band {
                     end: 2.4,
                     span: f32::INFINITY,
@@ -486,6 +547,7 @@ mod tests {
                 lower: 3..6,
             },
             Fade {
+                level: Some(Detail::Far),
                 band: Band {
                     end: 5.2,
                     span: f32::INFINITY,

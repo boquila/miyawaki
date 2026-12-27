@@ -1,6 +1,10 @@
 //! One immutable scene snapshot in flight. Successive animation ticks request
 //! the newest age, never a backlog of obsolete frames.
-use super::{Eye, Layout, Scope};
+use super::{
+    Eye, Layout, Scope,
+    draw::{DrawList, PlantCache},
+    lod::SMALL_PATCH,
+};
 use crate::{
     camera::Camera,
     catalog::{Catalog, Season},
@@ -21,7 +25,21 @@ struct Inputs {
 }
 
 impl Inputs {
-    fn build(&self, year: f32, scratch: &mut Scratch) -> Scene {
+    // Called only for background navigation in an unchanged design. Edits,
+    // including care settings and catalog reloads, build from scratch.
+    fn can_copy_plants(&self, scene: &Scene, year: f32) -> bool {
+        !self.scope.walk
+            && !self.scope.laptop
+            && !scene.scope.walk
+            && !scene.scope.laptop
+            && scene.year == year
+            && scene.mesh.season == self.season
+            && scene.generated.len() > SMALL_PATCH
+            && scene.draw_list.blends()
+            && scene.crowns.uses_stand(&self.stand)
+    }
+
+    fn build(&self, year: f32, scratch: &mut Scratch, previous: Option<&Scene>) -> Scene {
         let layout = self
             .layout
             .get_or_init(|| Layout::new(&self.plan, &self.catalog, self.scope, &self.park));
@@ -34,10 +52,42 @@ impl Inputs {
             self.stand.frame(&self.catalog, year),
             scratch,
         );
-        layout.draw(&mut scene, &self.catalog, year, scratch);
-        super::draw::DrawList::build(&mut scene, &self.park, &self.catalog, layout, scratch);
+        debug_assert!(previous.is_none_or(|old| self.can_copy_plants(old, year)));
+        let cache = previous.map(PlantCache::new);
+        layout.draw(&mut scene, &self.catalog, year, scratch, cache.as_ref());
+        DrawList::build(
+            &mut scene,
+            &self.park,
+            &self.catalog,
+            layout,
+            scratch,
+            cache.as_ref(),
+        );
         scene
     }
+}
+
+// On a slow worker the eye can cross a second grid line before the first
+// request completes. Accept progress in either dimension without giving up
+// ground in the other. Reversing direction must never resurrect a worse view.
+fn advances(ready: Scope, displayed: Scope, target: Scope) -> bool {
+    if target.walk
+        || ready.walk
+        || ready.laptop != target.laptop
+        || ready.people != target.people
+        || (displayed.near == target.near && ready.near != target.near)
+    {
+        return false;
+    }
+    let remaining = |s: Scope| {
+        (
+            s.center.distance_squared(target.center),
+            (s.radius - target.radius).abs(),
+        )
+    };
+    let old = remaining(displayed);
+    let new = remaining(ready);
+    new.0 <= old.0 && new.1 <= old.1 && new != old
 }
 
 #[derive(Default)]
@@ -79,7 +129,7 @@ impl Builder {
             stand,
             layout: Default::default(),
         }
-        .build(year, &mut Scratch::default())
+        .build(year, &mut Scratch::default(), None)
     }
 
     pub(crate) fn scope(
@@ -168,12 +218,21 @@ impl Builder {
                 rx.recv().ok()
             };
             self.pending = None;
-            if let Some((source, scene, scratch)) = result
-                && Arc::ptr_eq(input, &source)
-                && (background.is_some() || scene.year == year)
-            {
+            if let Some((source, scene, scratch)) = result {
+                let exact = Arc::ptr_eq(input, &source);
+                let intermediate = !exact
+                    && background.is_some()
+                    && scene.year == year
+                    && advances(scene.scope, current.scope, scope)
+                    && Arc::ptr_eq(&input.stand, &source.stand)
+                    && source.season == season
+                    && source.park == *park;
+                // Keep the worker's temporary batches even after a reversal.
+                // Repeated allocation would delay the replacement again.
                 self.scratch = scratch;
-                present(current, scene, &mut self.scratch);
+                if (exact && (background.is_some() || scene.year == year)) || intermediate {
+                    present(current, scene, &mut self.scratch);
+                }
             }
         }
         if !edited && current.scope == scope && current.year == year {
@@ -189,22 +248,30 @@ impl Builder {
             let source = input.clone();
             let ctx = ctx.clone();
             let mut scratch = std::mem::take(&mut self.scratch);
-            let previous = (scope.walk && current.year == year).then(|| current.clone());
+            let previous = ((scope.walk && current.year == year)
+                || source.can_copy_plants(current, year))
+            .then(|| current.clone());
             rayon::spawn(move || {
-                let mut scene = source.build(year, &mut scratch);
-                if let Some(last) = previous {
-                    super::draw::DrawList::reuse(&mut scene, &last);
+                let mut scene = source.build(
+                    year,
+                    &mut scratch,
+                    previous.as_deref().filter(|_| !scope.walk),
+                );
+                if let Some(last) = previous
+                    && scope.walk
+                {
+                    DrawList::reuse(&mut scene, &last);
                 }
                 if send.send((source, scene, scratch)).is_ok() {
                     ctx.request_repaint();
                 }
             });
         } else {
-            let mut scene = input.build(year, &mut self.scratch);
+            let mut scene = input.build(year, &mut self.scratch, None);
             // Synchronous navigation (including the measured walk) can
             // share the same verified buffer ranges as the worker.
             if !edited && scope.walk && current.scope.walk && current.year == year {
-                super::draw::DrawList::reuse(&mut scene, current);
+                DrawList::reuse(&mut scene, current);
             }
             present(current, scene, &mut self.scratch);
         }
@@ -214,6 +281,142 @@ impl Builder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::vec3;
+
+    fn overview(x: f32, radius: f32) -> Scope {
+        Scope {
+            center: vec3(x, 0., 0.),
+            radius,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_superseded_job_must_get_closer_without_undoing_a_pan_or_zoom() {
+        let start = overview(0., 64.);
+        let target = overview(8., 32.);
+        let ready = overview(4., 48.);
+        assert!(advances(ready, start, target));
+        assert!(advances(overview(4., 64.), start, target));
+        assert!(advances(overview(0., 48.), start, target));
+        assert!(!advances(ready, start, overview(-8., 32.)));
+        assert!(!advances(ready, start, overview(8., 96.)));
+        assert!(!advances(ready, start, start));
+        assert!(!advances(
+            Scope {
+                near: true,
+                ..ready
+            },
+            start,
+            target
+        ));
+        assert!(!advances(
+            Scope {
+                laptop: true,
+                ..ready
+            },
+            start,
+            target
+        ));
+        assert!(!advances(
+            Scope {
+                walk: true,
+                ..ready
+            },
+            start,
+            target
+        ));
+    }
+
+    #[test]
+    fn a_slow_worker_can_advance_during_a_drag_and_edits_still_take_priority() {
+        let cat = Catalog::embedded();
+        let mut park = Park::empty();
+        let plan = Plan::default();
+        let ctx = egui::Context::default();
+        let mut builder = Builder::default();
+        let mut scene = Arc::new(Scene::default());
+        let update = |builder: &mut Builder, scene: &mut Arc<Scene>, park: &Park, x| {
+            builder.update(
+                scene,
+                park,
+                &cat,
+                &plan,
+                overview(x, 64.),
+                Season::Spring,
+                6.,
+                Some(&ctx),
+            );
+        };
+        update(&mut builder, &mut scene, &park, 0.);
+        update(&mut builder, &mut scene, &park, 4.);
+        assert_eq!(scene.scope.center.x, 0.);
+        // Deliver the result for 4 m on the frame that already wants 8 m,
+        // independently of the speed of the test machine.
+        let ready = builder.pending.take().unwrap().recv().unwrap();
+        let (send, receive) = mpsc::channel();
+        assert!(send.send(ready).is_ok());
+        builder.pending = Some(receive);
+        update(&mut builder, &mut scene, &park, 8.);
+        assert_eq!(scene.scope.center.x, 4.);
+        assert!(builder.pending.is_some());
+        park.add("quillay", 1., 0., 0.);
+        update(&mut builder, &mut scene, &park, 12.);
+        assert_eq!(scene.scope.center.x, 12.);
+        assert_eq!(scene.items.len(), 1);
+        assert!(builder.pending.is_none());
+    }
+
+    #[test]
+    fn copying_an_overview_matches_regenerating_both_models_for_each_plant() {
+        let catalog = Catalog::embedded();
+        let design: crate::park::Design =
+            serde_json::from_str(include_str!("../../data/scenarios/tineo.json")).unwrap();
+        let park = design.park;
+        let mut plan = Plan::default();
+        plan.sync(&park, &catalog);
+        let mut input = Inputs {
+            stand: Arc::new(crate::crowns::Stand::new(&park, &plan, &catalog)),
+            park,
+            plan,
+            catalog,
+            layout: Default::default(),
+            scope: overview(-4., 64.),
+            season: Season::Spring,
+        };
+        let mut scratch = Scratch::default();
+        let first = input.build(14., &mut scratch, None);
+        input.layout.take();
+        input.scope = overview(0., 48.);
+        assert!(input.can_copy_plants(&first, 14.));
+        let cached = input.build(14., &mut scratch, Some(&first));
+        let fresh = input.build(14., &mut scratch, None);
+        assert!(cached.mesh.vertices == fresh.mesh.vertices);
+        assert_eq!(cached.items, fresh.items);
+        assert_eq!(cached.generated, fresh.generated);
+        let cache = PlantCache::new(&first);
+        let layout = input.layout.get().unwrap();
+        let hits = layout
+            .plants
+            .iter()
+            .zip(&layout.details)
+            .filter(|&(&p, &level)| cache.vertices(p, level).is_some())
+            .count();
+        assert!(hits > layout.plants.len() / 2);
+        let mut moved = layout.plants[0];
+        moved.at[0] += 0.5;
+        assert!(cache.vertices(moved, layout.details[0]).is_none());
+        assert!(!input.can_copy_plants(&first, 15.));
+        input.season = Season::Winter;
+        assert!(!input.can_copy_plants(&first, 14.));
+        input.season = Season::Spring;
+        input.stand = Arc::new(crate::crowns::Stand::new(
+            &input.park,
+            &input.plan,
+            &input.catalog,
+        ));
+        assert!(!input.can_copy_plants(&first, 14.));
+    }
 
     #[test]
     fn walk_grass_is_reused_between_ages_and_skipped_on_dry_ground_or_laptop() {
