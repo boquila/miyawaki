@@ -5,7 +5,8 @@ use crate::{
     catalog::Catalog,
     mesh::{Mesh, Scene},
     models,
-    planting::{Plan, Plant, Site},
+    park::Park,
+    planting::{Plan, Plant},
 };
 use glam::{Vec2, Vec3, vec3};
 use std::sync::Arc;
@@ -55,6 +56,11 @@ impl Eye {
     }
 }
 impl Scope {
+    // Put the lower preload edge of each zoom band on the detail
+    // cutoffs. Otherwise a wide view just beyond a cutoff can still
+    // rebuild thousands of hidden branches on every growth tick.
+    const ZOOM_MARGIN: f32 = 1.05;
+
     fn step(radius: f32, near: bool) -> f32 {
         if near {
             2.
@@ -63,11 +69,15 @@ impl Scope {
         }
     }
 
-    pub fn new(cam: Camera, r: egui::Rect, site: Site, count: usize) -> Self {
+    pub fn new(cam: Camera, r: egui::Rect, park: &Park, plan: &Plan) -> Self {
         // Request the close mesh before a scroll reaches its first
         // non-zero weight, leaving time for a background rebuild.
         let near = cam.walk || cam.zoom >= lod::CLOSE_ZOOM * 0.9;
-        if count <= 180 && site.scale() == 1. && !near {
+        if !near
+            && park.site.scale() == 1.
+            && plan.plants.len() <= lod::SMALL_PATCH
+            && park.items.len() <= lod::SMALL_MANUAL
+        {
             return Self::default();
         }
         let radius = if cam.walk {
@@ -75,8 +85,8 @@ impl Scope {
         } else {
             // Quarter-octaves bound the number of prospective distant stems
             // in a dense overhead view as the visible area grows.
-            let span = Eye::new(cam, r).span;
-            ((span.log2() * 4.).ceil() * 0.25).exp2()
+            let span = Eye::new(cam, r).span / Self::ZOOM_MARGIN;
+            ((span.log2() * 4.).ceil() * 0.25).exp2() * Self::ZOOM_MARGIN
         };
         let step = Self::step(radius, near);
         let center = vec3(

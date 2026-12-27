@@ -254,7 +254,7 @@ impl Gui {
                 scope = crate::landscape::Scope {
                     people: scope.people,
                     laptop: scope.laptop,
-                    ..crate::landscape::Scope::new(camera, viewport, park.site, plan.plants.len())
+                    ..crate::landscape::Scope::new(camera, viewport, &park, &plan)
                 };
             }
             let scene = crate::landscape::Builder::snapshot(park, cat, plan, scope, season, year);

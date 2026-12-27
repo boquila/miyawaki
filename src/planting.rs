@@ -507,7 +507,7 @@ mod tests {
         let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024., 720.));
         let mut builder = crate::landscape::Builder::default();
         for cam in [Camera::fit(p.site), Camera::walker()] {
-            let mut scope = Scope::new(cam, r, p.site, plan.plants.len());
+            let mut scope = Scope::new(cam, r, &p, &plan);
             let mut render = |scope, year| {
                 let mut scene = std::sync::Arc::new(Scene::default());
                 builder.update(&mut scene, &p, &c, &plan, scope, Season::Spring, year, None);

@@ -10,6 +10,8 @@ use glam::Vec2;
 use std::{collections::HashMap, f32::consts::PI};
 
 pub(super) const CLOSE_ZOOM: f32 = 1.6;
+pub(super) const SMALL_PATCH: usize = 180;
+pub(super) const SMALL_MANUAL: usize = 384;
 // A walk refreshes after 2.25 m. Allow another 75 cm while the background
 // worker prepares the next part of the walk.
 const PAD: f32 = 3.;
@@ -72,8 +74,8 @@ impl Window {
                 padding: (Scope::step(scope.radius, scope.near) * 0.71 + 0.75).max(PAD),
                 // Preload just across both edges of the quarter-octave.
                 // The live camera can still be zooming while we build.
-                span: scope.radius * 1.04,
-                minimum: scope.radius * 2_f32.powf(-0.25) * 0.96,
+                span: scope.radius * Scope::ZOOM_MARGIN,
+                minimum: scope.radius / Scope::ZOOM_MARGIN * 2_f32.powf(-0.25),
                 close: scope.near,
             }
         }
@@ -222,7 +224,9 @@ impl Patch {
                     distant,
                     density,
                     extent: far / (PI * density),
-                    compact: !scope.walk && park.site.scale() == 1. && plan.plants.len() <= 180,
+                    compact: !scope.walk
+                        && park.site.scale() == 1.
+                        && plan.plants.len() <= SMALL_PATCH,
                 }
             })
             .collect()
@@ -313,7 +317,7 @@ pub(super) fn manual(
     let keep = if scope.laptop {
         (garden || !scope.walk) && count <= 32
     } else {
-        (!scope.walk || garden) && count <= 384
+        (!scope.walk || garden) && count <= SMALL_MANUAL
             || (count <= 24 && park.site.width.hypot(park.site.depth) <= 70.)
     };
     let mut manual = vec![Detail::Full; count];
@@ -404,6 +408,41 @@ pub(super) fn manual(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wide_overviews_skip_the_hidden_foreground_until_zoom_approaches_the_band() {
+        let cat = Catalog::embedded();
+        let design: crate::park::Design =
+            serde_json::from_str(include_str!("../../data/scenarios/tineo.json")).unwrap();
+        let mut plan = Plan::default();
+        plan.sync(&design.park, &cat);
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(748., 606.));
+        let mut camera = crate::camera::Camera::fit(design.park.site);
+        camera.tilt = 0.83;
+        let ready = |cam| {
+            let scope = Scope::new(cam, rect, &design.park, &plan);
+            let layout = super::super::Layout::new(&plan, &cat, scope, &design.park);
+            layout.details.contains(&Detail::Full)
+        };
+        assert!(Eye::new(camera, rect).span > 64. * Scope::ZOOM_MARGIN);
+        assert!(!ready(camera));
+        camera.zoom *= 1.18;
+        assert!(Eye::new(camera, rect).span > 64.);
+        assert!(ready(camera));
+    }
+
+    #[test]
+    fn crowded_manual_gardens_follow_the_view_before_the_close_zoom_threshold() {
+        let mut park = Park::empty();
+        let plan = Plan::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(748., 606.));
+        let camera = crate::camera::Camera::fit(park.site);
+        assert_eq!(Scope::new(camera, rect, &park, &plan).radius, 0.);
+        for _ in 0..=SMALL_MANUAL {
+            park.add("arrayan", 0., 0., 0.);
+        }
+        assert!(Scope::new(camera, rect, &park, &plan).radius > 0.);
+    }
 
     #[test]
     fn adjacent_overhead_snapshots_agree_when_panning_and_zooming() {

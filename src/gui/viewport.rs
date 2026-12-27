@@ -8,8 +8,7 @@ impl Gui {
     fn refresh_scene(&mut self, r: Rect, ctx: Option<&Context>) {
         let camera = if self.walking { self.person } else { self.god };
         self.plan.sync(&self.park, &self.catalog);
-        let mut scope =
-            crate::landscape::Scope::new(camera, r, self.park.site, self.plan.plants.len());
+        let mut scope = crate::landscape::Scope::new(camera, r, &self.park, &self.plan);
         if camera.walk {
             scope.center = self.scene_builder.walk_center(camera.focus);
         }
