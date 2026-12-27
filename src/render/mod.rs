@@ -809,6 +809,7 @@ impl Device {
                 } else {
                     (0, 0)
                 };
+            let mut paving = false;
             let ground = floor
                 + scene
                     .draw_list
@@ -816,14 +817,15 @@ impl Device {
                         // Paths are flat, viewed from above and ordered over
                         // soil and water. Let paint order resolve coplanar
                         // junctions, while writing real depth for later draws.
-                        if ordered {
-                            gl.depth_func(gl::ALWAYS);
+                        if paving != ordered {
+                            paving = ordered;
+                            gl.depth_func(if paving { gl::ALWAYS } else { gl::LESS });
                         }
                         gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
-                        if ordered {
-                            gl.depth_func(gl::LESS);
-                        }
                     });
+            if paving {
+                gl.depth_func(gl::LESS);
+            }
             gl.uniform_1_i32(pass.as_ref(), 3);
             if multisampled && view.camera.walk {
                 gl.enable(gl::SAMPLE_ALPHA_TO_COVERAGE);
