@@ -29,9 +29,10 @@ pub(crate) struct DrawList {
 }
 
 // Keep terrain::build's first quad separate for the clipped floor on macOS.
-// One chunk covers one ring along an edge of the site, or 64 planks.
+// Test short stretches of path, but keep small gaps in the same draw.
 const FLOOR: usize = 6;
-const GROUND_CHUNK: usize = 64 * 6;
+const GROUND_CHUNK: usize = 8 * 6;
+const GROUND_GAP: usize = 64 * 6;
 const MAX_GROUND_DRAWS: usize = 16;
 
 // A camera can be inside the bounds of a tall tree while seeing very little
@@ -45,6 +46,7 @@ const SWAY: f32 = 0.08;
 struct Clusters {
     base: usize,
     size: usize,
+    max_gap: usize,
     bounds: Vec<(Vec3A, Vec3A)>,
 }
 
@@ -67,11 +69,19 @@ impl Clusters {
                 (low - Vec3A::splat(pad), high + Vec3A::splat(pad))
             })
             .collect();
-        Self { base, size, bounds }
+        Self {
+            base,
+            size,
+            max_gap: size,
+            bounds,
+        }
     }
 
     fn ground(scene: &Scene) -> Self {
-        Self::new(scene, FLOOR..scene.ground_end, GROUND_CHUNK, 0.)
+        Self {
+            max_gap: GROUND_GAP,
+            ..Self::new(scene, FLOOR..scene.ground_end, GROUND_CHUNK, 0.)
+        }
     }
 
     // Only skip whole clusters outside a clip plane. A cluster can straddle
@@ -102,7 +112,7 @@ impl Clusters {
             let start = self.base + i * self.size;
             if run.is_empty() {
                 run.start = start.max(range.start);
-            } else if start > run.end + self.size && *splits > 0 {
+            } else if start > run.end + self.max_gap && *splits > 0 {
                 draw(run);
                 *splits -= 1;
                 run = start..start;
@@ -429,30 +439,70 @@ impl DrawList {
         !self.fades.is_empty()
     }
 
-    /// Keep original vertex indices and order for the boardwalk shader.
-    /// Coalesce short gaps and bound the extra calls on fragmented paths.
+    /// Keep the path layers separate from depth-tested ground, even when a
+    /// culling cluster straddles the boundary. Preserve board vertex IDs.
     pub(crate) fn draw_ground(
         &self,
         scene: &Scene,
         matrix: Mat4,
         start: usize,
-        mut draw: impl FnMut(Range<usize>),
+        mut draw: impl FnMut(Range<usize>, bool),
     ) -> usize {
         let end = scene.ground_end;
         if start >= end {
             return 0;
         }
+        let mut paths = scene.paths.start.max(start)..scene.paths.end.min(end);
+        if paths.is_empty() {
+            paths = start..start;
+        }
+        let layers = [start..paths.start, paths.clone(), paths.end..end];
         if self.ground.bounds.is_empty() {
-            draw(start..end);
+            for (layer, range) in layers.into_iter().enumerate() {
+                if !range.is_empty() {
+                    draw(range, layer == 1);
+                }
+            }
             return end - start;
         }
-        let mut splits = MAX_GROUND_DRAWS - 1;
-        let mut submitted = 0;
-        self.ground
-            .draw(&Frustum::new(matrix), start..end, &mut splits, |run| {
-                submitted += run.len();
-                draw(run);
+        let frustum = Frustum::new(matrix);
+        // Keep the largest gaps. Spending the whole budget on the first
+        // bends of a path can send an entire off-screen boardwalk to the GPU.
+        #[derive(Clone, Copy, Default)]
+        struct Run {
+            start: usize,
+            end: usize,
+            layer: usize,
+        }
+        let mut runs = [Run::default(); MAX_GROUND_DRAWS + 1];
+        let mut count = 0;
+        for (layer, range) in layers.into_iter().enumerate() {
+            let mut splits = self.ground.bounds.len();
+            self.ground.draw(&frustum, range, &mut splits, |run| {
+                runs[count] = Run {
+                    start: run.start,
+                    end: run.end,
+                    layer,
+                };
+                count += 1;
+                if count > MAX_GROUND_DRAWS {
+                    // There are only three layers. A same-layer pair always exists.
+                    let i = (0..count - 1)
+                        .rev()
+                        .filter(|&i| runs[i].layer == runs[i + 1].layer)
+                        .min_by_key(|&i| runs[i + 1].start - runs[i].end)
+                        .unwrap();
+                    runs[i].end = runs[i + 1].end;
+                    runs.copy_within(i + 2..count, i + 1);
+                    count -= 1;
+                }
             });
+        }
+        let mut submitted = 0;
+        for run in &runs[..count] {
+            submitted += run.end - run.start;
+            draw(run.start..run.end, run.layer == 1);
+        }
         submitted
     }
 
@@ -540,6 +590,25 @@ mod tests {
     use glam::vec3;
 
     #[test]
+    fn only_paths_override_depth_comparisons_with_or_without_the_floor_quad() {
+        let scene = Scene {
+            ground_end: 63,
+            paths: 18..48,
+            ..Default::default()
+        };
+        for start in [0, FLOOR] {
+            let mut runs = Vec::new();
+            let count = scene
+                .draw_list
+                .draw_ground(&scene, Mat4::IDENTITY, start, |r, ordered| {
+                    runs.push((r, ordered))
+                });
+            assert_eq!(count, scene.ground_end - start);
+            assert_eq!(runs, [(start..18, false), (18..48, true), (48..63, false)]);
+        }
+    }
+
+    #[test]
     fn reduced_walk_skips_only_ground_triangles_outside_a_clip_plane() {
         let park =
             serde_json::from_str::<Design>(include_str!("../../data/scenarios/arrayanes.json"))
@@ -589,7 +658,11 @@ mod tests {
                 let mut runs = Vec::new();
                 let count = scene
                     .draw_list
-                    .draw_ground(&scene, vp, start, |r| runs.push(r));
+                    .draw_ground(&scene, vp, start, |r, ordered| {
+                        assert_eq!(ordered, scene.paths.contains(&r.start));
+                        assert_eq!(ordered, scene.paths.contains(&(r.end - 1)));
+                        runs.push(r);
+                    });
                 assert!(runs.len() <= MAX_GROUND_DRAWS);
                 assert_eq!(count, runs.iter().map(Range::len).sum::<usize>());
                 saved += scene.ground_end - start - count;
@@ -613,10 +686,14 @@ mod tests {
         let mut scene = Scene::default();
         let vertices = &mut scene.mesh.vertices;
         vertices.resize(FLOOR, [0.; 4]);
-        for i in 0..MAX_GROUND_DRAWS * 6 {
-            let x = if i % 3 == 0 { 0. } else { 2. };
+        let stride = GROUND_GAP / GROUND_CHUNK + 2;
+        for i in 0..MAX_GROUND_DRAWS * 2 * stride {
+            let x = if i % stride == 0 { 0. } else { 2. };
             vertices.extend(std::iter::repeat_n([x, 0., 0., 0.], GROUND_CHUNK));
         }
+        // Spend a draw on the large gap at the end even if earlier gaps
+        // were enough to fill the budget. The tail has only one triangle.
+        vertices.extend(std::iter::repeat_n([2., 0., 0., 0.], GROUND_GAP * 12));
         vertices.extend([[0.; 4]; 3]);
         scene.ground_end = vertices.len();
         for (walk, laptop, economy) in [
@@ -635,11 +712,17 @@ mod tests {
             let mut runs = Vec::new();
             let count = scene
                 .draw_list
-                .draw_ground(&scene, Mat4::IDENTITY, FLOOR, |r| runs.push(r));
+                .draw_ground(&scene, Mat4::IDENTITY, FLOOR, |r, ordered| {
+                    assert!(!ordered);
+                    runs.push(r);
+                });
             if walk && economy {
                 assert_eq!(runs.len(), MAX_GROUND_DRAWS);
                 assert_eq!(runs[0], FLOOR..FLOOR + GROUND_CHUNK);
-                assert_eq!(runs.last().unwrap().end, scene.ground_end);
+                assert_eq!(
+                    runs.last().unwrap(),
+                    &(scene.ground_end - 3..scene.ground_end)
+                );
                 assert!(count < scene.ground_end - FLOOR);
             } else {
                 assert_eq!(runs.len(), 1);
@@ -647,6 +730,44 @@ mod tests {
                 assert_eq!(count, scene.ground_end - FLOOR);
             }
         }
+    }
+
+    #[test]
+    fn filling_the_draw_budget_never_joins_paving_with_depth_tested_ground() {
+        let mut scene = Scene::default();
+        scene.scope.walk = true;
+        scene.scope.laptop = true;
+        scene.scope.economy = true;
+        let vertices = &mut scene.mesh.vertices;
+        vertices.resize(FLOOR, [0.; 4]);
+        for _ in 0..MAX_GROUND_DRAWS * 2 {
+            vertices.extend(std::iter::repeat_n([0.; 4], GROUND_CHUNK));
+            vertices.extend(std::iter::repeat_n(
+                [2., 0., 0., 0.],
+                GROUND_GAP + GROUND_CHUNK,
+            ));
+        }
+        let last = vertices.len();
+        vertices.extend(std::iter::repeat_n([0.; 4], GROUND_CHUNK));
+        scene.ground_end = vertices.len();
+        // Split the first and last visible clusters across the material boundaries.
+        scene.paths = FLOOR + 6..last + 6;
+        scene.draw_list.ground = Clusters::ground(&scene);
+        let mut runs = vec![];
+        scene
+            .draw_list
+            .draw_ground(&scene, Mat4::IDENTITY, FLOOR, |r, ordered| {
+                assert_eq!(ordered, scene.paths.contains(&r.start));
+                assert_eq!(ordered, scene.paths.contains(&(r.end - 1)));
+                runs.push((r, ordered));
+            });
+        assert_eq!(runs.len(), MAX_GROUND_DRAWS);
+        assert_eq!(runs[0], (FLOOR..scene.paths.start, false));
+        assert_eq!(
+            runs.last().unwrap(),
+            &(scene.paths.end..scene.ground_end, false)
+        );
+        assert!(runs[1..runs.len() - 1].iter().all(|(_, ordered)| *ordered));
     }
 
     #[test]

@@ -5,12 +5,13 @@ use crate::{
     planting::Site,
 };
 use glam::{Vec3, vec3};
+use std::ops::Range;
 
 pub mod garden;
 pub mod presets;
 
-/// Return the small relief geometry that can cast a shadow on level ground.
-pub fn build(m: &mut Mesh, park: &Park, walk_detail: bool) -> std::ops::Range<usize> {
+/// Return the ordered path layers and the relief geometry that casts shadows.
+pub fn build(m: &mut Mesh, park: &Park, walk_detail: bool) -> (Range<usize>, Range<usize>) {
     let site = park.site;
     let (half_w, half_d) = (site.x(), site.z());
     let (turf, blade, tip, gravel) = match m.season {
@@ -89,7 +90,7 @@ pub fn build(m: &mut Mesh, park: &Park, walk_detail: bool) -> std::ops::Range<us
         }
     }
     let layout = garden::Layout::new(&park.surfaces);
-    layout.draw(m, site, gravel);
+    let paths = layout.draw(m, site, gravel);
     let detail = m.vertices.len();
     // Speckled gravel and tiny turf blades give scale at eye level.
     for _ in 0..3900 {
@@ -161,11 +162,12 @@ pub fn build(m: &mut Mesh, park: &Park, walk_detail: bool) -> std::ops::Range<us
             }
         }
     }
-    if park.ground_cover == GroundCover::Dry {
+    let casters = if park.ground_cover == GroundCover::Dry {
         detail..m.vertices.len()
     } else {
         0..0
-    }
+    };
+    (paths, casters)
 }
 
 // In Walk, carry the ground past the site edge into a few low folds below

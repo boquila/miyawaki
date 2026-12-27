@@ -195,6 +195,7 @@ pub struct Scene {
     pub generated: std::sync::Arc<Vec<crate::planting::Plant>>,
     pub scope: crate::landscape::Scope,
     pub ground_end: usize,
+    pub(crate) paths: Range<usize>,
     pub(crate) ground_casters: Range<usize>,
     pub(crate) draw_list: crate::landscape::draw::DrawList,
     pub items: Vec<Range<usize>>,
@@ -295,7 +296,7 @@ impl Scene {
         // With an explicit grass switch, keep those out of the mesh so
         // toggling the blade instances leaves the ground itself unchanged.
         let walk_detail = scope.walk && (!scope.laptop || scope.grass.is_some());
-        let ground_casters = terrain::build(&mut mesh, park, walk_detail);
+        let (paths, ground_casters) = terrain::build(&mut mesh, park, walk_detail);
         terrain::litter(&mut mesh, park, cat, year);
         let ground_end = mesh.vertices.len();
         if let Some((at, yaw)) = scope.people {
@@ -313,6 +314,7 @@ impl Scene {
             scope,
             generated: Default::default(),
             ground_end,
+            paths,
             ground_casters,
             draw_list: Default::default(),
             items: vec![],
