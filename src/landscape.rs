@@ -11,6 +11,7 @@ use glam::{Vec3, vec3};
 use std::sync::Arc;
 
 mod builder;
+mod lod;
 pub(crate) mod walk;
 pub use builder::Builder;
 
@@ -74,24 +75,25 @@ impl DetailBudget {
     }
 }
 #[derive(Clone, Copy)]
-enum Detail {
+pub(crate) enum Detail {
     Full(bool),
     Proxy(bool),
 }
 
 /// Age and season change appearance but not the visible set or the order used
 /// for picking. Retain the selected instances instead of rescanning every plant.
-struct Layout {
-    scope: Scope,
+pub(crate) struct Layout {
+    pub(crate) scope: Scope,
+    pub(crate) manual: Vec<Detail>,
     grass: Arc<Vec<[f32; 4]>>,
     sampled: bool,
     plants: Arc<Vec<Plant>>,
     details: Vec<Detail>,
-    bands: Vec<walk::Bands>,
+    transitions: Vec<lod::Transition>,
 }
 
 impl Layout {
-    fn new(plan: &Plan, cat: &Catalog, scope: Scope, park: &crate::park::Park) -> Self {
+    pub(crate) fn new(plan: &Plan, cat: &Catalog, scope: Scope, park: &crate::park::Park) -> Self {
         let mut visible: Vec<_> = plan
             .plants
             .iter()
@@ -101,9 +103,10 @@ impl Layout {
                 (scope.radius == 0. || d <= scope.radius.powi(2)).then_some((d, *plant))
             })
             .collect();
-        let detailed = if scope.walk {
-            if scope.laptop { 39 } else { 75 }
-        } else if scope.radius <= 64. {
+        let mut transitions = Vec::new();
+        let manual = lod::manual(park, cat, scope, &mut transitions);
+        let patches = lod::Patch::new(park, plan, scope);
+        let detailed = if scope.radius <= 64. {
             if scope.laptop { 20 } else { 165 }
         } else {
             0
@@ -113,30 +116,8 @@ impl Layout {
         } else {
             0
         };
-        let bands: Vec<_> = park
-            .patches
-            .iter()
-            .map(|p| {
-                let mut bands = walk::Bands::patch(p.recipe.density, scope.laptop);
-                // Compact gardens needn't fall back to distant silhouettes
-                // just because a small part of the planting is dense. Test
-                // the entire plan, keeping the bands fixed as the eye moves.
-                let (near, mid) = walk::reach(scope.laptop);
-                if plan.plants.len() <= medium {
-                    bands.mid = mid;
-                    if !scope.laptop && p.recipe.density <= 0.8 {
-                        // Small beds rarely cover the full disk used by the
-                        // density estimate. Keep near stems detailed a little
-                        // longer, still respecting the nearest-75 cap below.
-                        bands.near = (bands.near + walk::PAD).min(near);
-                    }
-                }
-                if plan.plants.len() <= detailed {
-                    bands.near = near;
-                }
-                bands
-            })
-            .collect();
+        // Distance ordering only distributes the foreground jobs on walks.
+        // Which plants are visible and their blend weights are independent.
         let k = medium.min(visible.len());
         if k > 0 {
             if k < visible.len() {
@@ -146,40 +127,48 @@ impl Layout {
         }
         // Keep sparse trees and shrubs in mixed landscapes even when a meadow
         // or a high density grove has hundreds of thousands of individuals.
-        let mut totals = vec![0usize; plan.counts.len()];
-        for (_, plant) in &visible {
-            totals[plant.patch] += 1;
-        }
-        let share = if scope.laptop { 7000 } else { 20000 };
-        let min_share = share / totals.len().max(1);
-        let retain = (share as f32 / visible.len().max(1) as f32).min(1.);
-        let fractions: Vec<_> = totals
-            .iter()
-            .map(|n| (min_share as f32 / (*n).max(1) as f32 + retain).min(1.))
-            .collect();
+        let fractions = if scope.walk {
+            vec![]
+        } else {
+            let mut totals = vec![0usize; plan.counts.len()];
+            for (_, plant) in &visible {
+                totals[plant.patch] += 1;
+            }
+            let share = if scope.laptop { 7000 } else { 20000 };
+            let min_share = share / totals.len().max(1);
+            let retain = (share as f32 / visible.len().max(1) as f32).min(1.);
+            totals
+                .iter()
+                .map(|n| (min_share as f32 / (*n).max(1) as f32 + retain).min(1.))
+                .collect()
+        };
         let mut budget = DetailBudget::default();
         let mut plants = Vec::with_capacity(visible.len().min(42_000));
         let mut details = Vec::with_capacity(plants.capacity());
         let mut sampled = false;
         for (index, (d, plant)) in visible.into_iter().enumerate() {
-            let close = (!scope.laptop && scope.radius == 0.)
-                || (index < detailed
-                    && (!scope.walk || d < (bands[plant.patch].near + walk::PAD).powi(2)));
-            let mid =
-                index < medium && (!scope.walk || d < (bands[plant.patch].mid + walk::PAD).powi(2));
-            if !mid && !close && (plant.seed as f32 / u32::MAX as f32) > fractions[plant.patch] {
+            let detail = if scope.walk {
+                let Some(level) = patches[plant.patch].plant(
+                    plant,
+                    manual.len() + plants.len(),
+                    d.sqrt(),
+                    &mut transitions,
+                ) else {
+                    sampled = true;
+                    continue;
+                };
+                level
+            } else if (!scope.laptop && scope.radius == 0.) || index < detailed {
+                Detail::Full(
+                    scope.near && !scope.laptop && budget.take(cat.plants[plant.species].group, d),
+                )
+            } else if index < medium {
+                Detail::Proxy(true)
+            } else if plant.seed as f32 / u32::MAX as f32 <= fractions[plant.patch] {
+                Detail::Proxy(false)
+            } else {
                 sampled = true;
                 continue;
-            }
-            let detail = if close {
-                Detail::Full(
-                    scope.near
-                        && !scope.laptop
-                        && !scope.walk
-                        && budget.take(cat.plants[plant.species].group, d),
-                )
-            } else {
-                Detail::Proxy(mid)
             };
             plants.push(plant);
             details.push(detail);
@@ -194,7 +183,8 @@ impl Layout {
             sampled,
             plants: Arc::new(plants),
             details,
-            bands,
+            manual,
+            transitions,
         }
     }
 
@@ -230,7 +220,8 @@ impl Layout {
             let start = mesh.vertices.len();
             let detail = match self.details[i] {
                 Detail::Full(false)
-                    if scope.radius > 0.
+                    if !scope.walk
+                        && scope.radius > 0.
                         && i >= detailed
                         && cat.plants[plant.species].group == Group::Tree =>
                 {

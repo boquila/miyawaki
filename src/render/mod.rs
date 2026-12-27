@@ -7,7 +7,7 @@ mod tests;
 use crate::camera::Camera;
 use crate::mesh::{Mesh, Scene};
 use eframe::glow::{self as gl, HasContext};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use std::sync::{Arc, Mutex, Weak};
 
 fn shadow_resolution(laptop: bool) -> i32 {
@@ -47,6 +47,7 @@ struct Device {
     blockers: gl::Sampler,
     shadow_size: i32,
     shadow_light: Mat4,
+    shadow_eye: Option<Vec2>,
     mirror_view: Option<(Mat4, i32, i32)>,
     window_samples: i32,
     report_view: bool,
@@ -75,9 +76,19 @@ impl Lighting {
     fn new(scene: &Scene, view: &View, vp: Mat4, shadow_size: i32) -> Self {
         let a = scene.shadow_extent;
         let sun = view.daylight.sun(scene.mesh.season);
-        let center = scene.shadow_center + Vec3::Y * (a * 0.19).min(5.);
+        // Never translate the shadow map by the entire distance between
+        // streamed scenes. Small gardens fit on the central map for the
+        // whole walk. Elsewhere follow the actual eye in sun texel steps.
+        let center = if !view.camera.walk {
+            scene.shadow_center
+        } else if scene.site.width.hypot(scene.site.depth) <= 64. {
+            Vec3::ZERO
+        } else {
+            view.camera.focus.with_y(0.)
+        } + Vec3::Y * (a * 0.19).min(5.);
         let mut light = glam::camera::rh::proj::opengl::orthographic(-a, a, -a, a, 1., a * 3.4)
-            * glam::camera::rh::view::look_at_mat4(center + sun * (a * 1.68), center, Vec3::Y);
+            * glam::camera::rh::view::look_at_mat4(sun * (a * 1.68), Vec3::ZERO, Vec3::Y)
+            * Mat4::from_translation(-center);
         if view.camera.walk {
             // Keep the sun's texel lattice stable when the walk origin shifts.
             let step = 2. / shadow_size as f32;
@@ -313,6 +324,7 @@ impl Device {
                 blockers,
                 shadow_size,
                 shadow_light: Mat4::ZERO,
+                shadow_eye: None,
                 mirror_view: None,
                 window_samples,
                 report_view: profiling,
@@ -339,6 +351,20 @@ impl Device {
         unsafe {
             let vertices = &scene.mesh.vertices;
             let offset = |v: usize| (v * size_of::<crate::mesh::Vertex>()) as i32;
+            // Avoid asking the driver to stage an entire mature forest in
+            // one allocation. Destinations stay contiguous and triangle order
+            // is unchanged even if a chunk ends in the middle of a triangle.
+            let stream = |range: std::ops::Range<usize>| {
+                const CHUNK: usize = 4 * 1024 * 1024 / size_of::<crate::mesh::Vertex>();
+                let start = range.start;
+                for (i, chunk) in vertices[range].chunks(CHUNK).enumerate() {
+                    gl.buffer_sub_data_u8_slice(
+                        gl::ARRAY_BUFFER,
+                        offset(start + i * CHUNK),
+                        bytemuck::cast_slice(chunk),
+                    );
+                }
+            };
             let partial = !scene.walk.copies.is_empty() && self.scene.ptr_eq(&scene.walk.source);
             if scene.scope.laptop && !partial {
                 // Laptop streams full rebuilds into a single buffer. Keep the
@@ -378,22 +404,10 @@ impl Device {
                 gl.bind_buffer(gl::COPY_READ_BUFFER, Some(self.previous.1));
                 let mut start = 0;
                 for (_, dst) in &scene.walk.copies {
-                    if start < dst.start {
-                        gl.buffer_sub_data_u8_slice(
-                            gl::ARRAY_BUFFER,
-                            offset(start),
-                            bytemuck::cast_slice(&vertices[start..dst.start]),
-                        );
-                    }
+                    stream(start..dst.start);
                     start = dst.end;
                 }
-                if start < vertices.len() {
-                    gl.buffer_sub_data_u8_slice(
-                        gl::ARRAY_BUFFER,
-                        offset(start),
-                        bytemuck::cast_slice(&vertices[start..]),
-                    );
-                }
+                stream(start..vertices.len());
                 // Finish host writes before queuing any device reads.
                 for (src, dst) in &scene.walk.copies {
                     gl.copy_buffer_sub_data(
@@ -406,13 +420,39 @@ impl Device {
                 }
                 gl.bind_buffer(gl::COPY_READ_BUFFER, None);
             } else {
-                gl.buffer_sub_data_u8_slice(gl::ARRAY_BUFFER, 0, bytemuck::cast_slice(vertices));
+                stream(0..vertices.len());
             }
             self.scene = Arc::downgrade(scene);
         }
     }
 
-    unsafe fn shadows(&mut self, gl: &gl::Context, scene: &Scene, light: Mat4) {
+    // Share the eye and the split weights between the sun, water and color
+    // passes. Only the culling frustum changes between those passes.
+    unsafe fn vegetation(
+        &self,
+        gl: &gl::Context,
+        scene: &Scene,
+        matrix: Mat4,
+        eye: Option<Vec2>,
+    ) -> usize {
+        unsafe {
+            let coverage = gl.get_uniform_location(self.program, "coverage");
+            let mut last = 1.;
+            gl.uniform_1_f32(coverage.as_ref(), last);
+            let mut count = 0;
+            scene.walk.draw(scene, matrix, eye, |range, alpha| {
+                if alpha != last {
+                    gl.uniform_1_f32(coverage.as_ref(), alpha);
+                    last = alpha;
+                }
+                count += range.len();
+                gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
+            });
+            count
+        }
+    }
+
+    unsafe fn shadows(&mut self, gl: &gl::Context, scene: &Scene, light: Mat4, eye: Option<Vec2>) {
         unsafe {
             let laptop = scene.scope.laptop;
             let size = shadow_resolution(laptop).min(self.post.limit);
@@ -438,6 +478,17 @@ impl Device {
             gl.viewport(0, 0, size, size);
             gl.clear(gl::DEPTH_BUFFER_BIT);
             gl.uniform_1_i32(pass.as_ref(), 0);
+            let origin = light.w_axis.truncate().truncate() * (size as f32 * 0.5);
+            gl.uniform_2_f32(
+                gl.get_uniform_location(self.program, "shadow_origin")
+                    .as_ref(),
+                origin.x.round(),
+                origin.y.round(),
+            );
+            gl.uniform_1_f32(
+                gl.get_uniform_location(self.program, "coverage").as_ref(),
+                1.,
+            );
             if laptop || !scene.ground_casters.is_empty() {
                 gl.enable(gl::POLYGON_OFFSET_FILL);
                 gl.polygon_offset(1., 1.);
@@ -449,11 +500,10 @@ impl Device {
                     gl.disable(gl::POLYGON_OFFSET_FILL);
                 }
             }
-            scene.walk.draw(scene, light, None, |range, _| {
-                gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
-            });
+            self.vegetation(gl, scene, light, eye);
             gl.disable(gl::POLYGON_OFFSET_FILL);
             self.shadow_light = light;
+            self.shadow_eye = eye;
             self.mirror_view = None;
         }
     }
@@ -512,8 +562,12 @@ impl Device {
             let loc = |s| gl.get_uniform_location(self.program, s);
             gl.uniform_1_i32(loc("blockers").as_ref(), 1);
             gl.uniform_1_i32(loc("mirror_tex").as_ref(), 2);
-            if changed || self.shadow_light != lighting.light {
-                self.shadows(gl, scene, lighting.light);
+            let eye = view
+                .camera
+                .walk
+                .then_some(Vec2::new(lighting.eye.x, lighting.eye.z));
+            if changed || self.shadow_light != lighting.light || self.shadow_eye != eye {
+                self.shadows(gl, scene, lighting.light, eye);
             }
             gl.bind_texture(gl::TEXTURE_2D, Some(self.shadow_map));
             gl.active_texture(gl::TEXTURE1);
@@ -557,9 +611,7 @@ impl Device {
                     let reflected = reflected_projection(vp);
                     project(reflected);
                     gl.uniform_1_i32(pass.as_ref(), 8);
-                    scene.walk.draw(scene, reflected, None, |range, _| {
-                        gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
-                    });
+                    self.vegetation(gl, scene, reflected, eye);
                     self.mirror_view = Some(key);
                 }
             } else {
@@ -587,7 +639,7 @@ impl Device {
             // Keep culling, the sun map and pond reflections at the original
             // viewpoint across all the subpixel samples of one export.
             project(projection);
-            let coverage = loc("coverage");
+            gl.uniform_1_f32(loc("sample_phase").as_ref(), sample as f32 * 0.25);
             let ground = scene.ground_end as i32;
             gl.clear(gl::DEPTH_BUFFER_BIT);
             gl.uniform_1_i32(pass.as_ref(), 2);
@@ -597,34 +649,8 @@ impl Device {
                 gl.enable(gl::SAMPLE_ALPHA_TO_COVERAGE);
                 gl.enable(gl::SAMPLE_ALPHA_TO_ONE);
             }
-            let mut last = 1.;
-            gl.uniform_1_f32(coverage.as_ref(), last);
-            self.submitted = ground as usize;
-            let eye = glam::vec2(view.camera.focus.x, view.camera.focus.z);
-            scene.walk.draw(scene, vp, Some(eye), |range, alpha| {
-                if alpha != last {
-                    if multisampled {
-                        if alpha == 1. {
-                            gl.disable(gl::SAMPLE_COVERAGE);
-                        } else {
-                            if last == 1. {
-                                gl.enable(gl::SAMPLE_COVERAGE);
-                            }
-                            gl.sample_coverage(alpha.abs(), alpha < 0.);
-                        }
-                    } else {
-                        gl.uniform_1_f32(coverage.as_ref(), alpha);
-                    }
-                    last = alpha;
-                }
-                self.submitted += range.len();
-                gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
-            });
-            if multisampled && last != 1. {
-                gl.disable(gl::SAMPLE_COVERAGE);
-            }
+            self.submitted = ground as usize + self.vegetation(gl, scene, vp, eye);
             if multisampled && view.camera.walk {
-                gl.sample_coverage(1., false);
                 gl.disable(gl::SAMPLE_ALPHA_TO_COVERAGE);
                 gl.disable(gl::SAMPLE_ALPHA_TO_ONE);
             }
@@ -640,10 +666,18 @@ impl Device {
             gl.uniform_1_i32(pass.as_ref(), 1);
             gl.draw_arrays(gl::TRIANGLES, 0, 3);
             gl.depth_func(gl::LESS);
-            if let Some(range) = view.selected.and_then(|i| scene.items.get(i)) {
+            if let Some(index) = view.selected
+                && let Some(range) = scene.items.get(index)
+            {
                 gl.depth_func(gl::LEQUAL);
                 gl.uniform_1_i32(pass.as_ref(), 4);
-                gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
+                let coverage = loc("coverage");
+                scene
+                    .walk
+                    .draw_item(index, range.clone(), eye, |range, alpha| {
+                        gl.uniform_1_f32(coverage.as_ref(), alpha);
+                        gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
+                    });
                 gl.depth_func(gl::LESS);
             }
             if !view.preview.vertices.is_empty() {

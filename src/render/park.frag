@@ -4,6 +4,8 @@ uniform bool multisampled;
 uniform bool grid;
 uniform float grid_step;
 uniform float coverage;
+uniform vec2 shadow_origin;
+uniform float sample_phase;
 in vec3 world;
 in vec3 rest_position;
 in vec3 color;
@@ -122,7 +124,32 @@ float canopyDetail(float footprint, inout float opacity) {
     return 1. + visible * clamp((cluster-.60)*.51 + (blade-.60)*.45*fine, -.33,.28);
 }
 
+// A signed split chooses disjoint samples for the two meshes. Round the
+// fractional sample independently at each pixel so moving through a band
+// never changes a whole crown by 1/4 at once on a four-sample surface.
+void lodSplit(float share, float rank) {
+    if (share == 1.) return;
+    if (share == 0.) discard;
+#ifdef GL_ARB_sample_shading
+    if (multisampled && (pass == 3 || pass == 4)) {
+        int n = min(gl_NumSamples, 16);
+        int count = int(abs(share) * float(n) + rank);
+        int bits = (1 << count) - 1;
+        // Rotate the mask to avoid favoring one edge of a leaf or the
+        // same samples as alpha-to-coverage in a perforated canopy.
+        int shift = int(fract(rank * 17.) * float(n));
+        int mask = (bits | (bits << n)) >> shift;
+        gl_SampleMask[0] &= share < 0. ? ~mask : mask;
+        return;
+    }
+#endif
+    if (share < 0. ? rank < -share : rank >= share) discard;
+}
+
 void main() {
+#ifdef GL_ARB_sample_shading
+    gl_SampleMask[0] = -1;
+#endif
     float opacity = 1.;
     if (pass == 1) {
         vec3 env = environment();
@@ -131,6 +158,11 @@ void main() {
     }
     if (pass == 0 || pass == 6) {
         // Only the cutout matters for depth and design overlays.
+        if (pass == 0 && coverage != 1.) {
+            // Anchor the mask to the light's texel lattice as the map scrolls.
+            vec2 cell = floor(gl_FragCoord.xy) - shadow_origin;
+            lodSplit(coverage, fract(52.9829189 * fract(dot(cell, vec2(.06711056,.00583715)))));
+        }
         if (plant > 1.5) canopyDetail(0., opacity);
         if (pass == 0) return;
         float alpha = .52;
@@ -149,22 +181,20 @@ void main() {
         float width = pass == 3 && walk && multisampled ? max(length(dx),length(dy)) : 0.;
         detail = canopyDetail(width, opacity);
     }
-    if (pass == 3 && walk) {
-        // Scramble a four-pixel ordering independently in each 2x2 block.
-        // Complementary meshes use the same threshold at any given pixel.
-        vec2 cell = floor(gl_FragCoord.xy);
-        float lane = mod(cell.y, 2.) + 2. * mod(cell.x + cell.y, 2.);
-        float sampleId = fract(.25 * lane + hash(floor(cell * .5)));
-        if (coverage < 0. ? sampleId < -coverage : sampleId >= coverage) discard;
+    if (walk && (pass == 3 || pass == 4 || pass == 8)) {
+        float sampleId = fract(interleavedNoise() + (pass == 8 ? 0. : sample_phase));
+        lodSplit(coverage, sampleId);
         float fade = smoothstep(76.,95.,distance(world.xz,eye.xz));
-        if (multisampled) {
-            // A quarter-step of dithering softens four-sample transitions.
-            opacity *= saturate(1. - fade + (sampleId - .5) * fade * (1.-fade));
-        } else {
-            if (sampleId < fade) discard;
-            // Mark only LOD transitions for the single-sample resolve.
-            if (hdr && (fade > 0. || coverage != 1.)) opacity = 0.;
+        if (pass != 8) {
+            // Walking is unconstrained. Fade through a scale figure or
+            // foliage brushing the lens before the near plane clips it.
+            // Leave sufficient room to inspect a small flower up close.
+            float front = smoothstep(.055, plant > .5 ? .23 : .65, distance(world,eye));
+            fade = max(fade, 1. - front);
         }
+        // Use an independent ordering for the near and far cutoffs.
+        if (fade > 0.) lodSplit(1. - fade, fract(7. * sampleId + .37));
+        if (!multisampled && hdr && pass == 3 && (fade > 0. || coverage != 1.)) opacity = 0.;
     }
     vec3 normal = cross(dx,dy);
     normal *= inversesqrt(max(dot(normal,normal), 1.e-24));

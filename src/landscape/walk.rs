@@ -1,6 +1,6 @@
 //! Camera-independent packets for a walking snapshot. Keep both meshes
 //! resident across each transition, then choose coverage at the actual eye.
-use super::{Detail, Scope};
+use super::Detail;
 use crate::{catalog::Catalog, mesh::Scene, models, park::Park};
 use glam::{Mat4, Vec2, Vec3A, Vec4, vec2, vec3};
 use rayon::prelude::*;
@@ -9,52 +9,10 @@ use std::{
     sync::{Arc, Weak},
 };
 
-// The camera can move 2.25 m before requesting a fresh snapshot. The
-// extra 75 cm allow time for background construction during a fast walk.
-pub(super) const PAD: f32 = 3.;
-
-#[derive(Clone, Copy)]
-pub(super) struct Bands {
-    pub near: f32,
-    pub mid: f32,
-}
-
-impl Bands {
-    pub fn patch(density: f32, laptop: bool) -> Self {
-        // End each transition before the nearest-N safety cap. Derive
-        // distances from the recipe, never from the current camera rank.
-        let (near, mid) = reach(laptop);
-        let budget =
-            |count: f32| (count / (std::f32::consts::PI * density.max(0.001))).sqrt() - PAD;
-        Self {
-            near: near.min(budget(if laptop { 31. } else { 58. })).max(1.6),
-            mid: mid.min(budget(if laptop { 390. } else { 1000. })).max(4.8),
-        }
-    }
-}
-pub(super) fn reach(laptop: bool) -> (f32, f32) {
-    if laptop { (10., 33.) } else { (15., 46.) }
-}
-
-// Hand-placed focal plants in small gardens can stay in their original
-// shape for the entire walk. Don't cross-fade a specimen into a different
-// branching pattern if we can keep all of them resident.
-pub(crate) fn keep_manual(park: &Park, laptop: bool) -> bool {
-    park.site.scale() == 1.
-        || (!laptop && park.items.len() <= 24 && park.site.width.hypot(park.site.depth) <= 70.)
-}
-
-pub(crate) fn full_radius(scope: Scope) -> f32 {
-    reach(scope.laptop).0 + PAD
-}
-
-pub(crate) fn middle_radius(scope: Scope) -> f32 {
-    reach(scope.laptop).1 + PAD
-}
-
 #[derive(Default)]
 pub(crate) struct Walk {
     packets: Vec<Packet>,
+    fades: Vec<Fade>,
     start: usize,
     pub source: Weak<Scene>,
     // Previous vertex offset, destination range. Only large byte-identical
@@ -66,18 +24,68 @@ struct Packet {
     low: Vec3A,
     high: Vec3A,
     root: Vec2,
-    coarse: Range<usize>,
-    fade: [f32; 2],
+    fades: Range<usize>,
+}
+
+struct Fade {
+    band: [f32; 2],
+    lower: Range<usize>,
+}
+
+struct Blend {
+    primary: Range<usize>,
+    coverage: f32,
+    secondary: Range<usize>,
+}
+
+impl Blend {
+    fn opaque(range: Range<usize>) -> Self {
+        Self {
+            primary: range,
+            coverage: 1.,
+            secondary: 0..0,
+        }
+    }
+
+    fn draw(self, mut draw: impl FnMut(Range<usize>, f32)) {
+        if !self.primary.is_empty() {
+            draw(self.primary, self.coverage);
+        }
+        if !self.secondary.is_empty() {
+            draw(self.secondary, -self.coverage);
+        }
+    }
 }
 
 impl Packet {
-    fn coverage(&self, eye: Vec2) -> f32 {
-        if self.coarse.is_empty() {
-            return 1.;
+    fn blend(&self, fades: &[Fade], mut range: Range<usize>, eye: Option<Vec2>) -> Blend {
+        if !self.fades.is_empty()
+            && let Some(eye) = eye
+        {
+            let distance = self.root.distance(eye);
+            for fade in &fades[self.fades.clone()] {
+                let [start, end] = fade.band;
+                if distance <= start {
+                    break;
+                }
+                if distance < end {
+                    let x = (distance - start) / (end - start);
+                    let weight = 1. - x * x * (3. - 2. * x);
+                    if weight > 0. && weight < 1. {
+                        return Blend {
+                            primary: range,
+                            coverage: weight,
+                            secondary: fade.lower.clone(),
+                        };
+                    }
+                    if weight >= 1. {
+                        break;
+                    }
+                }
+                range = fade.lower.clone();
+            }
         }
-        let [near, far] = self.fade;
-        let x = ((eye.distance(self.root) - near) / (far - near)).clamp(0., 1.);
-        1. - x * x * (3. - 2. * x)
+        Blend::opaque(range)
     }
 }
 
@@ -100,102 +108,133 @@ impl Frustum {
 }
 
 impl Walk {
-    pub(super) fn build(scene: &mut Scene, park: &Park, cat: &Catalog, layout: &super::Layout) {
-        let scope = scene.scope;
-        if !scope.walk {
+    pub(super) fn build(
+        scene: &mut Scene,
+        park: &Park,
+        cat: &Catalog,
+        layout: &super::Layout,
+        scratch: &mut crate::mesh::Scratch,
+    ) {
+        if !scene.scope.walk {
             return;
         }
-        let (near, mid) = reach(scope.laptop);
-        let manual_lod = !keep_manual(park, scope.laptop);
-        let mut packets = Vec::with_capacity(scene.items.len());
-        let mut mesh = crate::mesh::Mesh::new(scene.mesh.season);
-        mesh.woodland = true;
-        for i in 0..scene.items.len() {
-            let (at, species, seed, detail) = if let Some(item) = park.items.get(i) {
-                let at = [item.x, item.z];
-                let d = item.center().distance_squared(scope.center);
-                let detail = if scene.manual_proxy[i] {
-                    Detail::Proxy(d < middle_radius(scope).powi(2))
+        let count = scene.items.len();
+        let year = scene.year;
+        let crowns = scene.crowns.clone();
+        let manual = park.items.len();
+        // Keep the expensive hand-placed models on the same parallel path
+        // as their primary meshes. Extra levels have no separate pick IDs.
+        scene.append_batches(
+            &mut scratch.fades,
+            &layout.transitions,
+            1,
+            |mesh, _, step| {
+                let Some(level) = step.next else { return };
+                let i = step.index;
+                if let Some(item) = park.items.get(i) {
+                    mesh.manual(item, cat, year, level, park.site.scale() > 1.);
+                    crowns.manual(i).shape(&mut mesh.vertices, [item.x, item.z]);
                 } else {
-                    Detail::Full(false)
-                };
-                (at, cat.get(&item.id), item.seed, detail)
-            } else {
-                let j = i - park.items.len();
-                let plant = scene.generated[j];
-                (
-                    plant.at,
-                    Some(&cat.plants[plant.species]),
-                    plant.seed,
-                    layout.details[j],
-                )
-            };
-            let root = Vec2::from(at);
-            let d = root.distance(vec2(scope.center.x, scope.center.z));
-            let Bands { near, mid } = if i < park.items.len() {
-                Bands { near, mid }
-            } else {
-                layout.bands[scene.generated[i - park.items.len()].patch]
-            };
-            let (fade, lower) = match detail {
-                Detail::Full(_) => ([near * 0.71, near], true),
-                Detail::Proxy(true) => ([mid * 0.68, mid], false),
-                Detail::Proxy(false) => ([0., 0.], false),
-            };
-            let start = scene.mesh.vertices.len();
-            if let Some(s) = species
-                && d >= fade[0] - PAD
-                && d <= fade[1] + PAD
-                && fade[1] > 0.
-                && (i >= park.items.len() || manual_lod)
-            {
-                mesh.vertices.clear();
-                models::proxy(
-                    &mut mesh,
-                    vec3(at[0], 0., at[1]),
-                    s,
-                    scene.year,
-                    seed,
-                    lower,
-                );
-                let crown = if i < park.items.len() {
-                    scene.crowns.manual(i)
-                } else {
-                    scene
-                        .crowns
-                        .generated(scene.generated[i - park.items.len()])
-                };
-                crown.shape(&mut mesh.vertices, at);
-                scene.mesh.vertices.extend_from_slice(&mesh.vertices);
-            }
-            packets.push(Packet {
-                root,
-                fade,
-                coarse: start..scene.mesh.vertices.len(),
-                low: Vec3A::splat(f32::INFINITY),
-                high: Vec3A::splat(f32::NEG_INFINITY),
-            });
-        }
+                    let plant = layout.plants[i - manual];
+                    let [x, z] = plant.at;
+                    let Detail::Proxy(mid) = level else {
+                        unreachable!()
+                    };
+                    mesh.woodland = true;
+                    models::proxy(
+                        mesh,
+                        vec3(x, 0., z),
+                        &cat.plants[plant.species],
+                        year,
+                        plant.seed,
+                        mid,
+                    );
+                    crowns.generated(plant).shape(&mut mesh.vertices, plant.at);
+                }
+            },
+        );
+        let fades: Vec<_> = layout
+            .transitions
+            .iter()
+            .zip(scene.items.drain(count..))
+            .map(|(step, lower)| Fade {
+                band: step.band,
+                lower,
+            })
+            .collect();
         let vertices = &scene.mesh.vertices;
+        let mut next = 0;
+        let mut packets: Vec<_> = park
+            .items
+            .iter()
+            .map(|item| vec2(item.x, item.z))
+            .chain(scene.generated.iter().map(|p| Vec2::from(p.at)))
+            .enumerate()
+            .map(|(index, root)| {
+                let begin = next;
+                while layout
+                    .transitions
+                    .get(next)
+                    .is_some_and(|step| step.index == index)
+                {
+                    next += 1;
+                }
+                Packet {
+                    root,
+                    fades: begin..next,
+                    low: Vec3A::splat(f32::INFINITY),
+                    high: Vec3A::splat(f32::NEG_INFINITY),
+                }
+            })
+            .collect();
+        debug_assert_eq!(next, fades.len());
+        debug_assert_eq!(count, packets.len());
         packets
             .par_iter_mut()
             .zip(&scene.items)
             .for_each(|(packet, range)| {
-                for v in vertices[range.clone()]
-                    .iter()
-                    .chain(&vertices[packet.coarse.clone()])
-                {
+                for v in vertices[range.clone()].iter().chain(
+                    fades[packet.fades.clone()]
+                        .iter()
+                        .flat_map(|f| &vertices[f.lower.clone()]),
+                ) {
                     let point = Vec3A::new(v[0], v[1], v[2]);
                     packet.low = packet.low.min(point);
                     packet.high = packet.high.max(point);
                 }
+                // The wind can move the outer leaves beyond their rest bounds.
+                packet.low -= Vec3A::splat(0.08);
+                packet.high += Vec3A::splat(0.08);
             });
         scene.walk = Self {
             packets,
+            fades,
             copies: Vec::new(),
             source: Weak::new(),
             start: scene.items.first().map_or(vertices.len(), |r| r.start),
         };
+    }
+
+    // Visit destinations in buffer order, including a lower mesh that can
+    // become the primary mesh (or vice versa) on the next step.
+    fn ranges<'a>(
+        &'a self,
+        items: &'a [Range<usize>],
+    ) -> impl Iterator<Item = ((u32, u32, usize), &'a Range<usize>)> {
+        let primary = self.packets.iter().zip(items);
+        let lower = self
+            .packets
+            .iter()
+            .filter(|p| !p.fades.is_empty())
+            .flat_map(|p| {
+                self.fades[p.fades.clone()]
+                    .iter()
+                    .map(move |f| (p, &f.lower))
+            });
+        primary
+            .chain(lower)
+            .filter(|(_, r)| r.len() >= 1024)
+            .map(|(p, r)| ((p.root.x.to_bits(), p.root.y.to_bits(), r.len()), r))
     }
 
     pub(super) fn reuse(scene: &mut Scene, previous: &Arc<Scene>) {
@@ -207,15 +246,7 @@ impl Walk {
         {
             return;
         }
-        let key = |p: &Packet| (p.root.x.to_bits(), p.root.y.to_bits());
-        let index: HashMap<_, _> = previous
-            .walk
-            .packets
-            .iter()
-            .zip(&previous.items)
-            .filter(|(_, r)| r.len() >= 1024)
-            .map(|(p, r)| (key(p), r))
-            .collect();
+        let index: HashMap<_, _> = previous.walk.ranges(&previous.items).collect();
         let mut copies: Vec<(usize, Range<usize>)> = Vec::new();
         let mut compare = |src: Range<usize>, dst: Range<usize>| {
             if src.len() != dst.len() || dst.len() < 1024 {
@@ -239,10 +270,8 @@ impl Walk {
             }
         };
         compare(0..previous.walk.start, 0..scene.walk.start);
-        for (packet, dst) in scene.walk.packets.iter().zip(&scene.items) {
-            if dst.len() >= 1024
-                && let Some(src) = index.get(&key(packet))
-            {
+        for (key, dst) in scene.walk.ranges(&scene.items) {
+            if let Some(src) = index.get(&key) {
                 compare((*src).clone(), dst.clone());
             }
         }
@@ -259,10 +288,25 @@ impl Walk {
         if p.root.distance_squared(eye) > 95. * 95. {
             return 0..0;
         }
-        if p.coverage(eye) < 0.5 {
-            p.coarse.clone()
+        let blend = p.blend(&self.fades, full, Some(eye));
+        if blend.coverage < 0.5 {
+            blend.secondary
         } else {
-            full
+            blend.primary
+        }
+    }
+
+    pub(crate) fn draw_item(
+        &self,
+        index: usize,
+        full: Range<usize>,
+        eye: Option<Vec2>,
+        mut draw: impl FnMut(Range<usize>, f32),
+    ) {
+        if let Some(p) = self.packets.get(index) {
+            p.blend(&self.fades, full, eye).draw(draw);
+        } else {
+            draw(full, 1.);
         }
     }
 
@@ -282,27 +326,21 @@ impl Walk {
         let frustum = Frustum::new(matrix);
         let mut run = scene.ground_end..self.start;
         for (packet, range) in self.packets.iter().zip(&scene.items) {
-            if range.is_empty() || !frustum.contains(packet) {
+            if !frustum.contains(packet) {
                 continue;
             }
-            let coverage = eye.map_or(1., |p| packet.coverage(p));
-            if coverage == 1. && range.start == run.end {
-                run.end = range.end;
+            let blend = packet.blend(&self.fades, range.clone(), eye);
+            if blend.coverage == 1. && blend.primary.start == run.end {
+                run.end = blend.primary.end;
                 continue;
             }
             if !run.is_empty() {
                 draw(run, 1.);
             }
-            if coverage == 1. {
-                run = range.clone();
+            if blend.coverage == 1. {
+                run = blend.primary;
             } else {
-                if coverage > 0. {
-                    draw(range.clone(), coverage);
-                }
-                draw(
-                    packet.coarse.clone(),
-                    if coverage == 0. { 1. } else { -coverage },
-                );
+                blend.draw(&mut draw);
                 run = range.end..range.end;
             }
         }
@@ -315,6 +353,7 @@ impl Walk {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::landscape::Scope;
     use crate::{
         camera::Camera, catalog::Season, landscape::Builder, park::Design, planting::Plan,
     };
@@ -329,8 +368,7 @@ mod tests {
             low: at + Vec3A::new(-1., -1., -6.),
             high: at + Vec3A::new(1., 1., -4.),
             root: Vec2::ZERO,
-            coarse: 3..6,
-            fade: [10., 15.],
+            fades: 0..1,
         };
         assert!(frustum.contains(&packet));
         packet.low.z += 10.;
@@ -339,7 +377,139 @@ mod tests {
         packet.low.z -= 10.;
         assert!(frustum.contains(&packet));
         for (z, w) in [(0., 1.), (10., 1.), (12.5, 0.5), (15., 0.), (20., 0.)] {
-            assert_eq!(packet.coverage(vec2(0., z)), w);
+            let fades = [Fade {
+                band: [10., 15.],
+                lower: 3..6,
+            }];
+            let blend = packet.blend(&fades, 0..3, Some(vec2(0., z)));
+            assert_eq!(
+                if blend.primary.start == 0 {
+                    blend.coverage
+                } else {
+                    0.
+                },
+                w
+            );
+        }
+    }
+
+    // Compare the actual vertex bytes *and* signed weights of both draws
+    // using the live eye. A dominant-mesh length check alone misses a
+    // change in branch placement, an omitted lower level or a weight jump.
+    #[test]
+    fn rebuilding_a_walk_never_changes_visible_plant_geometry_at_the_same_eye() {
+        let catalog = Catalog::embedded();
+        for (name, file) in [
+            ("native", include_str!("../../data/scenarios/native.json")),
+            ("lagoon", include_str!("../../data/scenarios/lagoon.json")),
+            ("tineo", include_str!("../../data/scenarios/tineo.json")),
+            ("pocket", include_str!("../../data/scenarios/pocket.json")),
+        ] {
+            let design = serde_json::from_str::<Design>(file).unwrap();
+            let park = design.park;
+            let mut plan = Plan::default();
+            plan.sync(&park, &catalog);
+            for laptop in [false, true] {
+                let mut builder = Builder::default();
+                let mut current = Arc::new(Scene::default());
+                let mut build = |x, z| {
+                    let scope = Scope {
+                        walk: true,
+                        near: true,
+                        laptop,
+                        radius: 100.,
+                        center: vec3(x, 0., z),
+                        ..Default::default()
+                    };
+                    builder.update(
+                        &mut current,
+                        &park,
+                        &catalog,
+                        &plan,
+                        scope,
+                        Season::Spring,
+                        design.year.unwrap(),
+                        None,
+                    );
+                    current.clone()
+                };
+                let a = build(2.42, 8.35);
+                let b = build(1.02, 6.35);
+                assert_eq!(a.walk.packets.len(), b.walk.packets.len());
+                for (i, p) in a.walk.packets.iter().enumerate() {
+                    let j = if i < park.items.len() {
+                        i
+                    } else {
+                        let plant = a.generated[i - park.items.len()];
+                        park.items.len() + b.generated.iter().position(|q| *q == plant).unwrap()
+                    };
+                    assert_eq!(b.walk.packets[j].root, p.root);
+                    for eye in [vec2(2.42, 8.35), vec2(1.02, 6.35), vec2(1.45, 7.92)] {
+                        let parts = |s: &Scene, k: usize| {
+                            let mut v = Vec::new();
+                            s.walk
+                                .draw_item(k, s.items[k].clone(), Some(eye), |r, w| v.push((r, w)));
+                            v
+                        };
+                        let first = parts(&a, i);
+                        let second = parts(&b, j);
+                        assert_eq!(first.len(), second.len(), "{name} {laptop} at {:?}", p.root);
+                        for ((ra, wa), (rb, wb)) in first.into_iter().zip(second) {
+                            assert_eq!(wa, wb);
+                            assert!(
+                                a.mesh.vertices[ra] == b.mesh.vertices[rb],
+                                "{name} {laptop} changed a branch at {:?}",
+                                p.root
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn two_transitions_can_fit_in_one_walk_snapshot_in_either_direction() {
+        let p = Packet {
+            low: Vec3A::ZERO,
+            high: Vec3A::ONE,
+            root: Vec2::ZERO,
+            fades: 0..2,
+        };
+        let mut fades = [
+            Fade {
+                band: [1.4, 2.4],
+                lower: 3..6,
+            },
+            Fade {
+                band: [3.1, 5.2],
+                lower: 6..9,
+            },
+        ];
+        for (end, visible) in [(9, 1.), (6, 0.)] {
+            fades[1].lower = 6..end;
+            let weights = |cm: i32| {
+                let mut weights = [0.; 3];
+                let eye = vec2(cm as f32 * 0.01, 0.);
+                p.blend(&fades, 0..3, Some(eye)).draw(|r, w| {
+                    assert!(w != 0. && w.abs() <= 1.);
+                    weights[r.start / 3] = if w < 0. { 1. + w } else { w };
+                });
+                weights
+            };
+            assert_eq!(weights(0), [1., 0., 0.]);
+            assert_eq!(weights(260), [0., 1., 0.]);
+            assert_eq!(weights(530), [0., 0., visible]);
+            let mut prev = weights(0);
+            for cm in (0..=550).chain((0..550).rev()) {
+                let w = weights(cm);
+                let sum = w.iter().sum::<f32>();
+                if visible > 0. || cm <= 310 {
+                    assert!((sum - 1.).abs() < 1e-6);
+                }
+                assert!(w.into_iter().zip(prev).all(|(a, b)| (a - b).abs() < 0.016));
+                prev = w;
+            }
         }
     }
 

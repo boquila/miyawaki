@@ -21,20 +21,20 @@ struct Inputs {
 
 impl Inputs {
     fn build(&self, year: f32, scratch: &mut Scratch) -> Scene {
+        let layout = self
+            .layout
+            .get_or_init(|| Layout::new(&self.plan, &self.catalog, self.scope, &self.park));
         let mut scene = Scene::build_reusing(
             &self.park,
             &self.catalog,
             year,
             self.season,
-            self.scope,
+            layout,
             self.stand.frame(&self.catalog, year),
             scratch,
         );
-        let layout = self
-            .layout
-            .get_or_init(|| Layout::new(&self.plan, &self.catalog, self.scope, &self.park));
         layout.draw(&mut scene, &self.catalog, year, scratch);
-        super::walk::Walk::build(&mut scene, &self.park, &self.catalog, layout);
+        super::walk::Walk::build(&mut scene, &self.park, &self.catalog, layout, scratch);
         scene
     }
 }

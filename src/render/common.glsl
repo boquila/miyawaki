@@ -1,4 +1,7 @@
 #version 330 core
+#ifdef GL_ARB_sample_shading
+#extension GL_ARB_sample_shading : enable
+#endif
 uniform mat4 inverse_vp;
 uniform mat4 light;
 uniform sampler2DShadow depth_tex;

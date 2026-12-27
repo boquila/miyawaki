@@ -112,6 +112,26 @@ impl Mesh {
         start..self.vertices.len()
     }
 
+    pub(crate) fn manual(
+        &mut self,
+        item: &Item,
+        cat: &Catalog,
+        year: f32,
+        detail: crate::landscape::Detail,
+        woodland: bool,
+    ) {
+        use crate::landscape::Detail;
+        self.close = matches!(detail, Detail::Full(true));
+        self.woodland = woodland && !self.close;
+        if let Detail::Proxy(mid) = detail
+            && let Some(s) = cat.get(&item.id)
+        {
+            models::proxy(self, item.center(), s, year, item.seed, mid);
+        } else {
+            self.item(item, cat, year);
+        }
+    }
+
     fn people(&mut self, at: Vec3, yaw: f32) {
         use models::people::{ADULT, CHILD, figure};
         for (height, offset, child) in [(ADULT, -0.34, false), (CHILD, 0.34, true)] {
@@ -154,6 +174,7 @@ pub(crate) struct Scratch {
     manual: Vec<Vec<Vertex>>,
     pub near: Vec<Vec<Vertex>>,
     pub far: Vec<Vec<Vertex>>,
+    pub fades: Vec<Vec<Vertex>>,
 }
 
 #[derive(Default)]
@@ -171,7 +192,6 @@ pub struct Scene {
     pub ground_end: usize,
     pub(crate) ground_casters: Range<usize>,
     pub(crate) walk: crate::landscape::walk::Walk,
-    pub(crate) manual_proxy: Vec<bool>,
     pub items: Vec<Range<usize>>,
     pub year: f32,
 }
@@ -247,21 +267,22 @@ impl Scene {
             cat,
             year,
             season,
-            scope,
+            &crate::landscape::Layout::new(&Default::default(), cat, scope, park),
             stand.frame(cat, year),
             &mut Scratch::default(),
         )
     }
 
-    pub fn build_reusing(
+    pub(crate) fn build_reusing(
         park: &Park,
         cat: &Catalog,
         year: f32,
         season: Season,
-        scope: crate::landscape::Scope,
+        layout: &crate::landscape::Layout,
         competition: crate::crowns::Frame,
         scratch: &mut Scratch,
     ) -> Self {
+        let scope = layout.scope;
         let mut mesh = Mesh::new(season);
         mesh.vertices = std::mem::take(&mut scratch.vertices);
         mesh.vertices.clear();
@@ -274,8 +295,7 @@ impl Scene {
         let mut nearest = Vec::new();
         let mut simplified = vec![false; park.items.len()];
         let large_walk = scope.walk && park.site.scale() > 1.;
-        let compact = large_walk && crate::landscape::walk::keep_manual(park, scope.laptop);
-        if (large_walk && !compact) || (scope.laptop && park.items.len() > 32) {
+        if !scope.walk && scope.laptop && park.items.len() > 32 {
             // Spend most of the budget on tree silhouettes. Limit work even
             // when the designer adds many individual beds in the same place.
             let mut candidates: Vec<_> = park
@@ -289,20 +309,14 @@ impl Scene {
                 })
                 .collect();
             candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-            let mut remaining = if large_walk && !scope.laptop {
-                [42usize, 16, 32]
-            } else {
-                [24, 12, 24]
-            };
+            let mut remaining = [24usize, 12, 24];
             for (d, i, group) in candidates {
                 let (layer, reach) = match group {
                     crate::catalog::Group::Tree => (0, 20.),
                     crate::catalog::Group::Shrub => (1, 6.),
                     crate::catalog::Group::Flower => (2, 5.),
                 };
-                let in_range = if large_walk {
-                    d < crate::landscape::walk::full_radius(scope).powi(2)
-                } else if scope.near {
+                let in_range = if scope.near {
                     d <= reach * reach
                 } else {
                     layer == 0 && scope.radius <= 64.
@@ -314,7 +328,7 @@ impl Scene {
                 }
             }
         }
-        if scope.near && !scope.laptop && (!large_walk || compact) {
+        if scope.near && !scope.laptop && !scope.walk {
             for (i, item) in park.items.iter().enumerate() {
                 let d = item.center().distance_squared(scope.center);
                 if d <= 81. && item.id != BENCH {
@@ -343,7 +357,6 @@ impl Scene {
             ground_end,
             ground_casters,
             walk: Default::default(),
-            manual_proxy: Vec::new(),
             items: vec![],
             year,
         };
@@ -353,34 +366,20 @@ impl Scene {
             let first = scene.items.len();
             scene.append_batches(&mut scratch.manual, items, 1, |mesh, i, item| {
                 let start = mesh.vertices.len();
-                mesh.close = nearest.iter().any(|&(_, j)| first + i == j);
-                mesh.woodland = large_walk && !mesh.close;
-                if simplified[first + i]
-                    && let Some(s) = cat.get(&item.id)
-                {
+                let detail = if scope.walk {
+                    layout.manual[first + i]
+                } else if simplified[first + i] {
                     let dist = item.center().distance_squared(scope.center);
-                    let middle = if large_walk {
-                        crate::landscape::walk::middle_radius(scope)
-                    } else {
-                        34.
-                    };
-                    models::proxy(
-                        mesh,
-                        item.center(),
-                        s,
-                        year,
-                        item.seed,
-                        dist < middle * middle,
-                    );
+                    crate::landscape::Detail::Proxy(dist < 34. * 34.)
                 } else {
-                    mesh.item(item, cat, year);
-                }
+                    crate::landscape::Detail::Full(nearest.iter().any(|&(_, j)| first + i == j))
+                };
+                mesh.manual(item, cat, year, detail, large_walk);
                 crowns
                     .manual(first + i)
                     .shape(&mut mesh.vertices[start..], [item.x, item.z]);
             });
         }
-        scene.manual_proxy = simplified;
         scene
     }
 
