@@ -46,6 +46,8 @@ Remove-Item Env:MIYAWAKI_VIEW, Env:MIYAWAKI_CLEAN, Env:MIYAWAKI_SIZE, Env:MIYAWA
 
 `MIYAWAKI_SIZE` requests a window of 1920 × 1080 (`1080p`), 2560 × 1440 (`1440p`) or 3840 × 2160 (`4k`) logical points, even when the monitor is smaller. Display scaling and the window manager can affect the final pixel dimensions. Only scripted captures and profiles use this option. They skip first-launch graphics setup and ignore personal preferences. Use `MIYAWAKI_GRAPHICS` with `minimum`, `low`, `laptop`, `balanced` or `detail` to test a specific preset. `MIYAWAKI_COMPACT` takes precedence. Captures without the interface use the entire window. Ordinary profiles print the park viewport inside the editor.
 
+To compare real-time presets, leave `MIYAWAKI_CLEAN` unset and use `MIYAWAKI_HIDE_CONTROLS=1` with a Walk capture. This gives the same view as pressing H. The [comparison](https://github.com/boquila/miyawaki/tree/main/assets/demos#graphics-presets) uses `walk:tineo`, `walk:quisco` and `walk:chanar` at `1080p`. A clean export always draws the full-detail park.
+
 ## Release workflow
 
 Pull requests to main, manual runs and published GitHub releases all exercise the same [workflow](https://github.com/boquila/miyawaki/blob/main/.github/workflows/release.yml). It uses Rust 1.99.1 on Windows x86-64, Ubuntu 24.04 x86-64 and macOS 15 Apple Silicon. Linux packages for OpenGL, X11, Wayland and headless rendering are listed in the [setup action](https://github.com/boquila/miyawaki/blob/main/.github/actions/setup/action.yml).

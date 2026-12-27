@@ -103,48 +103,38 @@ impl Gui {
             _ => None,
         };
         let default_size = if compact { [980., 650.] } else { [1400., 880.] };
-        let run = |multisampling| {
-            let mut opts = eframe::NativeOptions {
-                viewport: ViewportBuilder::default()
-                    .with_inner_size(size.unwrap_or(default_size))
-                    .with_clamp_size_to_monitor_size(size.is_none())
-                    .with_min_inner_size([970., 640.]),
-                depth_buffer: 24,
-                multisampling,
-                renderer: eframe::Renderer::Glow,
-                persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none()
-                    && !profile::enabled(),
+        // A multisampled window charges even Minimum for resolving every UI
+        // pixel. Request extra samples only inside the park's render target.
+        let mut opts = eframe::NativeOptions {
+            viewport: ViewportBuilder::default()
+                .with_inner_size(size.unwrap_or(default_size))
+                .with_clamp_size_to_monitor_size(size.is_none())
+                .with_min_inner_size([970., 640.]),
+            depth_buffer: 24,
+            renderer: eframe::Renderer::Glow,
+            persist_window: std::env::var_os("MIYAWAKI_CAPTURE").is_none() && !profile::enabled(),
 
-                ..Default::default()
-            };
-            opts.glow_options.vsync = !profile::enabled();
-            eframe::run_native(
-                "Miyawaki",
-                opts,
-                Box::new(|cc| {
-                    let gl = cc.gl.as_ref().ok_or("Missing OpenGL context")?;
-                    let mut app = Self::new(&cc.egui_ctx, cc.storage);
-                    if app.capture.is_some() || app.profile.is_some() {
-                        let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
-                        app.prepare_sample(&view)?;
-                    }
-                    if !scripted {
-                        app.graphics.attach(Renderer::adapter(gl));
-                    }
-                    app.renderer.initialize(gl, app.graphics.start_light())?;
-                    Ok(Box::new(app))
-                }),
-            )
+            ..Default::default()
         };
-        // Some desktop drivers and Xvfb expose OpenGL 3.3 without a
-        // multisampled window. Only retry failures during config selection.
-        if compact {
-            return run(0);
-        }
-        match run(4) {
-            Err(eframe::Error::NoGlutinConfigs(..)) => run(0),
-            result => result,
-        }
+        opts.glow_options.vsync = !profile::enabled();
+        eframe::run_native(
+            "Miyawaki",
+            opts,
+            Box::new(|cc| {
+                let gl = cc.gl.as_ref().ok_or("Missing OpenGL context")?;
+                let mut app = Self::new(&cc.egui_ctx, cc.storage);
+                if app.capture.is_some() || app.profile.is_some() {
+                    let view = std::env::var("MIYAWAKI_VIEW").unwrap_or_default();
+                    app.prepare_sample(&view)?;
+                }
+                if !scripted {
+                    app.graphics.attach(Renderer::adapter(gl));
+                }
+                app.renderer
+                    .initialize(gl, app.graphics.start_light(), compact)?;
+                Ok(Box::new(app))
+            }),
+        )
     }
 
     fn new(ctx: &Context, storage: Option<&dyn eframe::Storage>) -> Self {
@@ -694,14 +684,22 @@ impl eframe::App for Gui {
         }
     }
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        if self.setup_graphics(ui, frame) {
-            return;
-        }
         if self.profile.is_some() {
             self.profile_frame(ui);
-        } else {
-            self.show(ui);
+            return;
         }
+        if self.capture.is_none() {
+            self.graphics.refresh_display(ui.input(|i| i.time), || {
+                frame
+                    .winit_window()?
+                    .current_monitor()?
+                    .refresh_rate_millihertz()
+            });
+            if self.setup_graphics(ui, frame) {
+                return;
+            }
+        }
+        self.show(ui);
     }
 }
 
@@ -739,6 +737,7 @@ impl Gui {
             self.capture(&ctx);
             return;
         }
+        let walk_start = self.person.focus;
         if self.export.is_none() && self.export_result.is_none() {
             if self.planner.active
                 && !self.care.open
@@ -770,7 +769,7 @@ impl Gui {
         if self.export.is_some() || self.clean_capture() {
             return self.draw_export(ui);
         }
-        self.draw_editor(ui);
+        self.draw_editor(ui, self.walking && self.person.focus != walk_start);
     }
 
     fn draw_export(&mut self, ui: &Ui) {
@@ -793,6 +792,7 @@ impl Gui {
             full,
             self.scene.clone(),
             crate::render::View {
+                lod_eye: None,
                 camera,
                 options: crate::render::Options::detail(),
                 // Compact driver checks exercise the live projection, including
@@ -844,11 +844,11 @@ impl Gui {
         ctx.request_repaint();
     }
 
-    fn draw_editor(&mut self, ui: &mut Ui) {
+    fn draw_editor(&mut self, ui: &mut Ui, walked: bool) {
         let full = ui.max_rect();
         let ctx = ui.ctx().clone();
         if self.walking && self.hide_controls {
-            self.viewport(ui, full);
+            self.viewport(ui, full, walked);
             self.show_message(ui, full);
             self.capture(&ctx);
             return;
@@ -882,7 +882,7 @@ impl Gui {
         if self.comparison.is_some() {
             self.comparison_view(ui, view);
         } else {
-            self.viewport(ui, view);
+            self.viewport(ui, view, walked);
         }
         self.dialogs(&ctx);
         self.show_message(ui, view);

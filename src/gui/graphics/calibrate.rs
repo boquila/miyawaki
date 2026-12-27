@@ -108,18 +108,7 @@ impl Trial {
         })
     }
 
-    fn draw(&mut self, renderer: &Renderer, ui: &mut Ui) -> Option<(Preset, Option<f64>)> {
-        let measured = self.result.lock().unwrap().take();
-        if let Some(ms) = measured {
-            let previous = self.check.preset;
-            if let Some(result) = self.check.result(ms) {
-                return Some(result);
-            }
-            if previous != self.check.preset {
-                self.scene = None;
-            }
-        }
-        let full = ui.max_rect();
+    fn walk_callback(&mut self, renderer: &Renderer, full: Rect) -> PaintCallback {
         let q = self.check.preset.quality();
         let mut camera = Camera::walker();
         let travel = (self.check.rounds * (SAMPLES + WARM) + self.check.draws.len()) as f32;
@@ -137,6 +126,7 @@ impl Trial {
             ))
         });
         let view = crate::render::View {
+            lod_eye: None,
             camera,
             options: q.options,
             still: false,
@@ -150,12 +140,29 @@ impl Trial {
             ghost: None,
             preview: mesh::Mesh::default(),
         };
-        ui.painter().add(Shape::Callback(renderer.timed_draw(
-            full,
-            scene.clone(),
-            view,
-            self.result.clone(),
-        )));
+        renderer.timed_draw(full, scene.clone(), view, self.result.clone())
+    }
+
+    fn draw(
+        &mut self,
+        renderer: &Renderer,
+        ui: &mut Ui,
+        target_fps: u32,
+    ) -> Option<(Preset, Option<f64>)> {
+        let measured = self.result.lock().unwrap().take();
+        if let Some(ms) = measured {
+            let previous = self.check.preset;
+            if let Some(result) = self.check.result(ms) {
+                return Some(result);
+            }
+            if previous != self.check.preset {
+                self.scene = None;
+            }
+        }
+        // Keep the walk behind the controls. Defer building the next scene
+        // and scheduling its synchronous draw until after handling Skip.
+        let full = ui.max_rect();
+        let park_layer = ui.painter().add(Shape::Noop);
         let r = Rect::from_center_size(full.center_bottom() - vec2(0., 81.), vec2(510., 95.));
         panel(ui.painter(), r);
         let x = r.left() + 21.;
@@ -168,7 +175,7 @@ impl Trial {
             true,
         );
         let caption = format!(
-            "{}   ·   {} × {}   ·   Target 60 fps",
+            "{}   ·   {} × {}   ·   Target {target_fps} fps",
             self.check.preset.label(),
             self.width,
             self.height
@@ -197,6 +204,10 @@ impl Trial {
         {
             return Some((Preset::Low, None));
         }
+        ui.painter().set(
+            park_layer,
+            Shape::Callback(self.walk_callback(renderer, full)),
+        );
         ui.ctx().request_repaint();
         None
     }
@@ -270,7 +281,11 @@ impl Gui {
                 }
             }
         }
-        let result = self.trial.as_mut().unwrap().draw(&self.renderer, ui);
+        let result =
+            self.trial
+                .as_mut()
+                .unwrap()
+                .draw(&self.renderer, ui, self.graphics.target_fps());
         if let Some((preset, draw_ms)) = result {
             self.trial = None;
             self.graphics.finish(pixels, preset, draw_ms);
@@ -315,6 +330,33 @@ mod tests {
             }
         }
         panic!("setup did not finish in three rounds");
+    }
+
+    #[test]
+    fn skipping_setup_avoids_the_next_scene_and_gl_callback() {
+        let mut trial = Trial::new("Test", 1024, 720).unwrap();
+        let input = RawInput {
+            screen_rect: Some(rect(0., 0., 1024., 720.)),
+            events: vec![Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let output = Context::default().run_ui(input, |ui| {
+            let selected = trial.draw(&Renderer::default(), ui, 30);
+            assert_eq!(selected, Some((Preset::Low, None)));
+        });
+        assert!(trial.scene.is_none());
+        assert!(
+            !output
+                .shapes
+                .iter()
+                .any(|s| matches!(s.shape, Shape::Callback(_)))
+        );
     }
 
     #[test]

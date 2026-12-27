@@ -43,7 +43,7 @@ Design a park with native Chilean plants and walk through its first 20 years in 
 | Linux x86-64 | `miyawaki-linux-x86_64.tar.gz` | Run `./miyawaki` |
 | macOS Apple Silicon | `miyawaki-macos-arm64.tar.gz` | Run `./miyawaki` |
 
-On first launch, **Auto** times a short sample walk on this computer and chooses a preset targeting 60 fps. Press **F8** to open [Graphics](docs/guide.md#graphics), choose **Low** or **Minimum** on a slower laptop, or adjust individual effects.
+On first launch, **Auto** times a short sample walk on this computer and chooses a preset targeting up to 60 fps. Press **F8** to open [Graphics](docs/guide.md#graphics), choose **Low** or **Minimum** on a slower laptop, or adjust individual effects. [Compare all five presets in three parks](https://github.com/boquila/miyawaki/tree/main/assets/demos#graphics-presets).
 
 The first park opens in spring of year six. Drag to orbit, scroll to zoom, then choose **Walk** and use WASD to explore. For the boardwalk above, choose **Scenarios → Sendero del Tineo → Walk**. Press **H** to hide or restore the controls and **L** to cycle the light. Scroll to zoom, then point at a plant and press **F** for a [focused close-up](assets/screenshots/tineo-focus.png) in Detail mode. The [growth curves](docs/growth-research.md) are estimates for planning.
 

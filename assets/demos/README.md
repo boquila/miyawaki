@@ -31,6 +31,14 @@ This half-speed replay uses the camera moves and loaded areas recorded with only
 
 On the file page, choose **Download raw file** and open the saved HTML in a browser. Drag the divider or use the arrow keys to compare five matching views from the original desktop build and the updated renderer. Four more views show the new gardens. All pictures are embedded and work offline.
 
+## Graphics presets
+
+**[Download the graphics comparison](Miyawaki-graphics.html)** · Standalone HTML · 8.5 MiB
+
+Choose **Download raw file** on GitHub, then open the saved file in a browser. Switch between Tineo, Quisco and Chañar. Pick a preset on each side and move the divider. All 15 images are single Walk frames captured at 1920 × 1080 with the controls hidden. The gallery stores them as WebP files.
+
+In the app, press **F8** for [graphics settings](../../docs/guide.md#graphics). Auto times a walk on your computer. You can also set plant detail, 3D resolution, shadows, water and other effects independently. The [performance tests](../../docs/performance.md#choosing-a-preset) show which parts of a frame each setting changes.
+
 ## Flora of Chile
 
 **[Download the field guide](Miyawaki-flora.html)** · Standalone HTML · 9.2 MiB

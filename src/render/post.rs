@@ -212,21 +212,28 @@ impl Options {
 }
 
 impl Layout {
-    fn new(native: [i32; 2], window_samples: i32, options: Options, walk: bool) -> Option<Self> {
+    fn new(
+        native: [i32; 2],
+        window_samples: i32,
+        available: i32,
+        options: Options,
+        walk: bool,
+    ) -> Option<Self> {
         let percent = i32::from(options.scale.clamp(50, 100));
         let size = native.map(|n| ((n * percent + 50) / 100).max(1));
-        // A multisampled window still has per-sample color and depth costs
-        // when GL_MULTISAMPLE is disabled. Bypass it for the entire 3D scene.
-        if !options.post && size == native && (options.msaa || window_samples <= 1) {
+        let samples = if options.msaa {
+            samples_for(size, available)
+        } else {
+            0
+        };
+        // Use the window itself only when it already provides the requested
+        // sampling. Drivers may return a multisampled window unprompted.
+        if !options.post && size == native && (samples > 1) == (window_samples > 1) {
             return None;
         }
         Some(Self {
             size,
-            samples: if options.msaa {
-                samples_for(size, window_samples)
-            } else {
-                0
-            },
+            samples,
             post: options.post,
             effects: options.post && (options.occlusion || options.shafts(walk)),
             bloom: options.post && options.bloom,
@@ -371,8 +378,8 @@ impl Frame {
 
 // Keep the multisample scratch under 192 MiB. For larger surfaces the
 // composite instead filters high-contrast edges of a single-sample image.
-fn samples_for([w, h]: [i32; 2], window_samples: i32) -> i32 {
-    let count = window_samples.min(4);
+fn samples_for([w, h]: [i32; 2], available: i32) -> i32 {
+    let count = available.min(4);
     let bytes = i64::from(w) * i64::from(h) * i64::from(count) * 12;
     if count > 1 && bytes <= 192 * 1024 * 1024 {
         count
@@ -391,10 +398,11 @@ pub(super) struct Pipeline {
     mirror: Option<Target>,
     mirror_size: Option<[i32; 2]>,
     pub limit: i32,
+    max_samples: i32,
 }
 
 impl Pipeline {
-    pub unsafe fn new(gl: &gl::Context) -> Result<Self, String> {
+    pub unsafe fn new(gl: &gl::Context, compact: bool) -> Result<Self, String> {
         unsafe {
             let program = shaders::post(gl)?;
             Ok(Self {
@@ -406,6 +414,12 @@ impl Pipeline {
                 mirror_storage: Storage::default(),
                 mirror: None,
                 mirror_size: None,
+                // Keep the compact driver check explicitly single-sampled.
+                max_samples: if compact {
+                    0
+                } else {
+                    gl.get_parameter_i32(gl::MAX_SAMPLES)
+                },
                 limit: gl
                     .get_parameter_i32(gl::MAX_TEXTURE_SIZE)
                     .min(gl.get_parameter_i32(gl::MAX_RENDERBUFFER_SIZE)),
@@ -466,6 +480,7 @@ impl Pipeline {
         let layout = Layout::new(
             [v.width_px, v.height_px],
             window_samples,
+            self.max_samples,
             view.options,
             view.camera.walk,
         );
@@ -552,9 +567,10 @@ mod tests {
         let native = [1400, 880];
         for samples in [0, 4] {
             for walk in [false, true] {
-                assert_eq!(Layout::new(native, samples, Options::laptop(), walk), None);
+                let laptop = Layout::new(native, samples, samples, Options::laptop(), walk);
+                assert_eq!(laptop.map(|l| l.samples), (samples > 1).then_some(0));
                 assert_eq!(
-                    Layout::new(native, samples, Options::detail(), walk),
+                    Layout::new(native, samples, samples, Options::detail(), walk),
                     Some(Layout {
                         size: native,
                         samples,
@@ -574,9 +590,9 @@ mod tests {
             post: false,
             ..Options::detail()
         };
-        assert_eq!(Layout::new(native, 4, options, true), None);
+        assert_eq!(Layout::new(native, 4, 4, options, true), None);
         options.msaa = false;
-        assert_eq!(Layout::new(native, 0, options, true), None);
+        assert_eq!(Layout::new(native, 0, 4, options, true), None);
         for (scale, size) in [
             (100, native),
             (85, [922, 611]),
@@ -586,7 +602,7 @@ mod tests {
         ] {
             options.scale = scale;
             assert_eq!(
-                Layout::new(native, 4, options, true),
+                Layout::new(native, 4, 4, options, true),
                 Some(Layout {
                     size,
                     samples: 0,
@@ -596,9 +612,12 @@ mod tests {
                 })
             );
         }
-        assert_eq!(Layout::new([1, 1], 4, options, true).unwrap().size, [1, 1]);
+        assert_eq!(
+            Layout::new([1, 1], 4, 4, options, true).unwrap().size,
+            [1, 1]
+        );
         options.msaa = true;
-        assert_eq!(Layout::new(native, 4, options, true).unwrap().samples, 4);
+        assert_eq!(Layout::new(native, 4, 4, options, true).unwrap().samples, 4);
     }
 
     #[test]
@@ -608,7 +627,7 @@ mod tests {
             sunbeams: true,
             ..Options::laptop()
         };
-        let layout = |o, walk| Layout::new([1400, 880], 4, o, walk).unwrap();
+        let layout = |o, walk| Layout::new([1400, 880], 4, 4, o, walk).unwrap();
         let shafts = layout(options, true);
         assert!(shafts.post && shafts.effects && !shafts.bloom);
         assert!(!layout(options, false).effects);
@@ -623,7 +642,22 @@ mod tests {
     }
 
     #[test]
-    fn large_or_unmultisampled_windows_use_the_single_sample_path() {
+    fn single_sample_window_can_toggle_park_msaa_without_restarting() {
+        let layout = |o| Layout::new([1280, 720], 0, 8, o, true);
+        let mut laptop = Options::laptop();
+        assert_eq!(layout(laptop), None);
+        laptop.msaa = true;
+        assert_eq!(layout(laptop).unwrap().samples, 4);
+        assert_eq!(layout(Options::detail()).unwrap().samples, 4);
+        laptop.msaa = false;
+        assert_eq!(layout(laptop), None);
+        laptop.scale = 50;
+        assert_eq!(layout(laptop).unwrap().samples, 0);
+        assert_eq!(layout(laptop).unwrap().size, [640, 360]);
+    }
+
+    #[test]
+    fn large_surfaces_and_compact_checks_use_the_single_sample_path() {
         assert_eq!(samples_for([1400, 880], 4), 4);
         assert_eq!(samples_for([980, 650], 0), 0);
         assert_eq!(samples_for([3840, 2160], 4), 0);

@@ -342,13 +342,15 @@ impl Scene {
         camera: crate::camera::Camera,
         viewport: egui::Rect,
         cursor: egui::Pos2,
+        lod_eye: Option<crate::landscape::Eye>,
     ) -> Option<usize> {
+        let eye = lod_eye.unwrap_or_else(|| crate::landscape::Eye::new(camera, viewport));
         self.trace(
             park,
             cat,
             camera.pick_tolerance(viewport),
             camera.ray(viewport, cursor),
-            crate::landscape::Eye::new(camera, viewport),
+            eye,
         )
         .0
     }

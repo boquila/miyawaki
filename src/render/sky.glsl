@@ -73,9 +73,8 @@ vec3 foothills(vec3 sky, vec2 ridge, float altitude, float haze) {
     return sky;
 }
 
-vec3 landscape(vec3 d) {
+vec3 cloudsAndSun(vec3 d, float mu) {
     vec3 sky = skyLight(d);
-    float mu = max(0., dot(d, sun));
     vec2 cloud = 1.7 * d.xz / (max(.02, d.y) + .08);
     float puff = cumulus(cloud);
     float cover = smoothstep(season == 3 ? .395 : .535, .71, puff);
@@ -86,13 +85,15 @@ vec3 landscape(vec3 d) {
     sky = mix(sky, clouds, cover * smoothstep(.035,.31,d.y) * .81);
     sky += sunTint() * (1. - .74 * cover) *
            (.98 * pow(mu, 620.) + 23. * smoothstep(.99989, .99995, mu));
-    if (d.y > .38) return sky;
+    return sky;
+}
 
-    vec2 ridge = d.zx / max(length(d.xz), .00001);
+// Nearer rock layers are opaque. Shade the first one hit by the ray and
+// skip the more distant ridges and cloud noise hidden behind it.
+vec3 mountains(vec3 d, vec2 ridge, float haze, float mu) {
     vec2 tangent = vec2(-ridge.y, ridge.x);
     float facing = dot(tangent.yx, sun.xz);
-    float haze = .022 + .32 * pow(mu, 6.) * (.37 + warmth);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 2; i >= 0; --i) {
         float s = float(i);
         float h = ridgeHeight(ridge, s) + .020 * noise(52. * ridge);
         if (!laptop) h += .010 * noise(137. * ridge + s) + .004 * noise(284. * ridge);
@@ -117,12 +118,16 @@ vec3 landscape(vec3 d) {
             rock = mix(rock, mix(vec3(.34,.58,.95), 2.54 * sunTint(), lit), snow);
         }
         float mist = .12 - .046 * s + .092 * (1. - smoothstep(.0,.14,d.y));
-        sky = mix(rock, skyHorizon(), saturate(haze + mist));
+        return mix(rock, skyHorizon(), saturate(haze + mist));
     }
-    if (d.y < .061 && ground_cover != 2) {
-        float rise = ground_cover == 1 ? .022 * noise(31. * ridge) : 0.;
-        sky = foothills(sky, ridge, d.y - rise, haze);
-    }
+    return cloudsAndSun(d, mu);
+}
+
+vec3 landscape(vec3 d) {
+    float mu = max(0., dot(d, sun));
+    if (d.y > .38) return cloudsAndSun(d, mu);
+    vec2 ridge = d.zx / max(length(d.xz), .00001);
+    float haze = .022 + .32 * pow(mu, 6.) * (.37 + warmth);
     if (d.y < .008 * noise(ridge * 10.) - .003) {
         vec3 moss = season == 3 ? vec3(.213,.361,.17) :
                     season == 2 ? vec3(.46,.36,.115) : vec3(.32,.46,.119);
@@ -132,7 +137,12 @@ vec3 landscape(vec3 d) {
         vec2 meadow = eye.xz + d.xz * distanceM;
         float textureM = .62 + .48 * noise(meadow * .135) + .42 * noise(meadow * .049);
         vec3 field = moss * textureM * mix(vec3(1.),sunTint(),.69) * (1. - .41 * warmth);
-        sky = mix(field, skyHorizon(), .37 * haze + .15 * (1. - exp(-.025 * distanceM)));
+        return mix(field, skyHorizon(), .37 * haze + .15 * (1. - exp(-.025 * distanceM)));
+    }
+    vec3 sky = mountains(d, ridge, haze, mu);
+    if (d.y < .061 && ground_cover != 2) {
+        float rise = ground_cover == 1 ? .022 * noise(31. * ridge) : 0.;
+        sky = foothills(sky, ridge, d.y - rise, haze);
     }
     return sky;
 }

@@ -169,6 +169,30 @@ impl Window {
     }
 }
 
+// Keep the level-of-detail calculation inside the area the worker
+// prepared. The projection and pointer still follow the live camera.
+pub(super) fn covered(scope: Scope, mut eye: Eye) -> Eye {
+    if scope.walk || scope.radius == 0. {
+        return eye;
+    }
+    let window = Window::new(scope);
+    eye.span = eye.span.clamp(window.minimum, window.span);
+    if !scope.near {
+        eye.zoom = eye.zoom.min(CLOSE_ZOOM);
+    }
+    let center = if scope.sweep == Vec2::ZERO {
+        Vec2::new(scope.center.x, scope.center.z)
+    } else {
+        let t = (window.span - eye.span) / (window.span - window.minimum);
+        window.center + t * window.sweep
+    };
+    let delta = eye.at - center;
+    if delta.length_squared() > window.padding * window.padding {
+        eye.at = center + delta.normalize() * window.padding;
+    }
+    eye
+}
+
 fn reach(scope: Scope) -> (f32, f32) {
     if scope.economical() {
         // Keep small gardens inside the middle tier. A shorter far cutoff

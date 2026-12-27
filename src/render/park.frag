@@ -178,11 +178,7 @@ void main() {
         receiver = cross(dFdx(shadow_uv), dFdy(shadow_uv));
     vec2 groundWidth = abs(dx.xz) + abs(dy.xz);
     vec2 panelWidth = pass == 2 ? fwidth(panel_uv) : vec2(0.);
-    float detail = 1.;
-    if (plant > 1.5) {
-        float width = pass == 3 && walk && multisampled ? max(length(dx),length(dy)) : 0.;
-        detail = canopyDetail(width, opacity);
-    }
+    // Reject covered samples before evaluating the two scales of leaf noise.
     if ((walk || coverage != 1.) && (pass == 3 || pass == 4 || pass == 8)) {
         float sampleId = fract(interleavedNoise() + (pass == 8 ? 0. : sample_phase));
         lodSplit(coverage, sampleId);
@@ -197,6 +193,11 @@ void main() {
         // Use an independent ordering for the near and far cutoffs.
         if (fade > 0.) lodSplit(1. - fade, fract(7. * sampleId + .37));
         if (!multisampled && hdr && pass == 3 && (fade > 0. || coverage != 1.)) opacity = 0.;
+    }
+    float detail = 1.;
+    if (plant > 1.5) {
+        float width = pass == 3 && walk && multisampled ? max(length(dx),length(dy)) : 0.;
+        detail = canopyDetail(width, opacity);
     }
     vec3 normal = cross(dx,dy);
     normal *= inversesqrt(max(dot(normal,normal), 1.e-24));

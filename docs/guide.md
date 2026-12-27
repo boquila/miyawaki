@@ -109,17 +109,17 @@ Press **F8** in the editor or click the park name and choose **Graphics**. **App
 
 ![The graphics panel with Auto active and the individual controls for plants, shadows and lighting](../assets/screenshots/graphics.png)
 
-On the first launch, **Auto** times a short walk through Sendero del Tineo at the current window size. It aims for 60 fps and can step down if movement stays slow. You can skip the check with **Use Low now**. To repeat it after switching displays or power modes, choose **Run auto setup** and apply. The test garden is separate from the open design.
+On the first launch, **Auto** times a short walk through Sendero del Tineo at the current window size. It aims for 60 fps, or the display refresh rate on a slower screen. It can step down if movement stays slow. You can skip the check with **Use Low now**. To repeat it after switching displays or power modes, choose **Run auto setup** and apply. The test garden is separate from the open design.
 
 | Preset | Plant detail | 3D resolution | Main effects |
 |---|---|---:|---|
 | Detail | Full | 100% | Soft shadows, wind, grass, reflections, ambient occlusion, sunbeams and bloom |
 | Balanced | Standard | 85% | Lighter shadows, wind, grass, cinematic lighting and ambient occlusion |
-| Laptop | Standard | 100% | Lighter shadows and simpler water |
-| Low | Reduced | 67% | Simple lighting with shadows, extra grass and multisampling off |
+| Laptop | Standard | 100% | Lighter shadows and simpler water, with multisampling off |
+| Low | Reduced | 67% | Simple lighting and still water with shadows, grass blades and multisampling off |
 | Minimum | Reduced | 50% | Same effects as Low with fewer pixels to draw |
 
-To keep a fixed look, choose a preset directly. Changing plant detail, resolution or any effect selects **Custom**. Try turning off water reflections and sun shadows first. On a high-resolution display, reduce **3D resolution** to keep menus and labels sharp while drawing fewer pixels in the park. Turn on **Show frame rate in motion** for a reading while walking, orbiting or playing growth. Idle views repaint less often to save power.
+[Compare the five presets](https://github.com/boquila/miyawaki/tree/main/assets/demos#graphics-presets) in three gardens. To keep a fixed look, choose a preset directly. Changing plant detail, resolution or any effect selects **Custom**. Try turning off water reflections and sun shadows first. On a high-resolution display, reduce **3D resolution** to keep menus and labels sharp while drawing fewer pixels in the park. Turn on **Show frame rate in motion** for a reading while walking, orbiting or playing growth. Idle views repaint less often to save power. Turning off **Water motion** and **Wind in Walk** also stops the extra redraws for ripples and moving leaves.
 
 **Cinematic lighting** enables lens focus, ambient occlusion, sunbeams and bloom. Sunbeams also need shadows and appear in Walk. Anti-aliasing depends on driver support and the size of the image. Large designs, very slow graphics hardware and other applications can still limit the frame rate. See [measurements and limitations](performance.md#choosing-a-preset).
 

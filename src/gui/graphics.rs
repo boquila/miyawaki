@@ -73,7 +73,6 @@ impl Preset {
                     occlusion: true,
                     wind: true,
                     grass: true,
-                    msaa: false,
                     scale: 85,
                     ..Options::laptop()
                 },
@@ -83,7 +82,7 @@ impl Preset {
                 Plants::Sparse,
                 Options {
                     shadows: false,
-                    msaa: false,
+                    water_motion: false,
                     scale: if self == Self::Low { 67 } else { 50 },
                     ..Options::laptop()
                 },
@@ -157,6 +156,8 @@ pub(super) struct Graphics {
     adapter: Option<String>,
     check: bool,
     pace: Pace,
+    display_millihertz: Option<u32>,
+    refresh_after: f64,
 }
 
 #[derive(Clone, Default)]
@@ -235,6 +236,29 @@ impl Graphics {
         self.check || self.laptop()
     }
 
+    // Read the display before setup. A window may later move between
+    // displays, so recheck at most every five seconds during Auto motion.
+    pub fn refresh_display(&mut self, time: f64, query: impl FnOnce() -> Option<u32>) {
+        let sampling =
+            self.prefs.mode == Mode::Auto && (self.check || self.pace.previous.is_some());
+        if time < self.refresh_after || (self.refresh_after > 0. && !sampling) {
+            return;
+        }
+        self.refresh_after = time + 5.;
+        let rate = query().filter(|&hz| hz > 0).map(|hz| hz.min(60_000));
+        if self.display_millihertz != rate {
+            self.display_millihertz = rate;
+            self.pace = Pace {
+                next_change: self.pace.next_change,
+                ..Pace::default()
+            };
+        }
+    }
+
+    fn target_fps(&self) -> u32 {
+        ((self.display_millihertz.unwrap_or(60_000) + 500) / 1000).max(1)
+    }
+
     // Only count consecutive moving frames. Ignore idle pacing, duplicate
     // layout passes and isolated stalls. Hold each change for this session.
     fn observe(&mut self, time: f64, moving: bool) -> Option<Preset> {
@@ -260,15 +284,19 @@ impl Graphics {
             };
             return None;
         }
+        // Vsync can limit delivered frames even when the park is cheap.
+        // Scale the lateness thresholds while keeping the counter in real fps.
+        let scale = 60_000. / f64::from(self.display_millihertz.unwrap_or(60_000));
         p.samples += 1;
         p.seconds += dt;
-        p.late += u32::from(dt > 0.0185);
-        p.severe += u32::from(dt > 0.040);
+        p.late += u32::from(dt > 0.0185 * scale);
+        p.severe += u32::from(dt > 0.040 * scale);
         if p.samples < 4 || p.seconds < 0.60 && p.samples < 90 {
             return None;
         }
         let slow = p.samples >= 8
-            && (p.late * 3 >= p.samples || p.late >= 3 && p.seconds > 0.019 * p.samples as f64);
+            && (p.late * 3 >= p.samples
+                || p.late >= 3 && p.seconds > 0.019 * scale * p.samples as f64);
         let severe = p.severe >= 4 && p.severe * 2 >= p.samples;
         *p = Pace {
             previous: Some(time),
@@ -295,6 +323,11 @@ impl Graphics {
 
     pub fn motion(&mut self, ui: &Ui, moving: bool) -> Option<String> {
         let (time, focused) = ui.input(|i| (i.time, i.focused));
+        // Sample the next available frame, even when pointer events arrive
+        // more slowly than the display refreshes. An idle frame ends the run.
+        if moving && focused {
+            ui.ctx().request_repaint();
+        }
         self.observe(time, moving && focused).map(|p| {
             format!(
                 "Auto selected {} for smoother movement. Press F8 for graphics.",
@@ -361,6 +394,77 @@ mod tests {
     }
 
     #[test]
+    fn auto_respects_slow_displays_and_still_detects_missed_refreshes() {
+        for hz in [24, 30, 50, 60, 144] {
+            let mut g = Graphics::default();
+            g.refresh_display(0., || Some(hz * 1000));
+            let target = hz.min(60);
+            assert_eq!(g.target_fps(), target);
+            assert!(g.pace.previous.is_none());
+            g.observe(0., true);
+            for i in 1..=4 * target {
+                let time = f64::from(i) / f64::from(target);
+                g.refresh_display(time, || panic!("repeated display query"));
+                assert_eq!(g.observe(time, true), None);
+            }
+            assert_eq!(g.pace.fps, Some(target));
+            for i in 1..=target {
+                g.observe(4. + 2. * f64::from(i) / f64::from(target), true);
+            }
+            assert_eq!(g.session, Some(Preset::Balanced), "{hz} Hz");
+            g.observe(6., false);
+            g.refresh_display(7., || panic!("idle display query"));
+        }
+    }
+
+    #[test]
+    fn auto_updates_the_limit_after_moving_to_another_display() {
+        for rate in [Some(60_000), Some(0), None] {
+            let mut g = Graphics::default();
+            g.refresh_display(0., || Some(29_970));
+            assert_eq!(g.target_fps(), 30);
+            g.observe(0., true);
+            for i in 1..=150 {
+                assert_eq!(g.observe(i as f64 / 30., true), None);
+            }
+            g.refresh_display(5., || rate);
+            assert_eq!(g.target_fps(), 60);
+            for i in 151..=180 {
+                g.observe(i as f64 / 30., true);
+            }
+            assert_eq!(g.session, Some(Preset::Balanced));
+        }
+    }
+
+    #[test]
+    fn motion_sampling_ends_on_a_stationary_drag_and_ignores_sidebar_scroll() {
+        let mut t = super::super::tests::Harness::new();
+        t.gui.graphics = Graphics::default();
+        t.pointer(650., 354., true);
+        t.frame(vec![Event::PointerMoved(pos2(680., 354.))]);
+        assert!(t.gui.graphics.pace.previous.is_some());
+        t.frame(vec![]);
+        assert!(t.gui.graphics.pace.previous.is_none());
+        t.pointer(680., 354., false);
+        let scroll = Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: vec2(0., -5.),
+            phase: TouchPhase::Move,
+            source: MouseWheelSource::Unknown,
+            modifiers: Modifiers::NONE,
+        };
+        t.frame(vec![Event::PointerMoved(pos2(85., 310.)), scroll.clone()]);
+        assert!(t.gui.graphics.pace.previous.is_none());
+        t.frame(vec![Event::PointerMoved(pos2(680., 354.)), scroll]);
+        assert!(t.gui.graphics.pace.previous.is_some());
+        t.gui.change_view(true);
+        t.key(Key::W, true);
+        assert!(t.gui.graphics.pace.previous.is_some());
+        t.key(Key::S, true);
+        assert!(t.gui.graphics.pace.previous.is_none());
+    }
+
+    #[test]
     fn fixed_quality_keeps_its_budget_and_all_items_even_during_long_frames() {
         for preset in Preset::ALL {
             let mut g = Graphics::default();
@@ -368,6 +472,7 @@ mod tests {
             let mut scope = Scope::default();
             g.quality().apply(&mut scope);
             assert_eq!(scope.laptop, preset != Preset::Detail);
+            assert_eq!(g.quality().options.water_motion, !scope.economy);
             assert_eq!(
                 scope.economy,
                 matches!(preset, Preset::Low | Preset::Minimum)

@@ -49,12 +49,12 @@ video{height:100%;object-fit:contain}
 .chapter[aria-current=true] b:after{content:" ●";color:var(--green);font-size:11px}
 .note{margin-top:16px;padding-top:14px;font-size:14px;border-top:1px solid var(--line);color:var(--quiet)}
 .pairs,.gallery{display:grid;gap:18px;margin-block:18px 30px}
-.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pairs{grid-template-columns:repeat(3,minmax(0,1fr))}
 .gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pairs a,.gallery a{text-decoration:none}
 .pairs a{border:1px solid var(--line);border-radius:14px;display:flex;min-width:0;background:#fff;align-items:center;overflow:hidden}
 .pairs a:hover{border-color:var(--green)}
-.pairs img{width:42%;height:100%;object-fit:cover;min-height:130px}
+.pairs img{width:37%;height:100%;object-fit:cover;min-height:130px}
 .pairs div{padding:clamp(16px,2vw,30px)}
 h3{font-weight:600;font-size:clamp(17px,1.35vw,22px);line-height:1.22}
 .pairs p,.gallery span{color:var(--quiet);font-size:14px;margin-top:8px}
@@ -70,9 +70,11 @@ footer{padding:16px 0 27px;border-top:1px solid var(--line)}
   aside{margin-top:18px}
   #chapters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
   .chapter{grid-template-columns:1fr;gap:1px}
+  .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:1250px){
   .pairs a{display:block}
   .pairs img{width:100%;height:auto;aspect-ratio:2.1;min-height:0}
-  .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:670px){
   body{width:92%}
@@ -135,6 +137,7 @@ footer{padding:16px 0 27px;border-top:1px solid var(--line)}
     <h2>Explore at your pace</h2>
     <div class="pairs">
       <a href="Miyawaki-flora.html"><img src="flora.png" alt=""><div><h3>Flora of Chile →</h3><p>Browse 150 plants, follow growth and inspect flowers and fruit up close.</p></div></a>
+      <a href="Miyawaki-graphics.html"><img src="quisco.webp" alt=""><div><h3>Graphics presets →</h3><p>Compare any two of the five settings in the same garden, from Minimum to Detail.</p></div></a>
       <a href="Miyawaki-comparison.html"><img src="tineo-focus.webp" alt=""><div><h3>Before and after →</h3><p>Move the divider across five matched views, then visit the three new parks.</p></div></a>
     </div>
   </section>

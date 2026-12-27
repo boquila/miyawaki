@@ -10,21 +10,21 @@ A normal round discards three warm-up draws and takes the 75th percentile of the
 
 The saved recommendation is specific to the local renderer and window sample count. On the next launch, an adapter change or a change in pixel count by a factor above 1.5 prompts a new check in Auto. Press **F8** to run it again or set a fixed quality. A temporary `MIYAWAKI_GRAPHICS` preset leaves the saved preference intact. A scripted capture or profile always bypasses the check.
 
-In motion, Auto also watches the intervals between delivered editor frames. It ignores idle animation, time spent in menus and duplicate layout passes. In a typical 0.6 s window, repeated frames over 18.5 ms can lower quality for the session. Sustained intervals over 40 ms can skip a preset. There is a 2.5 s pause between changes and no automatic step back up during the walk. Fixed settings, including Custom, stay fixed. The optional frame counter measures delivered frames during continuous motion. It includes other work on the machine.
+In motion, Auto also watches the intervals between delivered editor frames. It ignores idle animation, time spent in menus, stationary drags, scrolling a sidebar and duplicate layout passes. In a typical 0.6 s window, repeated frames over 18.5 ms can lower quality for the session. Sustained intervals over 40 ms can skip a preset. On displays below 60 Hz these thresholds increase in proportion to the refresh interval. For example, a steady 30 fps on a 30 Hz display keeps its current quality. There is a 2.5 s pause between changes and no automatic step back up during the walk. Fixed settings, including Custom, stay fixed. The optional frame counter measures delivered frames during continuous motion. It includes other work on the machine.
 
 Low and Minimum use the same reduced foliage budget. A local one-worker test at 1280 × 720 compared Laptop and Low on a 600,000-plant site. At mid zoom the resident plant geometry fell from 969,162 to 340,223 vertices and the median CPU rebuild time fell from 13.38 to 4.65 ms. In Walk, rebuilding took 20.98 and 10.90 ms respectively. These are medians across three runs of six warm reloads per configuration. The Tineo overview made more draw calls with reduced detail, even though it submitted fewer vertices. None of these CPU timings predicts display frame rate.
 
 ### Comparing the five presets
 
-A Windows release build took the same 48 m walk through Arrayanes four times per preset. The 1920 × 918 view used a 4× multisampled window and two CPU workers. Each pass recorded 84 draws reusing scenery and 16 replacing it. The preset order ran forwards, backwards, backwards and forwards with other programs open. All 2,000 draws returned a GPU timer result and no OpenGL errors.
+A Windows release build took the same 48 m walk through Arrayanes four times per preset. The 1920 × 918 view used a single-sample window and two CPU workers. Detail used four samples per pixel inside the park. Each pass recorded 84 draws reusing scenery and 16 replacing it. The preset order ran forwards, backwards, backwards and forwards with other programs open. All 2,000 draws returned a GPU timer result and no OpenGL errors.
 
 | Preset | 3D pixels | Samples | Reusing scenery, median / p95 ms | Replacing scenery, median / p95 ms | GPU median on reuse, ms |
 |---|---:|---:|---:|---:|---:|
-| Detail | 1920 × 918 | 4 | 6.17 / 7.00 | 12.56 / 17.18 | 5.43 |
-| Balanced | 1632 × 780 | 1 | 1.31 / 1.63 | 5.13 / 9.29 | 0.75 |
-| Laptop | 1920 × 918 | 4 | 1.24 / 1.64 | 5.08 / 9.35 | 0.80 |
-| Low | 1286 × 615 | 1 | 0.42 / 0.59 | 3.30 / 6.25 | 0.16 |
-| Minimum | 960 × 459 | 1 | 0.40 / 0.61 | 3.43 / 6.19 | 0.11 |
+| Detail | 1920 × 918 | 4 | 6.29 / 7.18 | 12.57 / 17.09 | 5.55 |
+| Balanced | 1632 × 780 | 1 | 1.03 / 1.24 | 4.47 / 9.85 | 0.44 |
+| Laptop | 1920 × 918 | 1 | 0.82 / 1.00 | 4.42 / 8.51 | 0.37 |
+| Low | 1286 × 615 | 1 | 0.43 / 0.60 | 3.45 / 6.55 | 0.15 |
+| Minimum | 960 × 459 | 1 | 0.38 / 0.56 | 3.27 / 6.31 | 0.10 |
 
 Each figure is the median of the four per-run statistics. The draw columns time the synchronized park pass. They exclude geometry preparation, menus and presentation. The GPU column measures work between OpenGL timer queries. Reducing the resolution helps pixel processing more than it helps geometry transfers. This was the same Ryzen 9 9950X3D and RTX 5080 desktop throughout. A low preset on this machine cannot establish a laptop frame rate.
 
@@ -116,6 +116,14 @@ The table counts changes above the same 15/255 threshold at a fixed camera. Each
 | 1.00 s | 5,760 | 976 → 733 | 224,857 → 20 |
 
 The largest local change in the updated runs was four pixels in one 60 × 60 cell. The extra margin needs memory. On the one-second routes the mean of the per-run average resident vertex counts rose from 2.38 to 2.84 million. Peak submitted geometry stayed at 1.25 million. These single passes include background scheduling noise and cannot guarantee a maximum on another machine.
+
+### When a zoom overtakes the worker
+
+One fast scroll over a nearby patch exposed a sudden change on a busy machine. A repeatable test held the first background build back by 35, 60, 90, 120 or 150 ms. In the 120 ms case, the visible span had already fallen below 55 m, and the camera centre had travelled almost 10 m since the start of the scroll. The outgoing models were prepared down to 64 m and about 4.7 m of sideways travel.
+
+The camera and pointer still move immediately. During a late upload the renderer limits the position and scale **used to blend models** to the area already in memory. When more detail arrives it starts in the overlap and catches up over several draws. The same choice drives plant selection, reflections and shadows. For wide scrolling views the outer ring of coarse crowns also extends 9% farther to cover the corners when zooming out.
+
+In five runs per version, one worker followed the 0.55× to 9× route in Detail at a 60 Hz movement target. A control build with the same wider ring and no delay compensation changed up to 156,009 pixels on a handoff. The updated build changed at most two across 123 handoffs. Each pair holds the camera and blend position fixed, at the same 15/255 threshold as above. The test isolates continuity across a scenery replacement. The camera can still outrun an entire neighbourhood, and neither the number of handoffs nor the largest delay is guaranteed.
 
 ### Reusing tree competition calculations
 
@@ -332,7 +340,7 @@ Press **F8** for [graphics settings](guide.md#graphics). The earlier benchmarks 
 
 - Laptop uses a 1024² shadow map with one filtered depth comparison. Detail uses 3072², subject to the device limit. Six depth samples estimate the distance to the blocker. Fully lit pixels need just one filtered comparison. Shaded pixels use twelve taps with a radius that increases with the gap to the caster. The main view, mirror and shadow map use the same world-space pattern for gaps in simplified crowns. Multisampled walks convert the edge of each gap into partial sample coverage. Changing light regenerates shadows without rebuilding plants.
 - The Detail pass lights surfaces in linear color and stores them in a floating-point target. Sixteen depth samples estimate local occlusion. In Walk, twelve samples along each viewing ray accumulate sunlight. A quarter-resolution bloom pass, a depth-aware filter and a film curve finish the frame. The lens gathers up to 40 samples per defocused pixel only while **F** focus is on. The interface stays sharp. Clean PNGs average four subpixel camera positions, varying the occlusion, scattering and lens samples while reusing geometry, sunlight and reflections. Interactive views render once per frame.
-- Multisampling uses up to four samples with a 192 MiB cap for the extra color and depth buffers. This cap excludes the single-sample targets, shadow map, scene geometry and window. Large surfaces or drivers without multisampling get a single-sample filter. An incomplete offscreen framebuffer retries without multisampling, then falls back to direct lighting. Laptop uses the direct path. Low and Minimum use a reduced, single-sample RGBA8 target, then expand it to the full window before drawing menus and labels.
+- Multisampling uses up to four samples with a 192 MiB cap for the extra color and depth buffers. This cap excludes the single-sample targets, shadow map, scene geometry and window. Large surfaces or drivers without multisampling get a single-sample filter. An incomplete offscreen framebuffer retries without multisampling, then falls back to direct lighting. The window requests a single sample. Detail and custom multisampling allocate extra samples for the park alone. Laptop uses the direct path on a single-sample window. Low and Minimum use a reduced, single-sample RGBA8 target, then expand it to the full window before drawing menus and labels. They also skip groups of path, pond and terrain triangles outside the walking view, retaining original vertex indices to keep boardwalk grain stable.
 - Detail walks add grass within 12 m. One 16-byte instance produces twelve blades. A 3 m margin around the visible area allows movement between snapshots. Grass seeds depend on the ground cell and stay fixed across changes in year. Woodland uses shorter, sparser tufts. Dry ground replaces them with rock and fine gravel. The outer slopes are scenery beyond the editable site. None of this terrain enters the plant list or changes irrigation.
 - Walk keeps a 100 m neighbourhood ready to turn in any direction. The camera and sun each test the actual bounds of each model against their own viewing volume. Geometry behind the visitor can still cast a shadow. This is frustum culling. The depth buffer handles objects hidden by nearer plants.
 - Each plant's seed staggers its transitions. The two meshes share complementary samples when multisampling and [ARB_sample_shading](https://registry.khronos.org/OpenGL/extensions/ARB/ARB_sample_shading.txt) are available. Other surfaces use a fixed screen pattern. The sun and mirror use the same weights. In God view the visible ground span and centre determine detail. The renderer prepares meshes in quarter-octave zoom steps, with an overlap across each boundary. An off-centre scroll extends both ends of the predicted path by a factor of 1.20.
@@ -345,7 +353,7 @@ Press **F8** for [graphics settings](guide.md#graphics). The earlier benchmarks 
 
 The material blends shallow edges with deeper water. Wave detail fades as the footprint of a pixel grows. Reflections increase at grazing angles. In Detail, a reflected camera draws plants and furniture to a half-resolution texture only when the camera, viewport, lighting or scene changes and water can be visible. The animated ripples distort that image and the procedural skyline. Shadow maps and mirrored silhouettes use the still plant pose. The shoreline gradient has no effect on water depth or irrigation.
 
-Laptop skips the smallest ripples and uses a simpler reflected skyline with a shadow-map lookup. In a focused window, idle animation schedules up to 20 redraws per second for nearby water in Laptop and 30 in Detail for water or wind. Camera input can redraw sooner. Profile runs fix the waves and advance the Detail wind pose by one sixtieth of a second per sample. Ordinary PNG exports freeze both effects.
+Laptop skips the smallest ripples and uses a simpler reflected skyline with a shadow-map lookup. In a focused window, idle animation schedules up to 20 redraws per second for nearby water in Laptop and 30 in Detail for water or wind. Low and Minimum freeze waves and wind so an idle pond needs no extra animation frames. Camera input can redraw sooner. Profile runs fix the waves and advance the Detail wind pose by one sixtieth of a second per sample. Ordinary PNG exports freeze both effects.
 
 ### Hover previews
 

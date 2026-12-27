@@ -49,7 +49,7 @@ impl Graphics {
         ui.horizontal(|ui| {
             let name = match self.prefs.mode {
                 Mode::Auto if self.check && self.prefs.measured.is_none() => "Auto will test this display when you apply".to_owned(),
-                Mode::Auto => format!("Auto   ·   {}   ·   Target 60 fps",self.label()),
+                Mode::Auto => format!("Auto   ·   {}   ·   Target {} fps", self.label(), self.target_fps()),
                 _ => format!("{}   ·   Fixed quality", self.label()),
             };
             let status = ui.label(RichText::new(name).color(GREEN).strong());
@@ -97,6 +97,8 @@ impl Graphics {
             a.checkbox(&mut o.shadows, "Sun shadows");
             a.checkbox(&mut o.reflections, "Water reflections")
                 .on_hover_text("Draw reflected trees when water is visible.");
+            a.checkbox(&mut o.water_motion, "Water motion")
+                .on_hover_text("Animate ripples. Turn this off to let quiet pond views rest.");
             a.checkbox(&mut o.grass, "Grass blades in Walk");
             a.checkbox(&mut o.wind, "Wind in Walk");
             a.checkbox(&mut o.msaa, "Anti-aliasing (MSAA)")

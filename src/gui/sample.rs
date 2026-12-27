@@ -125,6 +125,9 @@ impl Gui {
             self.set_year(year);
         }
         if self.walking && capture {
+            // Capture the same single frame as H in Walk. Clean PNG exports
+            // have their own full-detail, multi-sample rendering path.
+            self.hide_controls = std::env::var_os("MIYAWAKI_HIDE_CONTROLS").is_some();
             if let Some(zoom) = number("MIYAWAKI_ZOOM") {
                 self.person.zoom = zoom.clamp(1., Camera::MAX_WALK_ZOOM);
             }

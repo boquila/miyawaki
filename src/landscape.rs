@@ -248,12 +248,19 @@ impl Layout {
         let patches = lod::Patch::new(park, plan, scope);
         let mut sampled = false;
         let outer = scope.footprint();
+        // Keep the outside corners covered as a fast scroll reaches the
+        // widest view. Only the coarse perimeter needs the extra margin.
+        let radius = if scope.sweep != Vec2::ZERO && scope.radius >= 128. {
+            scope.radius * Scope::ZOOM_MARGIN
+        } else {
+            scope.radius
+        };
         let mut visible: Vec<_> = plan
             .plants
             .iter()
             .filter_map(|plant| {
                 let distance = |p: Vec3| (plant.at[0] - p.x).powi(2) + (plant.at[1] - p.z).powi(2);
-                if scope.radius != 0. && distance(outer) > scope.radius.powi(2) {
+                if radius != 0. && distance(outer) > radius.powi(2) {
                     return None;
                 }
                 // Cull by projected size before allocating and partitioning

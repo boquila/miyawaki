@@ -114,6 +114,7 @@ fn reflection_keeps_the_waterline_fixed_in_both_projections() {
 fn walking_shadows_track_light_and_remain_on_the_texel_lattice() {
     let mut scene = Scene::default();
     let mut view = View {
+        lod_eye: None,
         camera: Camera::walker(),
         options: Options::detail(),
         still: false,

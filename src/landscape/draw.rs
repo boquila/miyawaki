@@ -17,6 +17,7 @@ use std::{
 
 #[derive(Default)]
 pub(crate) struct DrawList {
+    ground: Vec<GroundChunk>,
     packets: Vec<Packet>,
     fades: Vec<Fade>,
     start: usize,
@@ -24,6 +25,38 @@ pub(crate) struct DrawList {
     // Previous vertex offset, destination range. Only large byte-identical
     // runs are worth a device copy. Gaps stream in one upload each.
     pub copies: Vec<(usize, Range<usize>)>,
+}
+
+// Keep terrain::build's first quad separate for the clipped floor on macOS.
+// One chunk covers one ring along an edge of the site, or 64 planks.
+const FLOOR: usize = 6;
+const GROUND_CHUNK: usize = 64 * 6;
+const MAX_GROUND_DRAWS: usize = 16;
+
+struct GroundChunk {
+    low: Vec3A,
+    high: Vec3A,
+}
+
+impl GroundChunk {
+    fn build(scene: &Scene) -> Vec<Self> {
+        if !scene.scope.walk || !scene.scope.economical() || scene.ground_end <= FLOOR {
+            return Vec::new();
+        }
+        scene.mesh.vertices[FLOOR..scene.ground_end]
+            .chunks(GROUND_CHUNK)
+            .map(|vertices| {
+                let mut low = Vec3A::splat(f32::INFINITY);
+                let mut high = Vec3A::splat(f32::NEG_INFINITY);
+                for &[x, y, z, _] in vertices {
+                    let p = Vec3A::new(x, y, z);
+                    low = low.min(p);
+                    high = high.max(p);
+                }
+                Self { low, high }
+            })
+            .collect()
+    }
 }
 
 struct Packet {
@@ -141,9 +174,12 @@ impl Frustum {
         }))
     }
     fn contains(&self, p: &Packet) -> bool {
+        self.intersects(p.low, p.high)
+    }
+    fn intersects(&self, low: Vec3A, high: Vec3A) -> bool {
         self.0
             .iter()
-            .all(|&(n, d, mask)| n.dot(Vec3A::select(mask, p.high, p.low)) + d >= -0.001)
+            .all(|&(n, d, mask)| n.dot(Vec3A::select(mask, high, low)) + d >= -0.001)
     }
 }
 
@@ -252,6 +288,7 @@ impl DrawList {
                 packet.high += Vec3A::splat(0.08);
             });
         scene.draw_list = Self {
+            ground: GroundChunk::build(scene),
             packets,
             fades,
             copies: Vec::new(),
@@ -328,6 +365,50 @@ impl DrawList {
 
     pub(crate) fn blends(&self) -> bool {
         !self.fades.is_empty()
+    }
+
+    /// Keep original vertex indices and order for the boardwalk shader.
+    /// Coalesce short gaps and bound the extra calls on fragmented paths.
+    pub(crate) fn draw_ground(
+        &self,
+        scene: &Scene,
+        matrix: Mat4,
+        start: usize,
+        mut draw: impl FnMut(Range<usize>),
+    ) -> usize {
+        let end = scene.ground_end;
+        if start >= end {
+            return 0;
+        }
+        if self.ground.is_empty() {
+            draw(start..end);
+            return end - start;
+        }
+        let frustum = Frustum::new(matrix);
+        let mut run = start..start.max(FLOOR);
+        let mut calls = 0;
+        let mut submitted = 0;
+        for (i, chunk) in self.ground.iter().enumerate() {
+            let first = FLOOR + i * GROUND_CHUNK;
+            let last = (first + GROUND_CHUNK).min(end);
+            if last <= start || !frustum.intersects(chunk.low, chunk.high) {
+                continue;
+            }
+            if run.is_empty() {
+                run.start = first.max(start);
+            } else if first > run.end + GROUND_CHUNK && calls + 1 < MAX_GROUND_DRAWS {
+                submitted += run.len();
+                draw(run);
+                calls += 1;
+                run = first..first;
+            }
+            run.end = last;
+        }
+        if !run.is_empty() {
+            submitted += run.len();
+            draw(run);
+        }
+        submitted
     }
 
     pub(crate) fn pick_range(&self, index: usize, eye: Eye, full: Range<usize>) -> Range<usize> {
@@ -407,6 +488,116 @@ mod tests {
         camera::Camera, catalog::Season, landscape::Builder, park::Design, planting::Plan,
     };
     use glam::vec3;
+
+    #[test]
+    fn reduced_walk_skips_only_ground_triangles_outside_a_clip_plane() {
+        let park =
+            serde_json::from_str::<Design>(include_str!("../../data/scenarios/arrayanes.json"))
+                .unwrap()
+                .park;
+        // Paths, ponds, banks and leaf litter retain their original indices
+        // even in a scene with no generated plants.
+        let scene = Builder::snapshot(
+            park,
+            Catalog::embedded(),
+            Plan::default(),
+            Scope {
+                walk: true,
+                laptop: true,
+                economy: true,
+                grass: Some(false),
+                radius: 100.,
+                ..Default::default()
+            },
+            Season::Autumn,
+            16.,
+        );
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024., 606.));
+        let mut saved = 0;
+        for (yaw, tilt, zoom) in [
+            (0., 0.11, 1.),
+            (0.56, 0.11, 1.),
+            (1.57, -0.5, 1.),
+            (-2.8, 0.15, Camera::MAX_WALK_ZOOM),
+            (2.1, 1.3, Camera::MAX_WALK_ZOOM),
+        ] {
+            let vp = Camera {
+                yaw,
+                tilt,
+                zoom,
+                ..Camera::walker()
+            }
+            .matrix(screen);
+            // Independent homogeneous outcodes. A triangle that crosses the
+            // screen must survive even when none of its corners are inside.
+            let outside = |v: &Vertex| {
+                let p = vp * Vec4::new(v[0], v[1], v[2], 1.);
+                (p.truncate().cmpgt(glam::Vec3::splat(p.w)).bitmask() << 3)
+                    | p.truncate().cmplt(glam::Vec3::splat(-p.w)).bitmask()
+            };
+            for start in [0, FLOOR] {
+                let mut runs = Vec::new();
+                let count = scene
+                    .draw_list
+                    .draw_ground(&scene, vp, start, |r| runs.push(r));
+                assert!(runs.len() <= MAX_GROUND_DRAWS);
+                assert_eq!(count, runs.iter().map(Range::len).sum::<usize>());
+                saved += scene.ground_end - start - count;
+                let mut cursor = start;
+                let end = scene.ground_end;
+                for run in runs.into_iter().chain(std::iter::once(end..end)) {
+                    assert!(cursor <= run.start && run.end <= end);
+                    assert_eq!((run.start % 3, run.end % 3), (0, 0));
+                    for [a, b, c] in scene.mesh.vertices[cursor..run.start].as_chunks::<3>().0 {
+                        assert_ne!(outside(a) & outside(b) & outside(c), 0);
+                    }
+                    cursor = run.end;
+                }
+            }
+        }
+        assert!(saved > scene.ground_end);
+    }
+
+    #[test]
+    fn fragmented_terrain_has_bounded_draws_and_preserves_a_partial_final_chunk() {
+        let mut scene = Scene::default();
+        let vertices = &mut scene.mesh.vertices;
+        vertices.resize(FLOOR, [0.; 4]);
+        for i in 0..MAX_GROUND_DRAWS * 6 {
+            let x = if i % 3 == 0 { 0. } else { 2. };
+            vertices.extend(std::iter::repeat_n([x, 0., 0., 0.], GROUND_CHUNK));
+        }
+        vertices.extend([[0.; 4]; 3]);
+        scene.ground_end = vertices.len();
+        for (walk, laptop, economy) in [
+            (true, false, false),
+            (true, true, false),
+            (false, true, true),
+            (true, true, true),
+        ] {
+            scene.scope = Scope {
+                walk,
+                laptop,
+                economy,
+                ..Default::default()
+            };
+            scene.draw_list.ground = GroundChunk::build(&scene);
+            let mut runs = Vec::new();
+            let count = scene
+                .draw_list
+                .draw_ground(&scene, Mat4::IDENTITY, FLOOR, |r| runs.push(r));
+            if walk && economy {
+                assert_eq!(runs.len(), MAX_GROUND_DRAWS);
+                assert_eq!(runs[0], FLOOR..FLOOR + GROUND_CHUNK);
+                assert_eq!(runs.last().unwrap().end, scene.ground_end);
+                assert!(count < scene.ground_end - FLOOR);
+            } else {
+                assert_eq!(runs.len(), 1);
+                assert_eq!(runs[0], FLOOR..scene.ground_end);
+                assert_eq!(count, scene.ground_end - FLOOR);
+            }
+        }
+    }
 
     #[test]
     fn walk_culls_behind_the_eye_but_keeps_intersecting_crowns() {

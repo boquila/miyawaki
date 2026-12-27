@@ -6,6 +6,7 @@ impl Gui {
         self.refresh_scene(r, None);
     }
     fn refresh_scene(&mut self, r: Rect, ctx: Option<&Context>) {
+        let previous = self.scene.scope;
         let camera = if self.walking { self.person } else { self.god };
         self.plan.sync(&self.park, &self.catalog);
         let synchronous = self.profile.as_ref().is_some_and(|p| p.synchronous);
@@ -46,6 +47,11 @@ impl Gui {
             );
             self.dirty = false;
         }
+        if self.scene_builder.settle_zoom(previous, self.scene.scope)
+            && let Some(ctx) = ctx
+        {
+            ctx.request_repaint();
+        }
     }
     fn animation_times(&self, ui: &Ui, animate: bool) -> (f32, f32) {
         if self.capture.is_some() {
@@ -75,7 +81,7 @@ impl Gui {
         }
         (seconds, seconds)
     }
-    pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect) {
+    pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect, walked: bool) {
         let response = ui.interact(r, ui.scope_id().with("scene"), Sense::click_and_drag());
         let p = ui.painter().with_clip_rect(r);
         let site = self.park.site;
@@ -115,6 +121,11 @@ impl Gui {
         }
         let cursor = response.hover_pos();
         let delta = response.drag_delta();
+        let initial_zoom = if self.walking {
+            self.person.zoom
+        } else {
+            self.god.zoom
+        };
         let shift = ui.input(|i| i.modifiers.shift);
         let measuring = self.scale.dimensions && !self.walking && ui.input(|i| i.modifiers.alt);
         if measuring && let Some(pos) = cursor {
@@ -138,7 +149,7 @@ impl Gui {
         {
             let camera = if self.walking { self.person } else { self.god };
             let pick = cursor
-                .and_then(|pos| self.scene.pick(&self.park, &self.catalog, camera, r, pos))
+                .and_then(|pos| self.pick_visible(camera, r, pos))
                 .or(self.selected);
             if let Some(k) = pick {
                 let (id, seed) = if let Some(item) = self.park.items.get(k) {
@@ -307,24 +318,10 @@ impl Gui {
                 self.moving = None;
             }
         }
-        let moving = self.playing
-            || response.dragged()
-            || ui.input(|i| {
-                i.smooth_scroll_delta.y != 0.
-                    || self.walking
-                        && [
-                            Key::W,
-                            Key::A,
-                            Key::S,
-                            Key::D,
-                            Key::ArrowUp,
-                            Key::ArrowLeft,
-                            Key::ArrowDown,
-                            Key::ArrowRight,
-                        ]
-                        .iter()
-                        .any(|k| i.key_down(*k))
-            });
+        // A held drag, keys captured by a text field and scrolling a panel
+        // can all coincide with a deliberately slow idle animation.
+        let camera = if self.walking { self.person } else { self.god };
+        let moving = self.playing || walked || delta != Vec2::ZERO || camera.zoom != initial_zoom;
         if self.profile.is_none()
             && self.capture.is_none()
             && let Some(message) = self
@@ -337,7 +334,6 @@ impl Gui {
             self.notify(ui.ctx(), message);
         }
         self.refresh_scene(r, Some(ui.ctx()));
-        let camera = if self.walking { self.person } else { self.god };
         let mut preview = mesh::Mesh::new(self.season);
         if let (Some(id), Some(pos)) = (&self.brush, cursor)
             && !measuring
@@ -474,7 +470,9 @@ impl Gui {
         let wind = camera.walk && options.wind;
         let (water_time, breeze) = self.animation_times(
             ui,
-            wind || (water_visible && (camera.walk || camera.height(r) <= 100.)),
+            wind || (options.water_motion
+                && water_visible
+                && (camera.walk || camera.height(r) <= 100.)),
         );
         let ghost = self.care.overlay(&self.scene, &self.park, &self.catalog);
         p.set(
@@ -485,6 +483,7 @@ impl Gui {
                 displayed,
                 crate::render::View {
                     camera,
+                    lod_eye: self.scene_builder.lod_eye,
                     options,
                     still: false,
                     focus_metres: self.focus_metres,
@@ -562,7 +561,7 @@ impl Gui {
             if delay > 0. {
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_secs_f32(delay));
-            } else if let Some(idx) = self.scene.pick(&self.park, &self.catalog, camera, r, pos)
+            } else if let Some(idx) = self.pick_visible(camera, r, pos)
                 && self.selected != Some(idx)
                 && !self.selected_stem.is_some_and(|s| {
                     idx.checked_sub(self.park.items.len())
@@ -661,7 +660,18 @@ impl Gui {
     }
 
     fn pick_at(&self, r: Rect, pos: Pos2) -> Option<usize> {
-        self.scene.pick(&self.park, &self.catalog, self.god, r, pos)
+        self.pick_visible(self.god, r, pos)
+    }
+
+    pub(super) fn pick_visible(&self, camera: Camera, r: Rect, pos: Pos2) -> Option<usize> {
+        self.scene.pick(
+            &self.park,
+            &self.catalog,
+            camera,
+            r,
+            pos,
+            self.scene_builder.lod_eye,
+        )
     }
 
     // A copy becomes a new placement, even when taken from a generated patch.

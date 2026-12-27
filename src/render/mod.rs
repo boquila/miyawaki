@@ -43,6 +43,8 @@ pub struct Options {
     pub shadows: bool,
     pub post: bool,
     pub reflections: bool,
+    #[serde(default = "Options::moving_water")]
+    pub water_motion: bool,
     pub grass: bool,
     pub wind: bool,
     pub occlusion: bool,
@@ -54,11 +56,17 @@ pub struct Options {
 }
 
 impl Options {
+    // Older custom profiles always animated visible water.
+    fn moving_water() -> bool {
+        true
+    }
+
     pub const fn detail() -> Self {
         Self {
             shadows: true,
             post: true,
             reflections: true,
+            water_motion: true,
             grass: true,
             wind: true,
             occlusion: true,
@@ -74,12 +82,13 @@ impl Options {
             shadows: true,
             post: false,
             reflections: false,
+            water_motion: true,
             grass: false,
             wind: false,
             occlusion: false,
             sunbeams: false,
             bloom: false,
-            msaa: true,
+            msaa: false,
             scale: 100,
         }
     }
@@ -87,6 +96,7 @@ impl Options {
 
 pub struct View {
     pub camera: Camera,
+    pub lod_eye: Option<Eye>,
     pub options: Options,
     /// Only clean PNGs can afford several renders of a frozen instant.
     pub still: bool,
@@ -99,6 +109,15 @@ pub struct View {
     pub selected: Option<usize>,
     pub preview: Mesh,
     pub ghost: Option<Arc<Vec<crate::mesh::Vertex>>>,
+}
+
+#[derive(PartialEq)]
+struct MirrorView {
+    projection: Mat4,
+    light: Mat4,
+    size: [i32; 2],
+    shadows: bool,
+    lod_eye: Option<Eye>,
 }
 
 struct Device {
@@ -117,7 +136,7 @@ struct Device {
     shadow_size: i32,
     shadow_light: Mat4,
     shadow_eye: Option<Eye>,
-    mirror_view: Option<(Mat4, Mat4, [i32; 2], bool)>,
+    mirror_view: Option<MirrorView>,
     window_samples: i32,
     report_view: bool,
     sync_profile: bool,
@@ -211,9 +230,9 @@ fn shifted_projection(vp: Mat4, width: i32, height: i32, [x, y]: [f32; 2]) -> Ma
 }
 
 impl Renderer {
-    pub fn initialize(&self, gl: &gl::Context, laptop: bool) -> Result<(), String> {
+    pub fn initialize(&self, gl: &gl::Context, laptop: bool, compact: bool) -> Result<(), String> {
         // eframe has made the window's GL context current in its app creator.
-        *self.0.lock().unwrap() = Some(unsafe { Device::new(gl, laptop)? });
+        *self.0.lock().unwrap() = Some(unsafe { Device::new(gl, laptop, compact)? });
         Ok(())
     }
 
@@ -297,7 +316,7 @@ impl Renderer {
 }
 
 impl Device {
-    unsafe fn new(gl: &gl::Context, laptop: bool) -> Result<Self, String> {
+    unsafe fn new(gl: &gl::Context, laptop: bool, compact: bool) -> Result<Self, String> {
         unsafe {
             let profiling = std::env::var_os("MIYAWAKI_PROFILE").is_some();
             let sync_profile = profiling && std::env::var_os("MIYAWAKI_SYNC_GL").is_some();
@@ -310,7 +329,7 @@ impl Device {
                 );
             }
             let program = shaders::program(gl)?;
-            let post = post::Pipeline::new(gl)?;
+            let post = post::Pipeline::new(gl, compact)?;
             let grass = grass::Grass::new(gl)?;
             let buffers = || {
                 let vao = gl.create_vertex_array()?;
@@ -454,7 +473,18 @@ impl Device {
             if self.capacity[0] < vertices.len()
                 || self.capacity[0] > vertices.len() + 4 * 1024 * 1024
             {
-                self.capacity[0] = vertices.len() + (vertices.len() / 3).min(768 * 1024);
+                // Full-detail overviews can grow by more than 12 MiB across
+                // two zoom steps. Leave room for the second write to this VBO
+                // while keeping the smaller allowance on laptops and in Walk.
+                let extra = if !scene.scope.laptop
+                    && !scene.scope.walk
+                    && vertices.len() >= 4 * 1024 * 1024
+                {
+                    1536 * 1024
+                } else {
+                    768 * 1024
+                };
+                self.capacity[0] = vertices.len() + (vertices.len() / 3).min(extra);
                 gl.buffer_data_size(gl::ARRAY_BUFFER, offset(self.capacity[0]), gl::DYNAMIC_DRAW);
             }
             if partial {
@@ -641,6 +671,9 @@ impl Device {
             }
             let pose = Eye::new(view.camera, info.viewport);
             let lighting = Lighting::new(scene, view, projection, shadow_size, pose);
+            // Only model weights can lag a late upload. Keep the shadow
+            // projection, sun and camera on the actual view.
+            let pose = view.lod_eye.unwrap_or(pose);
             lighting.bind(gl, self.program);
             let loc = |s| gl.get_uniform_location(self.program, s);
             gl.uniform_1_i32(loc("blockers").as_ref(), 1);
@@ -674,7 +707,14 @@ impl Device {
                 loc("grid").as_ref(),
                 (view.grid && !view.camera.walk) as i32,
             );
-            gl.uniform_1_f32(loc("water_time").as_ref(), view.water_time);
+            gl.uniform_1_f32(
+                loc("water_time").as_ref(),
+                if options.water_motion {
+                    view.water_time
+                } else {
+                    0.
+                },
+            );
             gl.uniform_1_f32(
                 loc("breeze").as_ref(),
                 if options.wind { view.breeze } else { 0. },
@@ -694,8 +734,14 @@ impl Device {
             if let Some(target) = mirror {
                 // Reflection geometry only changes with the scene, sun or
                 // camera. Water ripples distort the cached image at draw time.
-                let key = (vp, lighting.light, size, options.shadows);
-                if self.mirror_view != Some(key) {
+                let key = MirrorView {
+                    projection: vp,
+                    light: lighting.light,
+                    size,
+                    shadows: options.shadows,
+                    lod_eye: view.lod_eye,
+                };
+                if self.mirror_view.as_ref() != Some(&key) {
                     gl.disable(gl::SCISSOR_TEST);
                     target.bind(gl);
                     gl.clear_buffer_f32_slice(gl::COLOR, 0, &[0.; 4]);
@@ -741,23 +787,28 @@ impl Device {
             gl.uniform_1_f32(loc("sample_phase").as_ref(), sample as f32 * 0.25);
             gl.clear(gl::DEPTH_BUFFER_BIT);
             gl.uniform_1_i32(pass.as_ref(), 2);
-            let ground = if cfg!(target_os = "macos") && view.camera.walk && scene.ground_end >= 6 {
-                // Only replace the first quad of terrain::build. Preserve
-                // vertex IDs on the paths so the boards keep their grain.
-                let color = scene.mesh.vertices[0][3];
-                let (floor, count) = floor::visible(projection, scene.site, color);
-                if count > 0 {
-                    self.stream(gl, &floor[..count]);
-                    gl.draw_arrays(gl::TRIANGLE_FAN, 0, count as i32);
-                    gl.bind_vertex_array(Some(self.vao));
-                    gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.vbo));
-                }
-                gl.draw_arrays(gl::TRIANGLES, 6, scene.ground_end as i32 - 6);
-                scene.ground_end - 6 + count
-            } else {
-                gl.draw_arrays(gl::TRIANGLES, 0, scene.ground_end as i32);
-                scene.ground_end
-            };
+            let (start, floor) =
+                if cfg!(target_os = "macos") && view.camera.walk && scene.ground_end >= 6 {
+                    // Only replace the first quad of terrain::build. Preserve
+                    // vertex IDs on the paths so the boards keep their grain.
+                    let color = scene.mesh.vertices[0][3];
+                    let (floor, count) = floor::visible(projection, scene.site, color);
+                    if count > 0 {
+                        self.stream(gl, &floor[..count]);
+                        gl.draw_arrays(gl::TRIANGLE_FAN, 0, count as i32);
+                        gl.bind_vertex_array(Some(self.vao));
+                        gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.vbo));
+                    }
+                    (6, count)
+                } else {
+                    (0, 0)
+                };
+            let ground = floor
+                + scene
+                    .draw_list
+                    .draw_ground(scene, projection, start, |range| {
+                        gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
+                    });
             gl.uniform_1_i32(pass.as_ref(), 3);
             if multisampled && view.camera.walk {
                 gl.enable(gl::SAMPLE_ALPHA_TO_COVERAGE);

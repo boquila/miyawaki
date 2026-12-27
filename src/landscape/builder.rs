@@ -95,6 +95,7 @@ fn advances(ready: Scope, displayed: Scope, target: Scope) -> bool {
 #[derive(Default)]
 pub struct Builder {
     previous_overview: Option<Eye>,
+    pub(crate) lod_eye: Option<Eye>,
     inputs: Option<Arc<Inputs>>,
     pending: Option<mpsc::Receiver<(Arc<Inputs>, Scene, Scratch)>>,
     scratch: Scratch,
@@ -119,6 +120,41 @@ fn present(current: &mut Arc<Scene>, scene: Scene, scratch: &mut Scratch) {
 }
 
 impl Builder {
+    /// If streaming falls behind, use the overlapping part of the two
+    /// snapshots at the handoff. Then uncover the new branches over several
+    /// draws. Normal movement within the resident area has no extra delay.
+    pub(crate) fn settle_zoom(&mut self, previous: Scope, loaded: Scope) -> bool {
+        use super::lod::covered;
+        let last = self.lod_eye.take();
+        let Some(eye) = self.previous_overview else {
+            return false;
+        };
+        if loaded.walk || loaded.radius == 0. || !loaded.same_quality(previous) {
+            return false;
+        }
+        let target = covered(loaded, eye);
+        let mut shown = target;
+        if let Some(from) = last {
+            // Limit the retreat of the smallest detail band and the travel
+            // of the foreground circle. The camera itself is never delayed.
+            let delta = target.at - from.at;
+            let step = (from.span * 0.024).clamp(0.5, 3.);
+            if delta.length_squared() > step * step {
+                shown.at = from.at + delta.normalize() * step;
+            }
+            shown.span = target.span.clamp(from.span * 0.94, from.span * 1.06);
+            shown.zoom = target.zoom.clamp(from.zoom * 0.94, from.zoom * 1.06);
+        }
+        if loaded != previous && !previous.walk && previous.radius > 0. {
+            shown = covered(previous, shown);
+        }
+        if shown != target {
+            shown = covered(loaded, shown);
+        }
+        self.lod_eye = (shown != eye).then_some(shown);
+        shown != target && (loaded != previous || self.lod_eye != last)
+    }
+
     /// A one-off preview owns its inputs. Use the same layout, competition
     /// and mesh paths without cloning the design again for a persistent builder.
     pub(crate) fn snapshot(
@@ -323,6 +359,47 @@ mod tests {
     }
 
     #[test]
+    fn late_zoom_keeps_the_existing_model_on_arrival_and_unfolds_the_rest() {
+        let mut builder = Builder::default();
+        let wide = overview(0., 82.95909);
+        let ready = Scope {
+            center: vec3(-2., 0., 6.),
+            sweep: glam::vec2(8., -18.),
+            radius: 69.76,
+            ..Default::default()
+        };
+        // The worker is twelve input ticks behind a scroll toward a tree.
+        builder.previous_overview = Some(Eye {
+            at: glam::vec2(4., -8.8),
+            span: 54.29,
+            zoom: 0.96,
+        });
+        assert!(!builder.settle_zoom(wide, wide));
+        let before = builder.lod_eye.unwrap();
+        assert!((before.span - 64.).abs() < 0.001);
+        assert!(before.at.length() < 5.);
+        assert!(!builder.settle_zoom(wide, wide));
+        assert!(builder.settle_zoom(wide, ready));
+        let handoff = builder.lod_eye.unwrap();
+        assert!((before.at - handoff.at).length() < 0.01);
+        assert_eq!(before.span, handoff.span);
+        let mut steps = 0;
+        while builder.settle_zoom(ready, ready) {
+            steps += 1;
+            let eye = builder.lod_eye.unwrap();
+            assert!(eye.span < before.span && eye.span >= 54.29);
+            assert!(steps < 10);
+        }
+        assert!(steps > 0);
+        assert!(builder.lod_eye.is_none());
+        // Synchronous picking, exports and Walk always reset the blend.
+        builder.settle_zoom(wide, wide);
+        builder.previous_overview = None;
+        assert!(!builder.settle_zoom(wide, ready));
+        assert!(builder.lod_eye.is_none());
+    }
+
+    #[test]
     fn a_path_can_advance_even_when_its_wide_end_starts_behind_the_camera() {
         let displayed = overview(0., 197.);
         let ready = Scope {
@@ -498,7 +575,10 @@ mod tests {
             assert_eq!(scene.items.len(), park.items.len());
             for (i, item) in park.items.iter().enumerate() {
                 let cursor = camera.screen(rect, item.center());
-                assert_eq!(scene.pick(park, &catalog, camera, rect, cursor), Some(i));
+                assert_eq!(
+                    scene.pick(park, &catalog, camera, rect, cursor, None),
+                    Some(i)
+                );
             }
             scene.mesh.vertices.len()
         };

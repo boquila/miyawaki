@@ -486,7 +486,7 @@ impl Gui {
                     ),
                     (
                         "Graphics",
-                        "F8 opens graphics settings. Choose Auto to target 60 fps or switch individual effects off.",
+                        "F8 opens graphics settings. Choose Auto to target up to 60 fps or switch individual effects off.",
                     ),
                     ("Finish", "Press Esc to leave Walk."),
                 ],
