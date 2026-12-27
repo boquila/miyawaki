@@ -10,7 +10,7 @@ use std::ops::Range;
 pub mod garden;
 pub mod presets;
 
-/// Return the ordered path layers and the relief geometry that casts shadows.
+/// Return the ordered ground layers and the relief geometry that casts shadows.
 pub fn build(m: &mut Mesh, park: &Park, walk_detail: bool) -> (Range<usize>, Range<usize>) {
     let site = park.site;
     let (half_w, half_d) = (site.x(), site.z());
@@ -90,7 +90,7 @@ pub fn build(m: &mut Mesh, park: &Park, walk_detail: bool) -> (Range<usize>, Ran
         }
     }
     let layout = garden::Layout::new(&park.surfaces);
-    let paths = layout.draw(m, site, gravel);
+    let ordered_ground = layout.draw(m, site, gravel);
     let detail = m.vertices.len();
     // Speckled gravel and tiny turf blades give scale at eye level.
     for _ in 0..3900 {
@@ -167,7 +167,7 @@ pub fn build(m: &mut Mesh, park: &Park, walk_detail: bool) -> (Range<usize>, Ran
     } else {
         0..0
     };
-    (paths, casters)
+    (ordered_ground, casters)
 }
 
 // In Walk, carry the ground past the site edge into a few low folds below

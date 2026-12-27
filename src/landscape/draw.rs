@@ -439,7 +439,7 @@ impl DrawList {
         !self.fades.is_empty()
     }
 
-    /// Keep the path layers separate from depth-tested ground, even when a
+    /// Keep flat surface layers separate from depth-tested ground, even when a
     /// culling cluster straddles the boundary. Preserve board vertex IDs.
     pub(crate) fn draw_ground(
         &self,
@@ -452,11 +452,16 @@ impl DrawList {
         if start >= end {
             return 0;
         }
-        let mut paths = scene.paths.start.max(start)..scene.paths.end.min(end);
-        if paths.is_empty() {
-            paths = start..start;
+        let mut ordered_ground =
+            scene.ordered_ground.start.max(start)..scene.ordered_ground.end.min(end);
+        if ordered_ground.is_empty() {
+            ordered_ground = start..start;
         }
-        let layers = [start..paths.start, paths.clone(), paths.end..end];
+        let layers = [
+            start..ordered_ground.start,
+            ordered_ground.clone(),
+            ordered_ground.end..end,
+        ];
         if self.ground.bounds.is_empty() {
             for (layer, range) in layers.into_iter().enumerate() {
                 if !range.is_empty() {
@@ -590,10 +595,10 @@ mod tests {
     use glam::vec3;
 
     #[test]
-    fn only_paths_override_depth_comparisons_with_or_without_the_floor_quad() {
+    fn only_ordered_ground_overrides_depth_with_or_without_the_floor_quad() {
         let scene = Scene {
             ground_end: 63,
-            paths: 18..48,
+            ordered_ground: 18..48,
             ..Default::default()
         };
         for start in [0, FLOOR] {
@@ -659,8 +664,8 @@ mod tests {
                 let count = scene
                     .draw_list
                     .draw_ground(&scene, vp, start, |r, ordered| {
-                        assert_eq!(ordered, scene.paths.contains(&r.start));
-                        assert_eq!(ordered, scene.paths.contains(&(r.end - 1)));
+                        assert_eq!(ordered, scene.ordered_ground.contains(&r.start));
+                        assert_eq!(ordered, scene.ordered_ground.contains(&(r.end - 1)));
                         runs.push(r);
                     });
                 assert!(runs.len() <= MAX_GROUND_DRAWS);
@@ -751,21 +756,21 @@ mod tests {
         vertices.extend(std::iter::repeat_n([0.; 4], GROUND_CHUNK));
         scene.ground_end = vertices.len();
         // Split the first and last visible clusters across the material boundaries.
-        scene.paths = FLOOR + 6..last + 6;
+        scene.ordered_ground = FLOOR + 6..last + 6;
         scene.draw_list.ground = Clusters::ground(&scene);
         let mut runs = vec![];
         scene
             .draw_list
             .draw_ground(&scene, Mat4::IDENTITY, FLOOR, |r, ordered| {
-                assert_eq!(ordered, scene.paths.contains(&r.start));
-                assert_eq!(ordered, scene.paths.contains(&(r.end - 1)));
+                assert_eq!(ordered, scene.ordered_ground.contains(&r.start));
+                assert_eq!(ordered, scene.ordered_ground.contains(&(r.end - 1)));
                 runs.push((r, ordered));
             });
         assert_eq!(runs.len(), MAX_GROUND_DRAWS);
-        assert_eq!(runs[0], (FLOOR..scene.paths.start, false));
+        assert_eq!(runs[0], (FLOOR..scene.ordered_ground.start, false));
         assert_eq!(
             runs.last().unwrap(),
-            &(scene.paths.end..scene.ground_end, false)
+            &(scene.ordered_ground.end..scene.ground_end, false)
         );
         assert!(runs[1..runs.len() - 1].iter().all(|(_, ordered)| *ordered));
     }

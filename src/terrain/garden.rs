@@ -106,7 +106,7 @@ pub fn outline(s: &Surface) -> Vec<Point> {
 #[derive(Clone, Copy)]
 struct Segment {
     start: Vec2,
-    end_z: f32,
+    end: Vec2,
     delta: Vec2,
     inv_len_sq: f32,
 }
@@ -115,7 +115,7 @@ impl Segment {
         let delta = end - start;
         Self {
             start,
-            end_z: end.y,
+            end,
             delta,
             inv_len_sq: delta.length_squared().max(1e-12).recip(),
         }
@@ -200,7 +200,7 @@ impl Shape {
                 return true;
             }
             if self.kind == Kind::Water
-                && (edge.start.y > p.y) != (edge.end_z > p.y)
+                && (edge.start.y > p.y) != (edge.end.y > p.y)
                 && p.x < edge.x_at(p.y)
             {
                 inside = !inside;
@@ -263,13 +263,41 @@ impl Layout {
         result
     }
 
-    /// Return the contiguous range of opaque path quads in paint order.
+    /// Return the contiguous range of opaque ground quads in paint order.
     pub(super) fn draw(&self, m: &mut Mesh, site: Site, gravel: [u8; 3]) -> std::ops::Range<usize> {
-        let bounds = vec2(site.x(), site.z());
-        for shape in self.0.iter().filter(|s| s.kind == Kind::Water) {
-            shape.pond(m, bounds);
+        self.draw_surfaces(
+            m,
+            vec2(site.x(), site.z()),
+            gravel,
+            cfg!(target_os = "macos"),
+        )
+    }
+
+    fn draw_surfaces(
+        &self,
+        m: &mut Mesh,
+        bounds: Vec2,
+        gravel: [u8; 3],
+        order_water: bool,
+    ) -> std::ops::Range<usize> {
+        let mut start = m.vertices.len();
+        let ponds = self.0.iter().filter(|s| s.kind == Kind::Water);
+        for pond in ponds.clone() {
+            pond.water(m, bounds);
+            if !order_water {
+                pond.bank(m, bounds);
+            }
         }
-        let start = m.vertices.len();
+        if order_water {
+            // Apple software GL can lose the 6 mm depth gap to the floor
+            // across a long scan. Paint water over soil, then every bank
+            // above every fill, even where two ponds overlap.
+            for pond in ponds {
+                pond.bank(m, bounds);
+            }
+        } else {
+            start = m.vertices.len();
+        }
         // Match material() and the editor's topmost pick. Within a level,
         // lay every kerb before any paving so a branch opens a gap in both
         // kerbs at a junction. Later tiles win ties in saved design order.
@@ -305,6 +333,43 @@ fn water_quad(m: &mut Mesh, corners: [glam::Vec3; 4], shore: bool) {
         let bank = if shore && i < 2 { 1023 } else { 0 };
         [p.x, p.y, p.z, f32::from_bits(1023 | (bank << 10))]
     }));
+}
+
+// Apple software GL can drop a long, thin triangle when its far end is
+// behind the eye. Break up horizontal pond spans at build time. Keep
+// the original bank vertices and cap subdivisions per bank interval.
+fn split_water_span(m: &mut Mesh, [a, b, c, d]: [glam::Vec3; 4], levels: [&[Vec2]; 2]) {
+    // At a concave corner one span meets two. Split at those corners
+    // first so both bands use exactly the same samples on the shared edge.
+    let edge = |from: glam::Vec3, to: glam::Vec3, row: &[Vec2]| {
+        const MAX_STEPS: usize = 18;
+        let mut points = Vec::with_capacity(MAX_STEPS + 1);
+        points.push(from);
+        let cuts = row.iter().map(|p| p.x).filter(|&x| from.x < x && x < to.x);
+        let mut left = from;
+        for x in cuts.chain([to.x]) {
+            let width = x - left.x;
+            let steps = (width.abs() / 2.).ceil().clamp(1., MAX_STEPS as f32) as usize;
+            for i in 1..steps {
+                points.push(left.with_x(left.x + width * (i as f32 / steps as f32)));
+            }
+            left.x = x;
+            points.push(left);
+        }
+        points
+    };
+    let lo = edge(a, b, levels[0]);
+    let hi = edge(d, c, levels[1]);
+    // Repeat vertices on the shorter edge to close gaps with triangles.
+    let count = lo.len().max(hi.len()) - 1;
+    let at = |edge: &[glam::Vec3], i: usize| edge[(i * (edge.len() - 1) + count / 2) / count];
+    for i in 0..count {
+        water_quad(
+            m,
+            [at(&lo, i), at(&lo, i + 1), at(&hi, i + 1), at(&hi, i)],
+            false,
+        );
+    }
 }
 
 impl Shape {
@@ -401,37 +466,62 @@ impl Shape {
 
     // Fill each horizontal band between adjacent vertex heights in pairs.
     // A concave pond may have several disjoint spans at the same height.
-    fn pond(&self, m: &mut Mesh, bounds: Vec2) {
+    fn water(&self, m: &mut Mesh, bounds: Vec2) {
         let level = Kind::Water.height();
-        let mut levels: Vec<_> = self.points.iter().map(|p| p.y).collect();
-        levels.sort_unstable_by(f32::total_cmp);
-        levels.dedup();
+        let mut points = self.points.clone();
+        // The two signs of zero share a row. Sort all its cuts left to right.
+        points.sort_unstable_by(|a, b| {
+            if a.y == b.y {
+                a.x.total_cmp(&b.x)
+            } else {
+                a.y.total_cmp(&b.y)
+            }
+        });
+        let mut levels = points.chunk_by(|a, b| a.y == b.y);
+        let Some(mut bottom) = levels.next() else {
+            return;
+        };
         let mut spans = Vec::new();
-        for pair in levels.windows(2) {
-            let (lo, hi) = (pair[0], pair[1]);
+        for top in levels {
+            let (lo, hi) = (bottom[0].y, top[0].y);
             spans.clear();
             for &edge in &self.rows[self.row((lo + hi) * 0.5)] {
                 let a = edge.start.y;
-                let b = edge.end_z;
+                let b = edge.end.y;
                 if a.min(b) < hi && a.max(b) > lo && edge.delta.y != 0. {
-                    spans.push((edge.x_at(lo), edge.x_at(hi)));
+                    // On a split row even the last bit of the endpoint
+                    // matters. Reconstructing it can add a spurious cut.
+                    let x = |z| {
+                        if cfg!(target_os = "macos") && z == b {
+                            edge.end.x
+                        } else {
+                            edge.x_at(z)
+                        }
+                    };
+                    spans.push((x(lo), x(hi)));
                 }
             }
             spans.sort_unstable_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
             let water = |x, z| lifted(vec2(x, z), level, bounds);
             for span in spans.as_chunks::<2>().0 {
-                water_quad(
-                    m,
-                    [
-                        water(span[0].0, lo),
-                        water(span[1].0, lo),
-                        water(span[1].1, hi),
-                        water(span[0].1, hi),
-                    ],
-                    false,
-                );
+                let corners = [
+                    water(span[0].0, lo),
+                    water(span[1].0, lo),
+                    water(span[1].1, hi),
+                    water(span[0].1, hi),
+                ];
+                if cfg!(target_os = "macos") {
+                    split_water_span(m, corners, [bottom, top]);
+                } else {
+                    water_quad(m, corners, false);
+                }
             }
+            bottom = top;
         }
+    }
+
+    fn bank(&self, m: &mut Mesh, bounds: Vec2) {
+        let level = Kind::Water.height();
         let clockwise = (0..self.segments())
             .map(|i| {
                 let (a, b) = self.ends(i);
@@ -577,6 +667,91 @@ mod tests {
     }
 
     #[test]
+    fn split_water_keeps_banks_and_shared_edges_exact() {
+        let level = Kind::Water.height();
+        for (width, count) in [(2., 1), (23., 12), (1000., 18)] {
+            let a = vec3(-width * 0.5, level, 0.25);
+            let b = vec3(width * 0.5, level, 0.25);
+            let c = vec3(1., level, 0.69);
+            let d = vec3(-0.2, level, 0.69);
+            let mut m = Mesh::default();
+            split_water_span(&mut m, [a, b, c, d], [&[], &[]]);
+            assert_eq!(m.vertices.len(), count * 6);
+            let vertex = |p: glam::Vec3| [p.x, p.y, p.z, f32::from_bits(1023)];
+            let mut left = (vertex(a), vertex(d));
+            for &[lo, next_lo, next_hi, _, hi, _] in m.vertices.as_chunks::<6>().0 {
+                assert_eq!((lo, hi), left);
+                assert!(next_lo[0] > lo[0] && next_hi[0] >= hi[0]);
+                assert_eq!(next_lo[1..], vertex(b)[1..]);
+                assert_eq!(next_hi[1..], vertex(c)[1..]);
+                left = (next_lo, next_hi);
+            }
+            assert_eq!(left, (vertex(b), vertex(c)));
+        }
+    }
+
+    #[test]
+    fn a_water_band_and_two_neighbours_share_the_same_edge() {
+        let p = |x, z| vec3(x, Kind::Water.height(), z);
+        let join = [vec2(1.1, 0.)];
+        let (a, b, c) = (p(-8., 0.), p(1.1, 0.), p(4.4, 0.));
+        let mut lower = Mesh::default();
+        let mut upper = Mesh::default();
+        split_water_span(&mut lower, [p(-15., -1.), p(8., -1.), c, a], [&[], &join]);
+        split_water_span(&mut upper, [a, b, p(1., 1.), p(-6., 1.)], [&join, &[]]);
+        split_water_span(&mut upper, [b, c, p(9., 1.), p(2., 1.)], [&join, &[]]);
+        let edge = |m: &Mesh| {
+            let mut xs: Vec<_> = m
+                .vertices
+                .iter()
+                .filter(|v| v[2] == 0.)
+                .map(|v| v[0])
+                .collect();
+            xs.sort_unstable_by(f32::total_cmp);
+            xs.dedup();
+            xs
+        };
+        let xs = edge(&lower);
+        assert!(xs.contains(&b.x));
+        assert_eq!(xs.len(), 8);
+        assert_eq!(xs, edge(&upper));
+    }
+
+    #[test]
+    fn ordered_ponds_keep_both_banks_above_the_water_and_below_the_bridge() {
+        let pond = |x: f32| Surface {
+            kind: Kind::Water,
+            points: planting::rectangle([x - 3., -4.], [x + 3., 4.]),
+            width: 1.,
+            closed: true,
+            smooth: false,
+        };
+        let layout = Layout::new(&[pond(-1.), path(), pond(1.)]);
+        let render = |ordered| {
+            let mut mesh = Mesh::default();
+            mesh.vertices.resize(6, [0.; 4]);
+            let range = layout.draw_surfaces(&mut mesh, Vec2::splat(10.), [0; 3], ordered);
+            (mesh.vertices, range)
+        };
+        let (normal, paths) = render(false);
+        let (ordered, all) = render(true);
+        assert_eq!(all, 6..normal.len());
+        assert_eq!(paths.end, all.end);
+        assert_eq!(normal[paths.clone()], ordered[paths.clone()]);
+        assert!(
+            ordered[paths.clone()]
+                .iter()
+                .all(|v| v[1] == Kind::Timber.height())
+        );
+        let water = &ordered[all.start..paths.start];
+        let banks = 2 * 4 * 2 * 6;
+        assert!(water.len() > banks);
+        let (fill, shore) = water.split_at(water.len() - banks);
+        assert!(fill.iter().all(|v| v[1] == Kind::Water.height()));
+        assert!(shore.iter().all(|v| v[1] == Kind::Water.height() + 0.001));
+    }
+
+    #[test]
     fn water_gradients_run_inward_and_stay_under_the_boardwalk() {
         let mut pond = Surface {
             kind: Kind::Water,
@@ -622,7 +797,7 @@ mod tests {
                 [4., -4.],
                 [4., 4.],
                 [1., 4.],
-                [1., 0.],
+                [1., -0.],
                 [-1., 0.],
                 [-1., 4.],
                 [-4., 4.],
