@@ -608,14 +608,33 @@ impl Gui {
     fn clean_capture(&self) -> bool {
         self.capture.is_some() && (self.export_plan || std::env::var_os("MIYAWAKI_CLEAN").is_some())
     }
+
+    const REQUEST_FRAME: u64 = 2;
+
+    fn park_shape(
+        &self,
+        ctx: &Context,
+        r: Rect,
+        scene: Arc<Scene>,
+        view: crate::render::View,
+    ) -> Shape {
+        // Glow handles the screenshot command after presenting the requesting
+        // frame, then reads the NEXT paint. Let egui settle its layout and
+        // process Close without rasterizing the entire forest on those frames.
+        if self.capture.is_some() && ctx.cumulative_frame_nr() != Self::REQUEST_FRAME + 1 {
+            return Shape::Noop;
+        }
+        Shape::Callback(self.renderer.callback(r, scene, view))
+    }
+
     fn capture(&self, ctx: &Context) {
         let Some(path) = &self.capture else { return };
         // Layout can run multiple passes before the first frame is painted.
-        if ctx.cumulative_frame_nr() < 2 {
+        if ctx.cumulative_frame_nr() < Self::REQUEST_FRAME {
             ctx.request_repaint();
             return;
         }
-        if ctx.cumulative_frame_nr() != 2 || ctx.current_pass_index() != 0 {
+        if ctx.cumulative_frame_nr() != Self::REQUEST_FRAME || ctx.current_pass_index() != 0 {
             return;
         }
         let path = path.clone();
@@ -761,12 +780,15 @@ impl Gui {
         } else {
             (0., 0.)
         };
-        ui.painter().add(self.renderer.callback(
+        ui.painter().add(self.park_shape(
+            ctx,
             full,
             self.scene.clone(),
             crate::render::View {
                 camera,
-                still: true,
+                // Compact driver checks exercise the live projection, including
+                // Detail lighting and focus, without four still-image samples.
+                still: self.capture.is_none() || std::env::var_os("MIYAWAKI_COMPACT").is_none(),
                 focus_metres: self.focus_metres,
                 daylight: if self.export_plan {
                     Daylight::Day

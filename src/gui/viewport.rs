@@ -457,9 +457,11 @@ impl Gui {
             ui,
             wind || (water_visible && (camera.walk || camera.height(r) <= 100.)),
         );
+        let ghost = self.care.overlay(&self.scene, &self.park, &self.catalog);
         p.set(
             park_layer,
-            self.renderer.callback(
+            self.park_shape(
+                ui.ctx(),
                 r,
                 displayed,
                 crate::render::View {
@@ -476,7 +478,7 @@ impl Gui {
                     } else {
                         self.selected
                     },
-                    ghost: self.care.overlay(&self.scene, &self.park, &self.catalog),
+                    ghost,
                     preview,
                 },
             ),

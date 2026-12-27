@@ -84,6 +84,37 @@ impl Harness {
 }
 
 #[test]
+fn scripted_park_draws_on_the_paint_after_the_screenshot_request() {
+    for plan in [false, true] {
+        let ctx = Context::default();
+        let mut gui = Gui::new(&ctx, None);
+        gui.replace(Park::empty());
+        gui.capture = Some("unused.png".into());
+        gui.export_plan = plan;
+        let mut requested = false;
+        let mut draws = 0;
+        for _ in 0..5 {
+            let input = RawInput {
+                screen_rect: Some(rect(0., 0., 980., 650.)),
+                ..Default::default()
+            };
+            let output = ctx.run_ui(input, |ui| gui.show(ui));
+            let drawn = output
+                .shapes
+                .iter()
+                .any(|s| matches!(s.shape, Shape::Callback(_)));
+            assert_eq!(drawn, requested, "plan = {plan}");
+            draws += u32::from(drawn);
+            requested = output.viewport_output[&ViewportId::ROOT]
+                .commands
+                .iter()
+                .any(|c| matches!(c, ViewportCommand::Screenshot(_)));
+        }
+        assert_eq!(draws, 1);
+    }
+}
+
+#[test]
 fn daylight_previews_do_not_edit_the_park_or_rebuild_geometry() {
     let mut t = Harness::new();
     let scene = t.gui.scene.clone();
