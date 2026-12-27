@@ -14,7 +14,8 @@ Two pictures taken a step apart include ordinary camera motion. To isolate chang
 |---|---:|---|---|
 | Shift the centre of the walk by 2.251 m at ten positions in each of eight parks | 160 | Median 50,313 changed pixels, maximum 294,466 | Zero above threshold in all pairs |
 | Follow a 9.2 m path, turn around and return, then replay the same camera poses in reverse in four parks | 952 | Maximum 272,748 changed pixels | Zero above threshold in all pairs |
-| Load the scenes on opposite sides of 15 zoom boundaries and 12 pan boundaries in five parks | 270 | No baseline | 266 unchanged at this threshold. The other four differed by one pixel each |
+| Load scenes around 15 zoom settings and 12 pan boundaries in five parks | 270 | No baseline | 264 unchanged at this threshold. At most four changed pixels in the other six |
+| Repeat at 18 zoom settings and 12 pan boundaries over the 20 ha reserve and a 600,000-plant test site | 120 | No baseline | 103 unchanged at this threshold. At most eight changed pixels in the other 17 |
 
 These tests isolate the effect of replacing a scene. During movement you can still see a crown acquire branches, particularly at low resolution. Rapid movement can outrun the background worker. The [landscape tests](https://github.com/boquila/miyawaki/tree/main/src/landscape) cover adjacent snapshots, reverse travel, crowded placements, asynchronous reuse and continuous blend weights.
 
@@ -36,6 +37,24 @@ On the same PC, five runs of the [CPU benchmark](#repeat-the-cpu-benchmark) meas
 | Lagoon walk | 450,663 | 1.26 | 1.44 |
 | Dense site overhead | 1,121,790 | 1.56 | 1.80 |
 
+Two further checks kept the background worker active. In six more parks, sprint inputs on both presets produced 19,584 recorded frames and 236 scene changes. The largest distance to the loaded centre was 2.50 m. The smaller gardens limited travel at their edges. Another 7,068 frames covered a woodland trail and the dense 20 ha site at walking and running speeds. This time the step length used elapsed time, capped at 60 ms as in the editor. The largest offset was 2.63 m on the dense site with one worker in Detail. Reducing the worker count leaves the rest of the PC free to use its other cores.
+
+### Fast pans and zooms
+
+The overhead view estimates where the camera will be in three frames. It requests a new area early only if that area still covers the current view. It also loads close foliage together with the first zoom range that can show it. This avoids starting a second job for the same trees in the middle of a fast scroll. The camera, plant selection and blend weights still follow the live view.
+
+To check the effect of this prediction separately from blending, a local test recorded the scenery actually displayed during 24 runs. Each build covered 5,898 frames at a target of 60 Hz with six workers. The tests panned in both directions and zoomed between 0.15× and 3.2× in Tineo, the Quillay grove and the dense test site. Both presets were tested. The fastest pan covered 48 m in one second on the dense site. The fastest zoom took about 1.5 seconds in each direction.
+
+At every scenery change, the renderer drew the new camera position with both the outgoing and incoming scenery at 2244 × 1278. The table reports the **largest number of pixels above the same 15/255 threshold**. Both builds already blended plant models. The number of scene changes differs because prediction can combine requests.
+
+| Detail test | Before prediction | With prediction |
+|---|---:|---:|
+| Dense site, fast pan | 15,109 | 5 |
+| Dense site, fast zoom | 5,138 | 5 |
+| Tineo, fast zoom | 3,248 | 0 |
+
+Across both presets, 31 of 558 changes exceeded 15 affected pixels before prediction. With prediction, the largest difference across 528 changes was 12 pixels, with at most two in one 60 × 60 test cell. On the fast dense pan the peak resident vertex count rose from 4.13 to 4.30 million. These figures describe a single pass through each route. Worker scheduling and the design can change the results.
+
 ### Drawing cost on a shared PC
 
 Before and after here both include the updated lighting and Chilean plant library. Windows, Ryzen 9 9950X3D, GeForce RTX 5080, driver 610.88. Each row used eight paired runs with other applications open, reversing build order on alternate runs. These are **median / p95 milliseconds** for a synchronized park draw. The table uses the median of each per-run statistic. Camera draws reuse the scenery. Updates upload a new section of the 48 m boardwalk or a new age of the same park. Geometry construction, interface work and presentation fall outside this timer.
@@ -50,14 +69,14 @@ Before and after here both include the updated lighting and Chilean plant librar
 | Native walk · Laptop | 1024 × 606 | 0.188 / 0.235 | 0.238 / 0.303 | 1.595 / 2.303 | 1.421 / 1.978 |
 | Laguna del Sur walk · Detail | 1024 × 606 | 0.438 / 0.530 | 0.520 / 0.611 | 1.474 / 1.644 | 1.522 / 1.797 |
 | Tineo walk · Detail | 1920 × 918 | 1.010 / 1.108 | 1.514 / 1.657 | 4.905 / 5.497 | 6.125 / 6.591 |
-| Tineo overhead · Detail | 748 × 606 | 0.263 / 0.318 | 0.280 / 0.360 | 1.159 / 1.320 | 1.222 / 1.377 |
-| Quisco overhead · Detail | 748 × 606 | 0.166 / 0.225 | 0.170 / 0.233 | 0.835 / 1.106 | 2.302 / 2.877 |
-| Quillay grove overhead · Detail | 748 × 606 | 0.468 / 0.547 | 0.380 / 0.478 | 13.908 / 14.798 | 5.288 / 5.794 |
-| Dense site overhead · Detail | 748 × 606 | 0.245 / 0.315 | 0.244 / 0.303 | 2.781 / 3.207 | 2.593 / 3.026 |
+| Tineo overhead · Detail | 748 × 606 | 0.257 / 0.299 | 0.270 / 0.346 | 1.080 / 1.219 | 1.079 / 1.242 |
+| Quisco overhead · Detail | 748 × 606 | 0.161 / 0.216 | 0.165 / 0.217 | 0.781 / 1.031 | 2.050 / 2.797 |
+| Quillay grove overhead · Detail | 748 × 606 | 0.461 / 0.537 | 0.370 / 0.456 | 13.472 / 14.247 | 5.359 / 5.646 |
+| Dense site overhead · Detail | 748 × 606 | 0.242 / 0.298 | 0.240 / 0.320 | 2.726 / 3.099 | 2.658 / 2.868 |
 
 The full comparison used 17 fixtures, 272 launches and 20,032 measured draws, with no recorded GL errors. It used the sustained test method below. Each boardwalk run included 84 draws with existing scenery and 16 refreshes, so the refresh p95 is that run's maximum. In the 2560 × 1278 Detail test the updated camera medians ranged from 2.31 to 2.37 ms. The slowest refresh was 5.56 ms. These measurements do not predict frame rates on other hardware.
 
-As you advance, the light pass follows the blend and the moving shadow map. Turning in place can reuse it. Loading a second model near a transition adds work during growth, especially in the Quisco overview. In the grove, the smaller set of full trees more than offsets that cost. Aligning the zoom bands with the preload margin cut the Tineo overview from 2,479,644 to 416,106 resident vertices on the final growth step during development, with 415,596 submitted in both runs.
+As you advance, the light pass follows the blend and the moving shadow map. Turning in place can reuse it. Loading a second model near a transition adds work during growth, especially in the Quisco overview. In the grove, the smaller set of full trees more than offsets that cost. Aligning the zoom bands with the preload margin cut the Tineo overview from 2,479,644 to 416,136 resident vertices on the final growth step during development, with 415,596 submitted in both runs. The eight overhead fixtures were retested with the final zoom ranges and six workers. The synchronized timing test disables camera prediction so both builds follow identical poses.
 
 The Windows release executable also ran the [compact diagnostic](#large-park-walk) twice per preset in opposite orders, with normal window pacing and one sample per pixel at 980 × 488. All 400 draws returned a GPU timing and no GL errors. With existing scenery the two Detail runs had median GPU times of 0.71 and 0.83 ms. Both Laptop runs measured 0.21 ms. One Laptop draw took 47.78 ms of wall time while the GPU query measured 0.21 ms. That discrepancy illustrates why a single slow frame on a shared machine cannot identify a rendering bottleneck.
 

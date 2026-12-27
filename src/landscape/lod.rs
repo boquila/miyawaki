@@ -17,6 +17,11 @@ pub(super) const SMALL_MANUAL: usize = 384;
 const PAD: f32 = 3.;
 const ALWAYS: f32 = f32::INFINITY;
 
+pub(super) fn overhead_padding(step: f32) -> f32 {
+    // Half a diagonal for grid rounding, plus room for a moving camera.
+    (step * 0.71 + 0.75).max(PAD)
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Band {
     pub end: f32,
@@ -71,11 +76,11 @@ impl Window {
             }
         } else {
             Self {
-                padding: (Scope::step(scope.radius, scope.near) * 0.71 + 0.75).max(PAD),
+                padding: overhead_padding(Scope::step(scope.radius, scope.near)),
                 // Preload just across both edges of the quarter-octave.
                 // The live camera can still be zooming while we build.
                 span: scope.radius * Scope::ZOOM_MARGIN,
-                minimum: scope.radius / Scope::ZOOM_MARGIN * 2_f32.powf(-0.25),
+                minimum: Scope::minimum_span(scope.radius),
                 close: scope.near,
             }
         }
@@ -408,6 +413,74 @@ pub(super) fn manual(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{camera::Camera, landscape::Builder};
+
+    #[test]
+    fn a_fast_pan_requests_the_next_cell_while_both_cover_the_eye() {
+        let mut park = Park::empty();
+        park.site.width = 500.;
+        let plan = Plan::default();
+        let mut builder = Builder::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(2244., 1278.));
+        let mut cam = Camera {
+            zoom: 0.82,
+            tilt: 0.83,
+            ..Camera::default()
+        };
+        let mut early = 0;
+        // Move at 48 m/s, reverse and stop. A last sudden jump must not
+        // extrapolate beyond the ground that this camera can actually see.
+        for i in (0..=60).chain((0..60).rev()).chain([0, 0, 240, 240]) {
+            cam.focus.x = i as f32 * 0.8 - 24.;
+            let eye = Eye::new(cam, rect);
+            let scope = builder.scope(cam, rect, &park, &plan, true);
+            let window = Window::new(scope);
+            assert!((scope.center.x - eye.at.x).abs() <= window.padding);
+            let ordinary = Scope::new(cam, rect, &park, &plan);
+            if scope.center != ordinary.center {
+                early += 1;
+            }
+        }
+        assert!(early > 10);
+        assert_eq!(
+            builder.scope(cam, rect, &park, &plan, true).center,
+            Scope::new(cam, rect, &park, &plan).center
+        );
+    }
+
+    #[test]
+    fn zoom_preloads_close_foliage_in_the_same_request_as_its_band() {
+        let mut park = Park::empty();
+        park.site.width = 500.;
+        let plan = Plan::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(2244., 1278.));
+        let mut builder = Builder::default();
+        let mut cam = Camera {
+            tilt: 0.83,
+            ..Camera::default()
+        };
+        let mut previous = Scope::default();
+        let mut switches = 0;
+        let mut early = 0;
+        for i in (0..=90).chain((0..90).rev()) {
+            cam.zoom = 0.15 * (3.2_f32 / 0.15).powf(i as f32 / 90.);
+            let eye = Eye::new(cam, rect);
+            let scope = builder.scope(cam, rect, &park, &plan, true);
+            let window = Window::new(scope);
+            assert!((window.minimum..=window.span).contains(&eye.span));
+            assert!(eye.zoom <= CLOSE_ZOOM || scope.near);
+            if scope.near != previous.near {
+                switches += 1;
+                assert_ne!(scope.radius, previous.radius);
+            }
+            if scope.radius != Scope::new(cam, rect, &park, &plan).radius {
+                early += 1;
+            }
+            previous = scope;
+        }
+        assert_eq!(switches, 2);
+        assert!(early > 10);
+    }
 
     #[test]
     fn wide_overviews_skip_the_hidden_foreground_until_zoom_approaches_the_band() {

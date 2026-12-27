@@ -8,10 +8,11 @@ impl Gui {
     fn refresh_scene(&mut self, r: Rect, ctx: Option<&Context>) {
         let camera = if self.walking { self.person } else { self.god };
         self.plan.sync(&self.park, &self.catalog);
-        let mut scope = crate::landscape::Scope::new(camera, r, &self.park, &self.plan);
-        if camera.walk {
-            scope.center = self.scene_builder.walk_center(camera.focus);
-        }
+        let synchronous = self.profile.as_ref().is_some_and(|p| p.synchronous);
+        let live = ctx.is_some() && !synchronous && self.capture.is_none();
+        let mut scope = self
+            .scene_builder
+            .scope(camera, r, &self.park, &self.plan, live);
         if !self.export_plan {
             scope.people = self.scale.people();
         }
@@ -32,7 +33,6 @@ impl Gui {
             // A synchronized benchmark may run much faster than a real
             // walker. Wait for the requested scene so two runs draw the
             // same route even when a background job would be superseded.
-            let synchronous = self.profile.as_ref().is_some_and(|p| p.synchronous);
             let background =
                 ctx.filter(|_| !synchronous && (self.playing || self.scene.year == year));
             self.scene_builder.update(

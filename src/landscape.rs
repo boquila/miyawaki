@@ -59,7 +59,11 @@ impl Scope {
     // Put the lower preload edge of each zoom band on the detail
     // cutoffs. Otherwise a wide view just beyond a cutoff can still
     // rebuild thousands of hidden branches on every growth tick.
-    const ZOOM_MARGIN: f32 = 1.05;
+    const ZOOM_MARGIN: f32 = 1.09;
+
+    fn minimum_span(radius: f32) -> f32 {
+        radius / Self::ZOOM_MARGIN * 2_f32.powf(-0.25)
+    }
 
     fn step(radius: f32, near: bool) -> f32 {
         if near {
@@ -70,9 +74,42 @@ impl Scope {
     }
 
     pub fn new(cam: Camera, r: egui::Rect, park: &Park, plan: &Plan) -> Self {
-        // Request the close mesh before a scroll reaches its first
-        // non-zero weight, leaving time for a background rebuild.
-        let near = cam.walk || cam.zoom >= lod::CLOSE_ZOOM * 0.9;
+        Self::for_eye(cam, r, park, plan, Eye::new(cam, r), None)
+    }
+
+    fn for_eye(
+        cam: Camera,
+        r: egui::Rect,
+        park: &Park,
+        plan: &Plan,
+        eye: Eye,
+        previous: Option<Eye>,
+    ) -> Self {
+        // A large planting can take several frames to prepare. Request the
+        // next band early, but keep the current eye inside the overlap even
+        // if the motion stops or reverses. Painting and picking use the real eye.
+        let last = previous.unwrap_or(eye);
+        let radius = if cam.walk {
+            100.
+        } else {
+            let scale = (1. + 3. * (eye.span / last.span - 1.))
+                .clamp(1. / Self::ZOOM_MARGIN, Self::ZOOM_MARGIN);
+            let span = eye.span * scale / Self::ZOOM_MARGIN;
+            ((span.log2() * 4.).ceil() * 0.25).exp2() * Self::ZOOM_MARGIN
+        };
+        // Bring in close foliage with the first band that can show it.
+        // An independent zoom threshold can restart that same build halfway
+        // through a fast scroll, just as the first close leaves become visible.
+        let near = cam.walk
+            || Self::minimum_span(radius)
+                < Eye::new(
+                    Camera {
+                        zoom: lod::CLOSE_ZOOM,
+                        ..cam
+                    },
+                    r,
+                )
+                .span;
         if !near
             && park.site.scale() == 1.
             && plan.plants.len() <= lod::SMALL_PATCH
@@ -80,22 +117,16 @@ impl Scope {
         {
             return Self::default();
         }
-        let radius = if cam.walk {
-            100.
-        } else {
-            // Quarter-octaves bound the number of prospective distant stems
-            // in a dense overhead view as the visible area grows.
-            let span = Eye::new(cam, r).span / Self::ZOOM_MARGIN;
-            ((span.log2() * 4.).ceil() * 0.25).exp2() * Self::ZOOM_MARGIN
-        };
         let step = Self::step(radius, near);
-        let center = vec3(
-            (cam.focus.x / step).round(),
-            0.,
-            (cam.focus.z / step).round(),
-        ) * step;
+        let snap = |p: Vec2| (p / step).round() * step;
+        let padding = lod::overhead_padding(step);
+        let center = [3., 2., 1.]
+            .into_iter()
+            .map(|frames| snap(eye.at + (eye.at - last.at) * frames))
+            .find(|at| at.distance_squared(eye.at) <= padding * padding)
+            .unwrap_or_else(|| snap(eye.at));
         Self {
-            center,
+            center: vec3(center.x, 0., center.y),
             radius,
             walk: cam.walk,
             near,

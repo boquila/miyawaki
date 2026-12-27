@@ -1,7 +1,8 @@
 //! One immutable scene snapshot in flight. Successive animation ticks request
 //! the newest age, never a backlog of obsolete frames.
-use super::{Layout, Scope};
+use super::{Eye, Layout, Scope};
 use crate::{
+    camera::Camera,
     catalog::{Catalog, Season},
     mesh::{Scene, Scratch},
     park::Park,
@@ -41,6 +42,7 @@ impl Inputs {
 
 #[derive(Default)]
 pub struct Builder {
+    previous_overview: Option<Eye>,
     inputs: Option<Arc<Inputs>>,
     pending: Option<mpsc::Receiver<(Arc<Inputs>, Scene, Scratch)>>,
     scratch: Scratch,
@@ -78,6 +80,27 @@ impl Builder {
             layout: Default::default(),
         }
         .build(year, &mut Scratch::default())
+    }
+
+    pub(crate) fn scope(
+        &mut self,
+        camera: Camera,
+        rect: egui::Rect,
+        park: &Park,
+        plan: &Plan,
+        live: bool,
+    ) -> Scope {
+        if camera.walk || !live {
+            self.previous_overview = None;
+            let mut scope = Scope::new(camera, rect, park, plan);
+            if camera.walk {
+                scope.center = self.walk_center(camera.focus);
+            }
+            return scope;
+        }
+        let eye = Eye::new(camera, rect);
+        let previous = self.previous_overview.replace(eye);
+        Scope::for_eye(camera, rect, park, plan, eye, previous)
     }
 
     // Keep the requested centre (including a pending worker) while the eye
