@@ -441,7 +441,14 @@ impl Shape {
     fn pond(&self, m: &mut Mesh, bounds: Vec2) {
         let level = Kind::Water.height();
         let mut points = self.points.clone();
-        points.sort_unstable_by(|a, b| a.y.total_cmp(&b.y).then_with(|| a.x.total_cmp(&b.x)));
+        // The two signs of zero share a row. Sort all its cuts left to right.
+        points.sort_unstable_by(|a, b| {
+            if a.y == b.y {
+                a.x.total_cmp(&b.x)
+            } else {
+                a.y.total_cmp(&b.y)
+            }
+        });
         let mut levels = points.chunk_by(|a, b| a.y == b.y);
         let Some(mut bottom) = levels.next() else {
             return;
@@ -724,7 +731,7 @@ mod tests {
                 [4., -4.],
                 [4., 4.],
                 [1., 4.],
-                [1., 0.],
+                [1., -0.],
                 [-1., 0.],
                 [-1., 4.],
                 [-4., 4.],
