@@ -113,7 +113,7 @@ pub fn smoke(binary: &Path) -> Result<()> {
     )
 }
 
-fn configure(cmd: &mut Command, name: &str, card: bool) {
+fn configure(cmd: &mut Command, name: &str, card: bool, compact: bool) {
     for (key, _) in std::env::vars_os() {
         if key.to_string_lossy().starts_with("MIYAWAKI_") {
             cmd.env_remove(key);
@@ -153,14 +153,24 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
     if card {
         cmd.env("MIYAWAKI_THUMB", "1");
     }
-    if card
-        || matches!(
+    let clean =
+        card || matches!(
             name,
             "winter-walk" | "tineo-walk" | "tineo-focus" | "quisco-walk" | "chanar-walk"
-        )
-        || view == "10"
-    {
+        ) || view == "10";
+    if clean {
         cmd.env("MIYAWAKI_CLEAN", "1");
+    }
+    if compact {
+        // Check both rendering paths on Apple's software GL driver. Keep the
+        // initial view and clean walks in Detail, including the focus pass.
+        let preset = if clean || name == "park" {
+            "detail"
+        } else {
+            "laptop"
+        };
+        cmd.env("MIYAWAKI_COMPACT", "1")
+            .env("MIYAWAKI_GRAPHICS", preset);
     }
     match name {
         "lakeshore" => {
@@ -190,6 +200,12 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
 }
 
 fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()> {
+    let compact = cfg!(target_os = "macos")
+        && std::env::var_os("GITHUB_ACTIONS").is_some()
+        && Path::new(output).starts_with("target");
+    // The slowest software-rendered walks take nearly five minutes. Keep
+    // the whole job under its existing hour limit on hosted hardware.
+    let timeout = Duration::from_secs(if compact { 420 } else { 300 });
     let headless = cfg!(target_os = "linux")
         && ["DISPLAY", "WAYLAND_DISPLAY"]
             .iter()
@@ -206,12 +222,7 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
         } else {
             Command::new(binary)
         };
-        configure(&mut cmd, name, card);
-        // Hosted Macs rasterize OpenGL in software. Exercise the same scenes
-        // without multisampling while keeping gallery captures at full size.
-        if cfg!(target_os = "macos") && std::env::var_os("GITHUB_ACTIONS").is_some() {
-            cmd.env("MIYAWAKI_COMPACT", "1");
-        }
+        configure(&mut cmd, name, card, compact);
         let mut child = cmd
             .current_dir(work.path())
             .env("MIYAWAKI_CAPTURE", &path)
@@ -222,7 +233,7 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
                 ensure!(status.success(), "{name} exited with {status}");
                 break;
             }
-            if start.elapsed() > Duration::from_secs(300) {
+            if start.elapsed() > timeout {
                 let _ = child.kill();
                 child.wait()?;
                 bail!("{name} timed out");
@@ -246,6 +257,26 @@ fn capture(binary: &Path, output: &str, views: &[&str], card: bool) -> Result<()
         println!("Captured {name} ({w} x {h})");
     }
     Ok(())
+}
+
+#[test]
+fn compact_captures_cover_both_presets_without_changing_the_gallery() {
+    let preset = |view, compact| {
+        let mut cmd = Command::new("miyawaki");
+        configure(&mut cmd, view, false, compact);
+        cmd.get_envs()
+            .find(|(k, _)| *k == "MIYAWAKI_GRAPHICS")
+            .and_then(|(_, v)| v.map(|v| v.to_owned()))
+    };
+    for view in ["park", "tineo-focus", "quisco-walk", "winter-walk"] {
+        assert_eq!(preset(view, true).unwrap(), "detail");
+    }
+    for view in ["arrayanes-walk", "waterfront", "neighbors"] {
+        assert_eq!(preset(view, true).unwrap(), "laptop");
+    }
+    for view in SMOKE {
+        assert_eq!(preset(view, false), None);
+    }
 }
 
 #[test]

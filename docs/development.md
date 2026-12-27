@@ -52,7 +52,7 @@ Pull requests to main, manual runs and published GitHub releases all exercise th
 
 Each runner checks formatting and lints, runs the release tests and compiles the native binary with fat LTO and one codegen unit. Packaging extracts the archive into a temporary directory, checks its contents, version and catalog, then renders the smoke views and plant reviewer outside the checkout. The workflow saves the screenshots and verified archives as artifacts.
 
-Scripted captures let the interface settle and draw the park only on the frame that Glow reads back. Hosted macOS runners rasterize OpenGL in software. They use `MIYAWAKI_COMPACT=1` for the same 23 views at 980 × 650 logical points with a single live sample, including Detail lighting and focus. Regular clean captures and in-app PNG exports retain the four subpixel samples.
+Scripted captures let the interface settle and draw the park only on the frame that Glow reads back. Hosted macOS runners rasterize OpenGL in software. They check all 23 views with `MIYAWAKI_COMPACT=1` at 980 × 650 logical points using a single live sample. The initial park and five clean walks exercise Detail lighting, reflections and focus. The remaining views request Laptop mode, including walks along the Arrayanes boardwalk and lagoon. Regular clean captures and in-app PNG exports retain the four subpixel samples.
 
 To reproduce the release on Linux or macOS, use the commands below. On Apple Silicon use `target/miyawaki-macos-arm64.tar.gz` for the output.
 
