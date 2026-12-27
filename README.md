@@ -8,13 +8,20 @@ Design a park with native Chilean plants and walk through its first 20 years in 
 
 <h3>
 
-[Download](https://github.com/boquila/miyawaki/releases) | [Guide](docs/guide.md) | [Build](#build-from-source)
+[Walkthrough](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4) | [Demos](https://github.com/boquila/miyawaki/tree/main/assets/demos) | [Guide](docs/guide.md) | [Build](#build-from-source) | [Releases](https://github.com/boquila/miyawaki/releases)
 
 </h3>
 
-</div>
+<a href="https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/screenshots/tineo-walk.png">
+    <img width="100%" src="assets/demos/gardens.webp" alt="Walk through the ferns of Sendero del Tineo, the cacti of Mirador del Quisco and the riverside at Oasis del Chañar">
+  </picture>
+</a>
 
-![Spring light on the boardwalk at Sendero del Tineo, year 14](assets/screenshots/tineo-walk.png)
+[30-second film · 1080p60](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4) · [Before and after](https://github.com/boquila/miyawaki/tree/main/assets/demos#compare-the-renderers) · [4K gallery](https://github.com/boquila/miyawaki/tree/main/assets/demos#4k-gallery)
+
+</div>
 
 ## Features
 
@@ -28,7 +35,7 @@ Design a park with native Chilean plants and walk through its first 20 years in 
 
 ## Installation
 
-Download your platform's archive from [GitHub Releases](https://github.com/boquila/miyawaki/releases). Extract the entire folder and keep `data` beside the executable. Miyawaki works offline and needs desktop OpenGL 3.3.
+[Build from source](#build-from-source) to try the latest changes. For a published version, choose your platform's archive from [GitHub Releases](https://github.com/boquila/miyawaki/releases). Extract the entire folder and keep `data` beside the executable. Miyawaki works offline and needs desktop OpenGL 3.3.
 
 | Platform | Archive | Launch |
 | --- | --- | --- |

@@ -1,4 +1,7 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+*.webp binary
+*.mp4 binary
 *.zip binary
+assets/demos/Miyawaki-comparison.html -diff linguist-generated=true

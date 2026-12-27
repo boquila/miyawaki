@@ -1,0 +1,38 @@
+# Walk through three Chilean gardens
+
+[![Ferns at sunset, quiscos in morning light and a riverside crossing](gardens.webp)](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4)
+
+**[Download the walkthrough](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4)** · 30 seconds · 1920 × 1080 · 60 fps · H.264 · 36.6 MiB
+
+The film follows a scripted camera through Miyawaki's native renderer. Each frame uses the clean export settings. The clip is silent and has six chapters. To explore the same parks, open **Scenarios**, choose a garden and select **Walk**. Press **H** to hide the controls, **L** to change the light and **F** to focus on a plant in Detail mode.
+
+| Start | Scene | Look for |
+|---|---|---|
+| 0 s | Sendero del Tineo | Evening light on the boardwalk in year 14 |
+| 5.5 s | Ampe · *Lophosoria quadripinnata* | Young fern fronds among the larger leaves |
+| 9.5 s | Mirador del Quisco | A rocky slope in morning light in year 15 |
+| 14.5 s | Quisco · *Echinopsis chiloensis* | Rows of spines running up the ribs |
+| 18.5 s | Oasis del Chañar | A river crossing beneath the willows in year 9 |
+| 24 s | Chilco · *Fuchsia magellanica* | Focus moving from the flowers to the far bank |
+
+## Compare the renderers
+
+**[Watch the walking comparison](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-LOD.mp4)** · 10.8 seconds · 1440 × 750 · 60 fps · H.264 · 10.7 MiB
+
+The left and right cameras take identical steps. Wind and ripples are paused so you can see the effect of replacing nearby scenery. Watch the flowering shrub across the pond at **2.0 s**, the leaves beside the plaza bench at **5.6 s** and the chilcos on the garden path at **9.2 s**. Both builds use the new lighting. The right side blends plant detail as you approach. See the [measurements](../../docs/performance.md#walking-and-zoom-transitions).
+
+**[Download the interactive comparison](Miyawaki-comparison.html)** · Standalone HTML · 3.2 MiB
+
+On the file page, choose **Download raw file** and open the saved HTML in a browser. Drag the divider or use the arrow keys to compare five matching views from the original desktop build and the updated renderer. Four more views show the new gardens. All pictures are embedded and work offline.
+
+## 4K gallery
+
+Select an image for the full 3840 × 2160 export. The WebP images below were encoded from clean PNG captures.
+
+| [Sendero del Tineo](tineo.webp) | [Chilco in bloom](tineo-focus.webp) |
+|---|---|
+| [![Boardwalk through ferns and reflected sunlight](tineo.webp)](tineo.webp) | [![Chilco flowers in focus above the water](tineo-focus.webp)](tineo-focus.webp) |
+| **[Mirador del Quisco](quisco.webp)** | **[Oasis del Chañar](chanar.webp)** |
+| [![Columnar cacti, puyas and long morning shadows](quisco.webp)](quisco.webp) | [![Riverside trees and a low timber bridge](chanar.webp)](chanar.webp) |
+
+Explore [Chilean plants by habitat](../../docs/native-flora.md) or [make your own park](../../docs/guide.md).

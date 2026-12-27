@@ -2,7 +2,50 @@
 
 The desktop editor uses eframe and Glow. To check a particular machine, run `miyawaki.exe --check-walk detail` or `miyawaki.exe --check-walk laptop` from the extracted folder. See the [walk check](#large-park-walk) for a description of the output.
 
-## Lighting and vegetation update
+## Walking and zoom transitions
+
+The [side-by-side walk](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-LOD.mp4) shows the same camera crossing a scenery boundary in three parks. Watch the flowering shrub across the pond, the bed beside the bench and the chilcos on the garden path. The earlier renderer chose a model when it loaded a neighbourhood. The current one keeps neighbouring levels available and uses the live camera to blend them.
+
+### Measuring a pop
+
+Two pictures taken a step apart include ordinary camera motion. To isolate changes from loading scenery, a local test build held the lens, wind and water still and rendered the same 1920 × 1080 view with different sets of resident meshes. A pixel counted as changed if **any RGB channel differed by more than 15 on the 0–255 scale**. Both graphics presets were tested.
+
+| Test | Pairs | Earlier build | Updated build |
+|---|---:|---|---|
+| Shift the centre of the walk by 2.251 m at ten positions in each of eight parks | 160 | Median 50,313 changed pixels, maximum 294,466 | Zero above threshold in all pairs |
+| Follow a 9.2 m path, turn around and return, then replay the same camera poses in reverse in four parks | 952 | Maximum 272,748 changed pixels | Zero above threshold in all pairs |
+| Load the scenes on opposite sides of 15 zoom boundaries and 12 pan boundaries in five parks | 270 | No baseline | 266 unchanged at this threshold. The other four differed by one pixel each |
+
+These tests isolate the effect of replacing a scene. During movement you can still see a crown acquire branches, particularly at low resolution. Rapid movement can outrun the background worker. The [landscape tests](https://github.com/boquila/miyawaki/tree/main/src/landscape) cover adjacent snapshots, reverse travel, crowded placements, asynchronous reuse and continuous blend weights.
+
+### Drawing cost on a shared PC
+
+Before and after here both include the updated lighting and Chilean plant library. Windows, Ryzen 9 9950X3D, GeForce RTX 5080, driver 610.88. Each row used eight paired runs with other applications open, reversing build order on alternate runs. These are **median / p95 milliseconds** for a synchronized park draw. The table uses the median of each per-run statistic. Camera draws reuse the scenery. Updates upload a new section of the 48 m boardwalk or a new age of the same park. Geometry construction, interface work and presentation fall outside this timer.
+
+| Park and preset | Park pixels | Camera before | Camera after | Update before | Update after |
+|---|---:|---:|---:|---:|---:|
+| Arrayanes boardwalk · Detail | 1024 × 606 | 0.677 / 0.748 | 1.235 / 1.329 | 2.308 / 3.683 | 2.500 / 3.936 |
+| Arrayanes boardwalk · Detail | 2560 × 1278 | 1.659 / 1.809 | 2.324 / 2.502 | 3.303 / 4.412 | 3.526 / 4.925 |
+| Arrayanes boardwalk · Laptop | 1024 × 606 | 0.299 / 0.345 | 0.467 / 0.536 | 1.213 / 2.266 | 1.167 / 2.607 |
+| Native walk · Detail | 1024 × 606 | 0.471 / 0.550 | 0.586 / 0.689 | 4.575 / 4.918 | 4.513 / 4.982 |
+| Native walk · Detail | 3840 × 1998 | 2.325 / 2.454 | 2.484 / 2.579 | 6.545 / 7.003 | 6.651 / 7.326 |
+| Native walk · Laptop | 1024 × 606 | 0.188 / 0.235 | 0.238 / 0.303 | 1.595 / 2.303 | 1.421 / 1.978 |
+| Laguna del Sur walk · Detail | 1024 × 606 | 0.438 / 0.530 | 0.520 / 0.611 | 1.474 / 1.644 | 1.522 / 1.797 |
+| Tineo walk · Detail | 1920 × 918 | 1.010 / 1.108 | 1.514 / 1.657 | 4.905 / 5.497 | 6.125 / 6.591 |
+| Tineo overhead · Detail | 748 × 606 | 0.263 / 0.318 | 0.280 / 0.360 | 1.159 / 1.320 | 1.222 / 1.377 |
+| Quisco overhead · Detail | 748 × 606 | 0.166 / 0.225 | 0.170 / 0.233 | 0.835 / 1.106 | 2.302 / 2.877 |
+| Quillay grove overhead · Detail | 748 × 606 | 0.468 / 0.547 | 0.380 / 0.478 | 13.908 / 14.798 | 5.288 / 5.794 |
+| Dense site overhead · Detail | 748 × 606 | 0.245 / 0.315 | 0.244 / 0.303 | 2.781 / 3.207 | 2.593 / 3.026 |
+
+The full comparison used 17 fixtures, 272 launches and 20,032 measured draws, with no recorded GL errors. It used the sustained test method below. Each boardwalk run included 84 draws with existing scenery and 16 refreshes, so the refresh p95 is that run's maximum. In the 2560 × 1278 Detail test the updated camera medians ranged from 2.31 to 2.37 ms. The slowest refresh was 5.56 ms. These measurements do not predict frame rates on other hardware.
+
+As you advance, the light pass follows the blend and the moving shadow map. Turning in place can reuse it. Loading a second model near a transition adds work during growth, especially in the Quisco overview. In the grove, the smaller set of full trees more than offsets that cost. Aligning the zoom bands with the preload margin cut the Tineo overview from 2,479,644 to 416,106 resident vertices on the final growth step during development, with 415,596 submitted in both runs.
+
+The Windows release executable also ran the [compact diagnostic](#large-park-walk) twice per preset in opposite orders, with normal window pacing and one sample per pixel at 980 × 488. All 400 draws returned a GPU timing and no GL errors. With existing scenery the two Detail runs had median GPU times of 0.71 and 0.83 ms. Both Laptop runs measured 0.21 ms. One Laptop draw took 47.78 ms of wall time while the GPU query measured 0.21 ms. That discrepancy illustrates why a single slow frame on a shared machine cannot identify a rendering bottleneck.
+
+## Earlier lighting and vegetation measurements
+
+The following results predate the continuous level-of-detail transitions above.
 
 The comparison used Windows, a Ryzen 9 9950X3D, a GeForce RTX 5080, driver 610.88 and desktop OpenGL 3.3. Other applications stayed open. The numbers cover only drawing the park. Building the geometry on the CPU, drawing the interface, presenting the frame and waiting for the next refresh are separate costs. Laptop is a preset on this desktop GPU. A mobile GPU may perform quite differently.
 
@@ -180,8 +223,9 @@ The local graphics preference lives under the park name. Auto starts at Detail. 
 - Multisampling uses up to four samples with a 192 MiB cap for the extra color and depth buffers. This cap excludes the single-sample targets, shadow map, scene geometry and window. Large surfaces or drivers without multisampling get a single-sample filter. An incomplete offscreen framebuffer retries without multisampling, then falls back to direct lighting. Laptop uses the direct path.
 - Detail walks add grass within 12 m. One 16-byte instance produces twelve blades. A 3 m margin around the visible area allows movement between snapshots. Grass seeds depend on the ground cell and stay fixed across changes in year. Woodland uses shorter, sparser tufts. Dry ground replaces them with rock and fine gravel. The outer slopes are scenery beyond the editable site. None of this terrain enters the plant list or changes irrigation.
 - Walk keeps a 100 m neighbourhood ready to turn in any direction. The camera and sun each test the actual bounds of each model against their own viewing volume. Geometry behind the visitor can still cast a shadow. This is frustum culling. The depth buffer handles objects hidden by nearer plants.
-- At eye level the renderer changes detail continuously with distance, using complementary sample coverage on multisampled displays and a fixed screen pattern otherwise. The branch layout, leader counts, seasonal timing and bark markings inform the foreground tree. Individual twigs and leaf sprays are simplified for large stands. Patch density sets the transition distances. Laptop limits foreground and middle patch models to the nearest 39 and 460. Detail allows 75 and 1,200. The far sampling budgets are about 14,000 and 40,000. Exported inventories include all positions.
-- Walk requests a new neighbourhood after 2.25 m of travel, with 3 m of overlap around transitions. The worker checks which vertex runs match the previous snapshot byte for byte. When enough geometry matches, the driver copies those ranges directly between GPU buffers and the CPU sends only the gaps. The renderer reuses two vertex buffers as the walker moves. A different resident scene falls back to a complete upload. Detail also alternates buffers during growth, with up to 8 MiB of space for new shoots per buffer. Laptop releases the spare on full rebuilds. Starting a mouse drag in Walk can turn the camera while a new neighbourhood is still being built.
+- Each plant's seed staggers its transitions. The two meshes share complementary samples when multisampling and [ARB_sample_shading](https://registry.khronos.org/OpenGL/extensions/ARB/ARB_sample_shading.txt) are available. Other surfaces use a fixed screen pattern. The sun and mirror use the same weights. In God view the visible ground span and centre determine detail. The renderer prepares meshes in quarter-octave zoom steps, with a 5% margin across each boundary.
+- For planted patches in Walk, density sets the transition distances. The foreground and middle targets are 39 and 460 in Laptop, 75 and 1,200 in Detail. The far sampling budgets are about 14,000 and 40,000. Local crowding and overlap can change the number resident. A newly visible plant cannot displace another simply by becoming closer to the camera. Exported inventories include all positions.
+- Walk requests a new neighbourhood after 2.25 m of travel, with 3 m of overlap around transitions. The worker checks which vertex runs match the previous snapshot byte for byte. When enough geometry matches, the driver copies those ranges directly between GPU buffers and the CPU sends only the gaps, in chunks of up to 4 MiB. A different resident scene falls back to a complete upload. Detail alternates two buffers during movement and growth, with up to 12 MiB of room for new shoots per buffer. Laptop releases the spare on full rebuilds. Starting a mouse drag in Walk can turn the camera while a new neighbourhood is still being built.
 - On larger sites, Walk also simplifies hand-placed plants with a separate budget for each vegetation layer. In Detail, parks with a diagonal up to 70 m and at most 24 manual placements keep those plants at full detail. Benches keep their complete geometry. Open a plant study for the full model.
 - At playback speed the camera can move at display rate while geometry advances in steps of 1/30 or 1/60 of a simulated year. This limits the rate to approximately 25 or 50 geometry uploads per second at normal playback speed. Camera changes, edits and the final exact age can require separate updates. Clean PNG exports use Detail in both modes.
 
@@ -246,7 +290,7 @@ Earlier local release measurements on Windows used the same revised plant mix in
 | Laptop before | 2,921,886 | 3.03 ms | 30.58 ms | 26.80 ms | 24 |
 | Laptop after | 333,876 | 0.30 ms | 6.83 ms | 6.62 ms | 17 |
 
-Moving between neighbourhoods still costs more than turning in place. A new shadow map, geometry transfers, and driver synchronisation contribute to these peaks. A very dense bed can exhaust the local detail budget before its transition ends.
+Moving between neighbourhoods still costs more than turning in place. A new shadow map, geometry transfers and driver synchronisation contribute to these peaks. In dense beds, some plants stay simplified even at close range.
 
 ## Behavior and limits
 
