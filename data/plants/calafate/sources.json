@@ -10,6 +10,12 @@
   },
   "evidence": [
     {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "guide",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
+    {
       "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
       "basis": "reported",
       "source": "rasgos",

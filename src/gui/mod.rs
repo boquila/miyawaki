@@ -26,7 +26,7 @@ mod viewport;
 use crate::{
     camera::Camera,
     catalog::{Catalog, Group, LAST_YEAR, Season, Species},
-    mesh::{self, Scene},
+    mesh::{self, Daylight, Scene},
     park::{BENCH, Design, DesignView, History, PATCH, Park},
     planting::{Patch, Plan, Point, Recipe, Site},
     render::Renderer,
@@ -52,6 +52,7 @@ pub struct Gui {
     library_search: library::Search,
     year: f32,
     season: Season,
+    daylight: Daylight,
     comparison: Option<compare::Comparison>,
     study: Option<study::Study>,
     export: Option<std::path::PathBuf>,
@@ -61,6 +62,8 @@ pub struct Gui {
     god: Camera,
     person: Camera,
     walking: bool,
+    hide_controls: bool,
+    focus_metres: Option<f32>,
     grid: bool,
     scale: scale::Scale,
     brush: Option<String>,
@@ -88,12 +91,22 @@ pub struct Gui {
 
 impl Gui {
     pub fn run() -> eframe::Result {
-        let compact = (profile::enabled() || std::env::var_os("MIYAWAKI_CAPTURE").is_some())
-            && std::env::var_os("MIYAWAKI_COMPACT").is_some();
+        let scripted = profile::enabled() || std::env::var_os("MIYAWAKI_CAPTURE").is_some();
+        let compact = scripted && std::env::var_os("MIYAWAKI_COMPACT").is_some();
+        // A scripted render may need a larger surface than the current
+        // monitor. Keep the editor and compact driver check within bounds.
+        let size = match std::env::var("MIYAWAKI_SIZE").as_deref() {
+            Ok("1080p") if scripted && !compact => Some([1920., 1080.]),
+            Ok("1440p") if scripted && !compact => Some([2560., 1440.]),
+            Ok("4k") if scripted && !compact => Some([3840., 2160.]),
+            _ => None,
+        };
+        let default_size = if compact { [980., 650.] } else { [1400., 880.] };
         let run = |multisampling| {
             let mut opts = eframe::NativeOptions {
                 viewport: ViewportBuilder::default()
-                    .with_inner_size(if compact { [980., 650.] } else { [1400., 880.] })
+                    .with_inner_size(size.unwrap_or(default_size))
+                    .with_clamp_size_to_monitor_size(size.is_none())
                     .with_min_inner_size([970., 640.]),
                 depth_buffer: 24,
                 multisampling,
@@ -186,6 +199,7 @@ impl Gui {
             search: String::new(),
             library_search: Default::default(),
             season: restored.0,
+            daylight: Daylight::default(),
             comparison: None,
             study: None,
             export: None,
@@ -196,6 +210,8 @@ impl Gui {
             god: Camera::default(),
             person: Camera::walker(),
             walking: false,
+            hide_controls: false,
+            focus_metres: None,
             grid: false,
             scale: Default::default(),
             brush: None,
@@ -235,24 +251,27 @@ impl Gui {
         app
     }
     fn thumbnails(&mut self, ctx: &Context) {
+        use rayon::prelude::*;
         self.library_search = Default::default();
         self.thumbs.clear();
         let options = TextureOptions::LINEAR;
-        // Library portraits describe the reference species independently of the site.
-        for s in &self.care.reference.plants {
-            self.thumbs.insert(
-                s.id.clone(),
-                ctx.load_texture(
-                    &s.id,
-                    mesh::portrait::<160>(
-                        Some(s),
-                        s.bloom.first().copied().unwrap_or_default(),
-                        10.,
-                        -0.47,
-                    ),
-                    options,
-                ),
-            );
+        // Generate the reference portraits in parallel, then register textures
+        // in catalog order on the UI thread.
+        let plants = &self.care.reference.plants;
+        let portraits: Vec<_> = plants
+            .par_iter()
+            .map(|s| {
+                mesh::portrait::<160>(
+                    Some(s),
+                    s.bloom.first().copied().unwrap_or_default(),
+                    10.,
+                    -0.47,
+                )
+            })
+            .collect();
+        for (s, portrait) in plants.iter().zip(portraits) {
+            self.thumbs
+                .insert(s.id.clone(), ctx.load_texture(&s.id, portrait, options));
         }
         self.thumbs.insert(
             BENCH.into(),
@@ -280,6 +299,9 @@ impl Gui {
         self.swap = None;
     }
     fn change_view(&mut self, walk: bool) {
+        self.hide_controls = false;
+        self.focus_metres = None;
+        self.person.zoom = 1.;
         self.scale.ruler = None;
         self.cancel();
         self.care.close();
@@ -411,6 +433,7 @@ impl Gui {
         self.history
             .push(&self.park, Some(project::View::capture(self)));
         self.park = p;
+        self.daylight = Daylight::default();
         self.care.remember(None);
         self.scale = Default::default();
         self.apply_care();
@@ -449,6 +472,7 @@ impl Gui {
         DesignView {
             yaw: camera.yaw,
             tilt: camera.tilt,
+            daylight: self.daylight,
             people: self.scale.people().is_some(),
             people_pose: self
                 .scale
@@ -732,12 +756,26 @@ impl Gui {
         let camera = if self.walking { self.person } else { self.god };
         self.build_scene(full);
         self.god = original;
+        let (water_time, breeze) = if self.capture.is_some() {
+            sample::motion_times()
+        } else {
+            (0., 0.)
+        };
         ui.painter().add(self.renderer.callback(
             full,
             self.scene.clone(),
             crate::render::View {
                 camera,
-                water_time: 0.,
+                still: true,
+                focus_metres: self.focus_metres,
+                daylight: if self.export_plan {
+                    Daylight::Day
+                } else {
+                    self.daylight
+                },
+                water_visible: camera.sees_water(full, &self.park.surfaces),
+                breeze,
+                water_time,
                 grid: false,
                 selected: None,
                 ghost: None,
@@ -778,6 +816,12 @@ impl Gui {
     fn draw_editor(&mut self, ui: &mut Ui) {
         let full = ui.max_rect();
         let ctx = ui.ctx().clone();
+        if self.walking && self.hide_controls {
+            self.viewport(ui, full);
+            self.show_message(ui, full);
+            self.capture(&ctx);
+            return;
+        }
         let w = full.width();
         let h = full.height();
         ui.painter().rect_filled(full, 0, WHITE);

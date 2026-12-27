@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 50,
+  "habitat": "Deep soils in southern forest openings and scrub",
   "signature": "Lobed leaves and hanging strings of small flowers",
   "fruit": {
     "shape": "Berry",

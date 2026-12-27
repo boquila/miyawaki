@@ -1,0 +1,84 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=98",
+    "flora": "https://revistas.udec.cl/index.php/gayana_botanica/article/download/4463/4332/9268#page=4",
+    "grove": "https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32",
+    "calendar": "https://fileserver-az.core.ac.uk/download/322637423.pdf#page=132"
+  },
+  "evidence": [
+    {
+      "fields": ["inflorescence", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Twelve spikelets illustrate a staminate panicle in the range of 6–30. Female plants have a shorter, denser head."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Distichlis spicata, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "grove",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR, ANT, ATA, COQ, VAL, RME, MAU, NUB, BIO, ARA, LRI, LLA."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A perennial rhizomatous salt grass. The blades are stiff, narrow and arranged in two ranks. Each clump represents several shoots."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Use December–February for a summer panicle. The regional guide supplies a proxy for timing, which varies by latitude and elevation."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoint of the Chilean 2.5–15 cm blade length. Width unreported there."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "An estimated patch of low flowering shoots within the 10–60 cm Chilean range. The clump broadens vegetatively. Stolons or rhizomes between patches are omitted."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["winter_retention"],
+      "basis": "estimated",
+      "notes": "Approximate visible fraction for one seasonal display, independent of survival or water treatment."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "leaf_scale", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

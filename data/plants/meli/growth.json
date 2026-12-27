@@ -1,0 +1,16 @@
+{
+  "growth": {
+    "branches_per_year": 2.08,
+    "crown_widest_at": 0.44,
+    "branch_rise": 0.46,
+    "spray_depth": 0.74,
+    "branch_girth": 0.93,
+    "leaf_length_cm": 3.5,
+    "leaf_width_cm": 1.65
+  },
+  "height_m": [0.26, 0.39, 0.634, 0.93, 1.219, 1.516, 1.81, 2.097, 2.382, 2.666, 2.95],
+  "spread_m": [0.16, 0.27, 0.398, 0.54, 0.7, 0.871, 1.03, 1.17, 1.302, 1.43, 1.56],
+  "first_bloom_year": 5,
+  "first_fruit_year": 6,
+  "growth_source": "An illustrative understorey trajectory for a survivor on a damp site. Adult trees can reach 20 m."
+}

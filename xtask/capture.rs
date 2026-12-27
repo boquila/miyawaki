@@ -28,11 +28,18 @@ const SMOKE: &[&str] = &[
     "help",
     "neighbors",
     "waterfront",
+    "tineo-walk",
+    "tineo-focus",
+    "quisco-walk",
+    "chanar-walk",
 ];
 const EXTRA: &[&str] = &[
     "placing",
     "inspect",
     "lagoon",
+    "tineo",
+    "quisco",
+    "chanar",
     "pocket",
     "soil",
     "costs",
@@ -43,6 +50,8 @@ const EXTRA: &[&str] = &[
     "walk",
     "compare",
     "study",
+    "ampe",
+    "quisco-study",
     "flowers",
     "espino",
     "quillay",
@@ -76,6 +85,9 @@ const CARDS: &[&str] = &[
     "pocket",
     "reserve",
     "arrayanes",
+    "tineo",
+    "quisco",
+    "chanar",
 ];
 
 pub fn run(binary: &Path, args: &[String]) -> Result<()> {
@@ -118,6 +130,10 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
     let view = match name {
         "park" => "6",
         "waterfront" => "walk:lagoon",
+        "tineo-walk" | "tineo-focus" => "walk:tineo",
+        "quisco-walk" => "walk:quisco",
+        "chanar-walk" => "walk:chanar",
+        "tineo" | "quisco" | "chanar" if card => &format!("walk:{name}"),
         "lakeshore" | "arrayanes-walk" => "walk:arrayanes",
         "winter-walk" => "walk",
         "espino" => "spines",
@@ -126,9 +142,10 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
         "espino-pods" => "plant:espino",
         "blue" => "plant:azul-de-cordillera",
         "orchid" => "plant:orquidea",
+        "quisco-study" => "plant:quisco",
         "spring" | "summer" | "autumn" | "winter" => "10",
         "arrayan" | "araucaria" | "notro" | "chilco" | "coiron" | "nalca" | "litre"
-        | "algarrobo" | "boldo" | "patagua" => &format!("plant:{name}"),
+        | "algarrobo" | "boldo" | "patagua" | "ampe" => &format!("plant:{name}"),
         _ => name,
     };
     cmd.env("MIYAWAKI_VIEW", view)
@@ -136,12 +153,23 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
     if card {
         cmd.env("MIYAWAKI_THUMB", "1");
     }
-    if card || name == "winter-walk" || view == "10" {
+    if card
+        || matches!(
+            name,
+            "winter-walk" | "tineo-walk" | "tineo-focus" | "quisco-walk" | "chanar-walk"
+        )
+        || view == "10"
+    {
         cmd.env("MIYAWAKI_CLEAN", "1");
     }
     match name {
         "lakeshore" => {
             cmd.env("MIYAWAKI_YAW", "-1.42");
+        }
+        "tineo-focus" => {
+            cmd.env("MIYAWAKI_YAW", "0.28")
+                .env("MIYAWAKI_ZOOM", "1.46")
+                .env("MIYAWAKI_FOCUS_M", "2.65");
         }
         "framework" | "seedling" => {
             cmd.env("MIYAWAKI_WOOD", "1")
@@ -153,6 +181,9 @@ fn configure(cmd: &mut Command, name: &str, card: bool) {
         }
         "notro" => {
             cmd.env("MIYAWAKI_YEAR", "12");
+        }
+        "quisco-study" => {
+            cmd.env("MIYAWAKI_YEAR", "14");
         }
         _ => {}
     }

@@ -1,6 +1,6 @@
 # Editing the plant library
 
-The [catalog](../data/plants) contains 34 trees, 20 shrubs and 20 grasses, rushes and flowering herbs native to Chile. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under favorable conditions. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. [Site scenarios](establishment.md) adjust woody establishment. The [crown model](architecture.md) adjusts tree spread for nearby trees. It omits pruning, shading and mortality. Use the [pocket forest guide](miyawaki.md) to plan local observations.
+The [catalog](../data/plants) contains 150 native Chilean plants. The library groups 67 trees, 38 shrub-layer plants including five cacti, and 45 ground-layer plants including five ferns. The [regional guide](native-flora.md) maps the 76 additions to their sources. The demo uses **illustrative annual sizes**. Each record describes a surviving plant under the conditions in its growth notes. Herbaceous sizes represent the seasonal peak. Season changes adjust the visible foliage and flowers. [Site scenarios](establishment.md) adjust woody establishment. The [crown model](architecture.md) adjusts tree spread for nearby trees. It omits pruning, shading and mortality. Use the [pocket forest guide](miyawaki.md) to plan local observations.
 
 See the [catalog audit](plant-audit.md) for evidence gaps, disagreements and a reproducible spreadsheet export.
 
@@ -84,10 +84,11 @@ Copy a similar species folder under `data/plants/`. Give the folder and `traits.
 
 | Field | How to choose a value |
 |---|---|
-| `name`, `scientific` | Common name and scientific binomial. Accents are supported. |
+| `name`, `scientific` | Common name and scientific name, including subspecies or variety where relevant. Accents are supported. |
 | `signature` | A short identifying feature, such as the peeling cinnamon bark of arrayán. Some cues describe the real plant in greater detail than the 3D model shows. |
-| `group` | Library category. Use `Tree`, `Shrub` or `Flower`. The latter includes grasses and rushes. |
-| `form` | Geometry. Use `Round`, `Spreading`, `Column`, `Conifer` (tapered silhouette), `Weeping`, `Whorled`, `Palm`, `Shrub`, `Grass` or `Flower`. Coigüe is a broadleaf tree rendered with a tapered silhouette. |
+| `habitat` | Optional, searchable description of one representative Chilean site. Include regional cues, substrate, light or moisture and attach a field source. Older records can omit it. The field has no effect on plant growth. |
+| `group` | Library category. Use `Tree`, `Shrub` or `Flower`. Cacti use `Shrub`. Grasses, rushes, sedges and ferns use `Flower`. |
+| `form` | Geometry. Use `Round`, `Spreading`, `Column`, `Conifer` (tapered silhouette), `Weeping`, `Whorled`, `Palm`, `Shrub`, `Cactus`, `Grass`, `Fern` or `Flower`. Coigüe is a broadleaf tree rendered with a tapered silhouette. |
 | `foliage`, `accent`, `bark` | Three RGB integers each, 0 to 255. Accent controls leaf highlights, blooms or seed heads. Bark controls wood or stems. |
 | `height_m`, `spread_m` | 11 to 21 positive values each. A constant plateau or a decrease is allowed. |
 | `rasgos_*` | Optional published traits. Delete copied values unless verified for the new taxon. See the [trait mapping](#rasgos-cl-trait-mapping). |
@@ -104,6 +105,8 @@ The design draws on PlantStudio’s separate controls for [leaf arrangement and 
 | Input | Meaning |
 |---|---|
 | `architecture` | Branch layout. Choose `Standard`, `MultiStem`, `Umbrella`, `Open` or `Layered`. |
+| `frond` | For `Fern`, choose `Pinnate`, `Divided` or `Maidenhair`. Use a basal compound leaf and `division_pairs` for the number of pinna pairs. Keep `bloom` empty and omit flower and fruit fields. See [ampe](../data/plants/ampe/traits.json). |
+| `ribs`, `stem_diameter_cm` | For `Cactus`, supply 4–48 longitudinal ribs and set `thorn_count` per areole. Omit stem diameter for a globose cactus. A diameter of 1–100 cm describes a single column. Arms emerge as the full spread grows beyond that width. `MultiStem` branches near the base and `Umbrella` forks high. See [quisco](../data/plants/quisco/traits.json). |
 | `bark_pattern`, `bark_accent`, `twig_bark` | Choose `Smooth`, `Mottled`, `Exfoliating` or `Fissured`. Optionally set a contrasting RGB color and a separate color for thin branches. |
 | `leaf_margin` | Choose `Standard` (default), `Revolute` for rolled-under edges, `Undulate` for waves, `PairedCrenate` for paired rounded teeth or `Biserrate` for two sizes of teeth. The close 3D leaves use a few representative teeth per side. |
 | `phyllotaxis` | Leaf arrangement. Choose `Alternate`, `Opposite`, `Basal` or `Whorled`. Alternate also covers spiral placement. Araucaria has whorled branches and spirally attached leaves. |
@@ -116,11 +119,11 @@ The design draws on PlantStudio’s separate controls for [leaf arrangement and 
 | `leaf_vein`, `petiole` | Optional RGB highlights for the midrib and leaf stalk. See litre and maqui. |
 | `leaf_underside`, `thorn_count` | Optional RGB for the lower surface and number of points per spine cluster. Calafate uses three, [michay](https://www.curriculumnacional.cl/estudiante/621/articles-255542_recurso_pdf.pdf) five. Spines along the shoot are independent of teeth on the blade. |
 | `leaf_scale`, `crown_density`, `flower_scale` | Visual multipliers in the range 0.1–3. Start at 1. Leaf scale controls relative blade size or width. |
-| `inflorescence` | Rendering style. Choose `Standard`, `Pendant`, `Raceme`, `Spike`, `Tube`, `Lily`, `Star`, `Pouch`, `Cup`, `Plume`, `Rush`, `Rosette`, `Panicle`, `Orchid`, `Awned`, `Cyme`, `Umbel` or `Corymb`. The latter places flowers at a similar height on stalks of different lengths. |
+| `inflorescence` | Rendering style. Choose `Standard`, `Pendant`, `Raceme`, `Spike`, `Tube`, `Lily`, `Star`, `Pouch`, `Cup`, `Plume`, `Rush`, `Rosette`, `Capitulum`, `Panicle`, `Orchid`, `Awned`, `Cyme`, `Umbel` or `Corymb`. Use `Capitulum` for a low bromeliad head, central by default or lateral with `Open`, and `Rosette` for a tall Puya spike. |
 | `scape` | Optional RGB for the flowering stalk. Chagualillo has a red stalk against grey-green leaves. |
 | `petals`, `flowers_per_cluster` | Optional integer counts. Petal count can represent visible tepals, lobes or lips. Use zero petals with a positive stamen count for a flower like corcolén. Cluster counts must be positive and simplify dense sprays and flower heads. Specialized shapes can override counts. |
 | `stamens` | Optional number of visible stamens in the detailed flower study. When absent, the general model uses the petal count as a visual placeholder. Specialist forms can override this. |
-| `floral_detail` | Optional detail geometry for the inset. Choose `Standard` for the default based on `inflorescence`, `LobedBell` for pendent three-lobed petals, `Stellate` for petals alternating with sepals, `Pompon` for a head of long filaments, `Globe` for a spherical head of small flowers, `Pea` for wings and keel, `Urn`, `Recurved` for a tube with reflexed tips, `FreeTepals` for four separate curved segments, or `TwoLipped`. |
+| `floral_detail` | Optional detail geometry for the inset. Choose `Standard` for the default based on `inflorescence`, `LobedBell` for pendent three-lobed petals, `Stellate` for petals alternating with sepals, `Pompon` for a head of long filaments, `Globe` for a spherical head of small flowers, `Pea` for wings and keel, `Urn`, `Recurved` for a tube with reflexed tips, `FreeTepals` for four separate curved segments, `Trumpet` or `TwoLipped`. |
 | `flower`, `flower_center` | Optional RGB bloom and center colors. Shrubs and herbs default to `accent` for blooms. Trees without `flower` omit visible blossoms, including wind-pollinated beeches. |
 
 Use **Compare** to check changes. Press **F5** after saving. The app keeps the same two IDs and rotations when both entries are still present. For new species, check the leafy shoot, flowering season and winter state before adjusting overall size. The insets are schematic. The park uses simplified clusters and samples exposed shoots to keep large scenes responsive.
@@ -131,7 +134,7 @@ The [boldo](https://biologia.utalca.cl/icb/?page_id=2209) inset represents a mal
 
 ## Add seasonal fruit
 
-Copy this entry into a branched tree’s `traits.json`. Keep a comma between fields.
+Copy this entry into `traits.json` for a branched tree, shrub or cactus. Keep a comma between fields.
 
 ```json
 "fruit": {"shape": "Berry", "color": [51, 31, 64], "seasons": ["Autumn"], "scale": 0.76, "calyx": true}
@@ -160,15 +163,15 @@ Use the optional `aspect` to set body length divided by width, excluding any ste
 
 ## Rasgos-CL trait mapping
 
-We matched the 54 woody binomials exactly to `accepted_species` in the [Rasgos-CL species table](https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv). We copied 258 aggregate trait values. Missing observations are omitted. The annual profiles, leaf dimensions, seasonal windows, colors and geometry use separate sources and estimates. For example, the 25 m reference for arrayán gives no age at which that height is attained.
+We matched 102 catalog names exactly to `accepted_species` in the [Rasgos-CL species table](https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv). We copied 472 aggregate trait values. Missing observations are omitted. The annual profiles, leaf dimensions, seasonal windows, colors and geometry use separate sources and estimates. For example, the 25 m reference for arrayán gives no age at which that height is attained.
 
 | Catalog field | Source trait | Matches | Interpretation |
 |---|---|---:|---|
-| `rasgos_max_height_m` | `Max_plant_height` | 54 | Species-level maximum in metres, used to check the estimates |
-| `rasgos_leaf` | `Leaf_organization_1` | 54 | Simple or compound leaves |
-| `rasgos_leaf_habit` | `Leaf_habit` | 51 | Published foliage habit, also used to initialize `habit` where available |
-| `rasgos_fruit` | `Fruit_type_2` | 52 | Fleshy or dry fruit wall |
-| `rasgos_pollination` | `Pollination_syndrome_2` | 47 | Recorded syndrome, including wind, insect or animal pollination |
+| `rasgos_max_height_m` | `Max_plant_height` | 101 | Species-level maximum in metres, used to check the estimates |
+| `rasgos_leaf` | `Leaf_organization_1` | 98 | Simple or compound leaves |
+| `rasgos_leaf_habit` | `Leaf_habit` | 92 | Published foliage habit, independent of the displayed `habit` |
+| `rasgos_fruit` | `Fruit_type_2` | 94 | Fleshy or dry fruit wall |
+| `rasgos_pollination` | `Pollination_syndrome_2` | 87 | Recorded syndrome, including wind, insect or animal pollination |
 
 To update a record, filter by the binomial and `traitName`, check `traitUnit` and copy `traitValue`. Review observation counts and agreement before applying the aggregate to a local population. The renderer reads the separate visual fields so regional corrections can leave published values intact.
 
@@ -180,7 +183,7 @@ Credit to Alfaro, Pérez-Tello, Acevedo, Ovalle, Segovia & Craven (2023), [Rasgo
 - For coigüe, roble and raulí, year-10 heights of 7.7, 8.4 and 8.46 m are rounded, unweighted averages of four open-plot means per species in [Bosque 24(3), table 5](https://www.scielo.cl/pdf/bosque/v24n3/Art02.pdf#page=7). Those mixed plantations near Lake Maihue are a size reference for the mockup. Conditions in a dense urban planting will differ. All intermediate years and crown diameters are estimates.
 - For alerce, the [Universidad Austral de Chile arboretum study](https://arboretumuach.cl/Descargas/art10.pdf) measured two stands in Valdivia ten years after planting three-year-old nursery stock. Averaging the two stand means gives a year-10 height of 2.75 m rounded and crown diameter of 1.74 m. Earlier points in both curves are estimates.
 - [INFOR's avellano plantations](https://revista.infor.cl/index.php/infor/article/view/466) provide a growth scale check for older trees. The [ODEPA pasture guide](https://www.odepa.gob.cl/wp-content/uploads/2010/02/Manejo_sostenible_de_praderas.pdf#page=93) describes 1–1.5 m stems in junquillo. The demo uses the midpoint for a mature clump.
-- Araucaria uses the sun-grown juvenile rate in the [growth notes](growth-research.md), consistent with the [Ministry of the Environment species account](https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Araucaria_araucana_14RCE_FINAL.pdf). Early vigor for romerillo reflects a [Santiago urban planting trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC12526016/), which measured seasonal shoot growth. The app does not equate seasonal shoot growth of romerillo with its annual increase in height. Height descriptions in [Alstroemerias chilenas](https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf) provide a scale check for the three *Alstroemeria* species.
+- Araucaria uses the sun-grown juvenile rate in the [growth notes](growth-research.md), consistent with the [Ministry of the Environment species account](https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Araucaria_araucana_14RCE_FINAL.pdf). Early vigor for romerillo reflects a [Santiago urban planting trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC12526016/), which measured seasonal shoot growth. The app does not equate seasonal shoot growth of romerillo with its annual increase in height. Height descriptions in [Alstroemerias chilenas](https://www.corma.cl/wp-content/uploads/2020/01/Alstroemerias-Chilenas.pdf) provide a scale check for the eight *Alstroemeria* records.
 - Site effects can be large. For example, [INFOR's quillay study](https://bibliotecadigital.infor.cl/bitstream/handle/20.500.12220/18862/26578.pdf?isAllowed=y&sequence=1#page=27) reports height gains around 10–15 cm per year in its study area, much lower than this demo's favorable scenario. Replace the illustrative curves with local measurements before making field decisions.
 
 ## Regional starting points
@@ -196,7 +199,7 @@ The [planting templates](../data/templates.json) reference stable catalog IDs. E
 
 ## Botanical references by species
 
-Use these accounts and field guides to check appearance, habitat or taxonomic identity when editing the catalog. Each link provides a starting point for the named species. The parameters combine representative traits with visual simplifications. For example, peumo can have alternate or nearly opposite leaves, and the renderer uses one arrangement per species.
+Use these accounts for the original 74 records and the [regional guide](native-flora.md) for the 76 additions. Each folder's `sources.json` connects specific measurements and display choices to the references. For example, peumo can have alternate or nearly opposite leaves, and the renderer uses one arrangement per species.
 
 | Trees | Shrubs | Grasses, rushes and flowers |
 |---|---|---|

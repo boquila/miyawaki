@@ -62,7 +62,7 @@ All fields in `growth` are optional. Start with `height_m` and `spread_m`. They 
 | `branch_girth` | Radius multiplier for scaffold branches, 0.5–1.65. The root collar retains its own calibration. |
 | `spray_depth` | Vertical thickness multiplier for foliage on side branches, 0.35–1.5. Smaller values make flatter tiers. |
 | `secondary_drop` | Downward deflection of outer secondary branches as a fraction of height, 0–0.26. Develops over 2.5 years and inclines the outer leaves. |
-| `leaf_length_cm`, `leaf_width_cm` | Blade length and full width. See the [34-species measurement table](leaf-dimensions.md). Close shoots limit leaves to the available space. Exposed crown clusters magnify some blades to represent overlapping foliage. |
+| `leaf_length_cm`, `leaf_width_cm` | Blade length and full width. See the [measurement guide](leaf-dimensions.md). Close shoots limit leaves to the available space. Exposed crown clusters magnify some blades to represent overlapping foliage. |
 | `leaf_life_years` | Retention of leaves on dated annual shoots, or the life of a palm frond. Season settings can remove leaves earlier. Interior foliage and distant crowns simplify this history. |
 | `shoot` | Optional node and lateral model for opposite leaves. See the arrayán example below. |
 | `node_curve` | Optional annual shoot lengths and node counts for alternate leaves in two or three rows. Use only one of `node_curve` and `shoot` per species. |

@@ -83,6 +83,7 @@ enum Detail {
 /// for picking. Retain the selected instances instead of rescanning every plant.
 struct Layout {
     scope: Scope,
+    grass: Arc<Vec<[f32; 4]>>,
     sampled: bool,
     plants: Arc<Vec<Plant>>,
     details: Vec<Detail>,
@@ -100,11 +101,6 @@ impl Layout {
                 (scope.radius == 0. || d <= scope.radius.powi(2)).then_some((d, *plant))
             })
             .collect();
-        let bands: Vec<_> = park
-            .patches
-            .iter()
-            .map(|p| walk::Bands::patch(p.recipe.density, scope.laptop))
-            .collect();
         let detailed = if scope.walk {
             if scope.laptop { 39 } else { 75 }
         } else if scope.radius <= 64. {
@@ -117,6 +113,30 @@ impl Layout {
         } else {
             0
         };
+        let bands: Vec<_> = park
+            .patches
+            .iter()
+            .map(|p| {
+                let mut bands = walk::Bands::patch(p.recipe.density, scope.laptop);
+                // Compact gardens needn't fall back to distant silhouettes
+                // just because a small part of the planting is dense. Test
+                // the entire plan, keeping the bands fixed as the eye moves.
+                let (near, mid) = walk::reach(scope.laptop);
+                if plan.plants.len() <= medium {
+                    bands.mid = mid;
+                    if !scope.laptop && p.recipe.density <= 0.8 {
+                        // Small beds rarely cover the full disk used by the
+                        // density estimate. Keep near stems detailed a little
+                        // longer, still respecting the nearest-75 cap below.
+                        bands.near = (bands.near + walk::PAD).min(near);
+                    }
+                }
+                if plan.plants.len() <= detailed {
+                    bands.near = near;
+                }
+                bands
+            })
+            .collect();
         let k = medium.min(visible.len());
         if k > 0 {
             if k < visible.len() {
@@ -166,6 +186,11 @@ impl Layout {
         }
         Self {
             scope,
+            grass: if scope.walk && !scope.laptop {
+                Arc::new(crate::terrain::grass(park, scope.center))
+            } else {
+                Default::default()
+            },
             sampled,
             plants: Arc::new(plants),
             details,
@@ -195,6 +220,7 @@ impl Layout {
         scene.sampled = self.sampled;
         // Share the immutable picking list across all ages of this layout.
         scene.generated = self.plants.clone();
+        scene.grass = self.grass.clone();
         let crowns = scene.crowns.clone();
         // Mature trees retain more annual wood. Gradually switch the outer
         // part of the foreground to the middle detail level on large sites.

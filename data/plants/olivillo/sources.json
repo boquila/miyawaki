@@ -1,0 +1,123 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=131",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122232",
+    "field": "https://ceachile.org/revista/cdn/GA_18_Munoz.pdf#page=8",
+    "assessment": "https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Aextoxicon_punctatum_14RCE_FINAL.pdf#page=3",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["petals", "stamens", "inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "The inset shows a male flower with five petals and five stamens in an axillary raceme. Females alone bear fruit. The simulation combines both sexes for identification."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "assessment",
+      "notes": "Ripe in March and April."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "source": "assessment",
+      "notes": "The assessment tentatively suggests about 20 years of age or more in the wild. The design assumes two-year stock."
+    },
+    {
+      "fields": ["observations[0].year", "observations[0].height_m", "height_m[11]"],
+      "basis": "measured",
+      "source": "field",
+      "notes": "Muñoz (2009), table 1. Mean total height of 35 survivors at Isla del Rey after 11 years of mixed restoration (1997–2008). Diameter at breast height is excluded from collar calibration."
+    },
+    {
+      "fields": ["spread_m[11]"],
+      "basis": "inferred",
+      "source": "field",
+      "notes": "Mean maximum crown coverage 95.57 cm in the same sample, converted to metres as a diameter proxy. The crown was measured inside a mixed stand."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Aextoxicon punctatum, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include COQ, VAL, LBO, MAU, NUB, BIO, ARA, LRI, LLA."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "leaf_margin", "architecture", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Compact rounded crown. Both alternate and opposite leaves occur. Represents a wind-exposed blade with rolled margins and a pale, scaly underside."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "May–June in the flora. Local phenology varies across the coastal range."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoints of 3.5–9 × 1.5–3 cm."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_pollination", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.aspect"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Violet drupes. Length to width from the 10 × 7 mm description."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "field",
+      "notes": "Isla del Rey, 35 surviving trees averaged 2.18 m at year 11. Intermediate heights and projection are estimates."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["growth.branches_per_year", "growth.crown_widest_at", "growth.branch_rise", "growth.spray_depth", "growth.branch_girth"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Branch spacing and crown profile approximate the described habit. Settings are design choices for a young tree in open light."
+    },
+    {
+      "fields": ["bark", "twig_bark", "foliage", "accent", "leaf_underside", "flower", "flower_center", "fruit.color", "leaf_scale", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

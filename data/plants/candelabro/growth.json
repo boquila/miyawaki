@@ -1,0 +1,7 @@
+{
+  "height_m": [1.48, 1.55, 1.616, 1.68, 1.741, 1.801, 1.86, 1.92, 1.98, 2.04, 2.1],
+  "spread_m": [0.34, 0.353, 0.368, 0.38, 0.386, 0.391, 0.4, 0.45, 0.552, 0.677, 0.79],
+  "increment_retention": 0.95,
+  "first_bloom_year": 12,
+  "growth_source": "Scenario for an older juvenile already on site. One shorter plant gained 7 cm in the study year at Quebrada de Cardones. Use 6–7 cm initially and an illustrative high fork after year six. Calendar age is unknown."
+}

@@ -90,7 +90,7 @@ impl Gui {
         p.line_segment([pos2(185., 18.), pos2(185., 48.)], Stroke::new(1., LINE));
         let project = rect(196., 5., 161., 31.);
         let resp = hit(ui, project, "project")
-            .on_hover_text("Rename park, resize site or change graphics");
+            .on_hover_text("Change park name, size, ground cover or graphics");
         if resp.hovered() {
             p.rect_filled(project, 7, PALE);
         }
@@ -352,7 +352,11 @@ impl Gui {
                 &[
                     (
                         "Start",
-                        "Use the top tabs to switch modes. Choose God view to return to the asset library. Click the park name to resize it.",
+                        "Choose God view to return to the library. Click the park name to change the size or ground cover.",
+                    ),
+                    (
+                        "Find a plant",
+                        "Ctrl+F finds names, habitats, traits and mixes. Look under Flowers for ferns or Shrubs for cacti.",
                     ),
                     (
                         "Place",
@@ -466,11 +470,19 @@ impl Gui {
                 &[
                     (
                         "Move",
-                        "Use WASD or the arrow keys. Hold Shift to speed up. Drag to look around.",
+                        "Use WASD or the arrow keys. Hold Shift to speed up. Drag to look around. Scroll to zoom.",
                     ),
                     (
                         "Inspect",
                         "Click a plant to study it. Esc returns to the park.",
+                    ),
+                    (
+                        "Focus",
+                        "In Detail, point at a plant and press F to focus at its distance. Press F again for a sharp view throughout.",
+                    ),
+                    (
+                        "Light and controls",
+                        "L cycles Morning, Day and Golden hour. Press H to hide or restore the controls while walking.",
                     ),
                     ("Finish", "Press Esc to leave Walk."),
                 ],
@@ -527,7 +539,7 @@ impl Gui {
                     "Close help",
                     false,
                 );
-                let (_, body) = ui.allocate_space(vec2(662., 354.));
+                let (_, body) = ui.allocate_space(vec2(662., 462.));
                 for (i, (title, _)) in topics.iter().enumerate() {
                     let tab = rect(body.left(), body.top() + i as f32 * 42., 170., 38.);
                     let response = hit(ui, tab, ("help-section", i));
@@ -691,6 +703,18 @@ impl Gui {
             self.remove();
         }
         if self.walking {
+            if key(Key::H) && !self.care.open {
+                self.hide_controls = !self.hide_controls;
+                ctx.request_repaint();
+            }
+            if key(Key::L) {
+                self.daylight = match self.daylight {
+                    Daylight::Morning => Daylight::Day,
+                    Daylight::Day => Daylight::Golden,
+                    Daylight::Golden => Daylight::Morning,
+                };
+                ctx.request_repaint();
+            }
             let axis = |a, b| {
                 ctx.input(|i| {
                     if i.key_down(a) || i.key_down(b) {

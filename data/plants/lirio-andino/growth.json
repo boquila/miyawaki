@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 2.25,
+    "leaf_width_cm": 1.15
+  },
+  "height_m": [0.07, 0.102, 0.117, 0.127, 0.133, 0.137, 0.139, 0.139, 0.14, 0.14, 0.14],
+  "spread_m": [0.068, 0.1, 0.119, 0.132, 0.142, 0.149, 0.155, 0.159, 0.163, 0.166, 0.169],
+  "first_bloom_year": 1,
+  "growth_source": "Estimated small rhizomatous patch. The guide describes flowering stems no taller than 15 cm."
+}

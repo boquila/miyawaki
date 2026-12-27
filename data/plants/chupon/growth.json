@@ -1,0 +1,9 @@
+{
+  "growth": {
+    "leaf_length_cm": 100
+  },
+  "height_m": [0.29, 0.437, 0.58, 0.693, 0.765, 0.823, 0.862, 0.887, 0.906, 0.922, 0.94],
+  "spread_m": [0.43, 0.702, 0.966, 1.199, 1.397, 1.573, 1.69, 1.755, 1.803, 1.845, 1.89],
+  "first_bloom_year": 5,
+  "growth_source": "Estimated spreading rosette approaching the reported 1 m by 2 m size. The unusually broad published blade width requires confirmation."
+}

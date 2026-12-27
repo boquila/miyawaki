@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 2.2,
+    "crown_widest_at": 0.35,
+    "branch_rise": 0.29,
+    "spray_depth": 0.58,
+    "leader_wave": 0.032,
+    "leaf_length_cm": 2.25,
+    "leaf_width_cm": 0.3
+  },
+  "height_m": [0.25, 0.36, 0.522, 0.71, 0.905, 1.109, 1.32, 1.537, 1.76, 1.986, 2.21],
+  "spread_m": [0.13, 0.21, 0.291, 0.38, 0.487, 0.605, 0.72, 0.827, 0.932, 1.036, 1.14],
+  "growth_source": "Estimated development in damp woodland. The flora’s 25 m value applies to an adult tree."
+}

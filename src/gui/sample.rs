@@ -9,16 +9,16 @@ fn number(key: &str) -> Option<f32> {
         .filter(|v| v.is_finite())
 }
 
+pub(super) fn motion_times() -> (f32, f32) {
+    (
+        number("MIYAWAKI_WATER_TIME").unwrap_or_default(),
+        number("MIYAWAKI_WIND_TIME").unwrap_or_default(),
+    )
+}
+
 impl Gui {
     pub(super) fn prepare_sample(&mut self, view: &str) -> Result<(), String> {
         let capture = self.capture.is_some();
-        if let Ok(name) = std::env::var("MIYAWAKI_SEASON")
-            && let Some(season) = Season::ALL
-                .into_iter()
-                .find(|s| format!("{s:?}").eq_ignore_ascii_case(&name))
-        {
-            self.season = season;
-        }
         let year = view
             .parse::<f32>()
             .ok()
@@ -30,9 +30,6 @@ impl Gui {
                     None
                 }
             });
-        if let Some(year) = year {
-            self.set_year(year);
-        }
         self.export_plan = capture && view == "plan";
 
         let scenario = view.strip_prefix("walk:").unwrap_or(view);
@@ -113,6 +110,32 @@ impl Gui {
                 _ => self.specimen_sample(view),
             }
         }
+        // Opening a scenario restores its own preview. Apply explicit
+        // overrides last so the same shot can be compared across seasons.
+        if let Ok(name) = std::env::var("MIYAWAKI_SEASON")
+            && let Some(season) = Season::ALL
+                .into_iter()
+                .find(|s| format!("{s:?}").eq_ignore_ascii_case(&name))
+        {
+            self.season = season;
+        }
+        if let Some(year) = year {
+            self.set_year(year);
+        }
+        if self.walking && capture {
+            if let Some(zoom) = number("MIYAWAKI_ZOOM") {
+                self.person.zoom = zoom.clamp(1., Camera::MAX_WALK_ZOOM);
+            }
+            self.focus_metres = number("MIYAWAKI_FOCUS_M")
+                .filter(|&m| m > 0.)
+                .map(|m| m.clamp(0.35, 120.));
+        }
+        self.daylight = match std::env::var("MIYAWAKI_LIGHT").as_deref() {
+            Ok("morning") => Daylight::Morning,
+            Ok("day") => Daylight::Day,
+            Ok("golden") => Daylight::Golden,
+            _ => self.daylight,
+        };
         self.history = History::default();
         Ok(())
     }

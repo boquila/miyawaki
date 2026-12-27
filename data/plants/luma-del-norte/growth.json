@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 2.31,
+    "crown_widest_at": 0.54,
+    "branch_rise": 0.67,
+    "spray_depth": 0.79,
+    "leaf_length_cm": 5.25,
+    "leaf_width_cm": 1.8
+  },
+  "height_m": [0.24, 0.36, 0.521, 0.71, 0.92, 1.15, 1.39, 1.64, 1.901, 2.167, 2.43],
+  "spread_m": [0.14, 0.23, 0.345, 0.47, 0.591, 0.714, 0.85, 1.006, 1.178, 1.355, 1.53],
+  "first_bloom_year": 6,
+  "first_fruit_year": 7,
+  "growth_source": "Estimated sheltered young myrtle on the lower slopes of the Andes. Described adult heights reach 10 m."
+}

@@ -1,0 +1,22 @@
+{
+  "id": "cola-de-zorro",
+  "name": "Cola de zorro",
+  "scientific": "Cortaderia araucana",
+  "group": "Flower",
+  "form": "Grass",
+  "order": 160,
+  "signature": "Silky ivory plumes above sharp blue-green blades",
+  "habitat": "Sunny damp banks from lowlands to sub-Andean scrub",
+  "habit": "Grass",
+  "bark": [153, 126, 115],
+  "foliage": [135, 158, 139],
+  "accent": [224, 207, 209],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Linear",
+  "leaf_scale": 0.91,
+  "crown_density": 1.12,
+  "bloom": ["Spring", "Summer"],
+  "inflorescence": "Plume",
+  "flower_scale": 0.99,
+  "winter_retention": 0.88
+}

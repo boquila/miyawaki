@@ -1,5 +1,6 @@
 {
   "references": {
+    "mma": "https://simbio.mma.gob.cl/Especies/Details/6733",
     "botany": "https://www.curriculumnacional.cl/estudiante/621/articles-261100_recurso_01.pdf#page=103",
     "taxon": "https://www.herbariodigital.cl/catalog/details/2981/",
     "range": "https://www.floramontiberica.org/Bouteloua/Flora_ornamental_espaola_2012_LULU_ebook.pdf#page=91",
@@ -7,6 +8,12 @@
     "persistence": "https://d2qv5f444n933g.cloudfront.net/downloads/Guia_de_reconocimiento_BAJA.pdf#page=24"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "mma",
+      "notes": "Examples from the wetland inventory. Entries HUR-04-01 and HUR-02-02 record the species in marsh and river environments."
+    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",

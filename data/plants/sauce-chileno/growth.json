@@ -1,0 +1,16 @@
+{
+  "growth": {
+    "branches_per_year": 2,
+    "crown_widest_at": 0.52,
+    "branch_rise": 0.52,
+    "spray_depth": 0.76,
+    "secondary_drop": 0.22,
+    "leader_wave": 0.032,
+    "leaf_length_cm": 6.5,
+    "leaf_width_cm": 1
+  },
+  "height_m": [0.65, 1.41, 2.487, 3.62, 4.622, 5.571, 6.42, 7.156, 7.824, 8.465, 9.12],
+  "spread_m": [0.28, 0.8, 1.54, 2.33, 3.038, 3.72, 4.37, 4.985, 5.575, 6.155, 6.74],
+  "first_bloom_year": 3,
+  "growth_source": "Estimated vigorous young tree on a wet riverbank. The Chilean description gives 18 m as a mature height limit. The curve assumes reliable water throughout establishment."
+}

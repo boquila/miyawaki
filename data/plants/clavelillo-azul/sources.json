@@ -1,0 +1,83 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=67",
+    "flora": "https://www.corma.cl/wp-content/uploads/2023/03/Guia-Plantas-de-Alta-Montana-2022-WEB.pdf#page=174",
+    "count": "https://fundacionphilippi.cl/catalogo/solenomelus-segethii-2/"
+  },
+  "evidence": [
+    {
+      "fields": ["petals"],
+      "basis": "reported",
+      "source": "count",
+      "notes": "Six blue to violet tepals with yellow bases. Counted together for display."
+    },
+    {
+      "fields": ["inflorescence", "stamens", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "The two-valved spathe encloses a pair of star-like blooms. The stamens are reduced to a central column for display."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Solenomelus segethii, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include COQ, VAL, RME, LBO, MAU, NUB, BIO, ARA, LRI, LLA, AIS, MAG."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Rhizomatous perennial with stiff pointed basal blades and a rounded bare stem bearing a terminal pair of short-lived flowers."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "A late spring and summer window is an estimate for montane populations. The guide describes short-lived individual flowers."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated small clump within the 9–28 cm flowering range."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["autumn_retention", "winter_retention"],
+      "basis": "estimated",
+      "notes": "Approximate visible fraction for one seasonal display, independent of survival or water treatment."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower_center", "leaf_scale", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

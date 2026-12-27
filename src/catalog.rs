@@ -118,6 +118,7 @@ pub enum Inflorescence {
     Plume,
     Rush,
     Rosette,
+    Capitulum,
     Panicle,
     Orchid,
     Awned,
@@ -165,6 +166,17 @@ pub enum Form {
     Shrub,
     Grass,
     Flower,
+    Fern,
+    Cactus,
+}
+
+/// Silhouette of the blade and its ultimate divisions.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+pub enum Frond {
+    #[default]
+    Pinnate,
+    Divided,
+    Maidenhair,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -201,6 +213,12 @@ pub struct Species {
     pub scientific: String,
     pub group: Group,
     pub form: Form,
+    #[serde(default)]
+    pub frond: Frond,
+    /// Longitudinal ribs on a succulent stem. A columnar cactus also has
+    /// a mature stem width, independent of the spread across all its arms.
+    pub ribs: Option<u8>,
+    pub stem_diameter_cm: Option<f32>,
     pub foliage: [u8; 3],
     pub accent: [u8; 3],
     pub bark: [u8; 3],
@@ -212,6 +230,12 @@ pub struct Species {
     pub habit: Habit,
     #[serde(default)]
     pub signature: String,
+    /// Short field-guide description, independent of design and water assumptions.
+    #[serde(default)]
+    pub habitat: String,
+    /// Resolved from the habitat claim in sources.json on load.
+    #[serde(skip)]
+    pub(crate) habitat_url: Option<String>,
     #[serde(default)]
     pub architecture: Architecture,
     #[serde(default)]
@@ -359,6 +383,8 @@ impl Species {
             } else {
                 "Flowering"
             }
+        } else if self.form == Form::Cactus {
+            "Vegetative"
         } else if self.retention(season) == 0. {
             "Leafless"
         } else if self.retention(season) < 0.6 {
@@ -368,6 +394,9 @@ impl Species {
         }
     }
     pub fn flower_color(&self) -> Option<[u8; 3]> {
+        if self.form == Form::Fern {
+            return None;
+        }
         self.flower
             .or_else(|| (self.group != Group::Tree).then_some(self.accent))
     }
@@ -400,6 +429,53 @@ impl Species {
 
     fn validate(&self) -> Result<(), String> {
         self.growth.validate(&self.id)?;
+        if self.form == Form::Cactus {
+            if self.group != Group::Shrub || !matches!(self.ribs, Some(4..=48)) {
+                return Err(format!(
+                    "{} cactus needs the Shrub layer and 4–48 ribs",
+                    self.id
+                ));
+            }
+            if self
+                .stem_diameter_cm
+                .is_some_and(|v| !(1.0..=100.0).contains(&v))
+            {
+                return Err(format!(
+                    "{} stem_diameter_cm must be between 1 and 100",
+                    self.id
+                ));
+            }
+        } else if self.ribs.is_some() || self.stem_diameter_cm.is_some() {
+            return Err(format!(
+                "{} ribs and stem_diameter_cm require the Cactus form",
+                self.id
+            ));
+        }
+        if self.form == Form::Fern {
+            if self.group != Group::Flower
+                || !self.bloom.is_empty()
+                || self.flower.is_some()
+                || self.flower_center.is_some()
+                || self.flowers_per_cluster.is_some()
+                || self.inflorescence != Inflorescence::Standard
+                || self.floral_detail != FloralDetail::Standard
+                || self.petals.is_some()
+                || self.stamens.is_some()
+                || self.fruit.is_some()
+                || self.first_bloom_year.is_some()
+                || self.first_fruit_year.is_some()
+            {
+                return Err(format!(
+                    "{} fern needs the ground layer (Flower), an empty bloom calendar and no flowers or fruit",
+                    self.id
+                ));
+            }
+        } else if self.frond != Frond::Pinnate {
+            return Err(format!(
+                "{} divided or maidenhair fronds require the Fern form",
+                self.id
+            ));
+        }
         if (self.bipinnate || self.division_pairs.is_some() || self.terminal_division)
             && self.leaf_shape != LeafShape::Compound
             || self.leaflet_pairs.is_some() && !self.bipinnate
@@ -493,10 +569,11 @@ impl Species {
                         | Form::Spreading
                         | Form::Conifer
                         | Form::Shrub
+                        | Form::Cactus
                 ))
         {
             return Err(format!(
-                "{} fruit needs a branched tree or shrub and at least one season",
+                "{} fruit needs a branched tree, shrub or cactus and at least one season",
                 self.id
             ));
         }
@@ -635,6 +712,29 @@ mod tests {
                 assert!(plant.height_m.iter().all(|&h| h <= max), "{}", plant.id);
             }
         }
+    }
+
+    #[test]
+    fn reproductive_and_stem_fields_match_the_plant_form() {
+        let c = Catalog::embedded();
+        let mut fern = c.get("ampe").unwrap().clone();
+        assert!(fern.flower_color().is_none());
+        fern.bloom.push(Season::Spring);
+        assert!(fern.validate().unwrap_err().contains("fern"));
+        fern.bloom.clear();
+        let mut cactus = c.get("quisco").unwrap().clone();
+        fern.fruit = cactus.fruit.clone();
+        assert!(fern.validate().unwrap_err().contains("fern"));
+        assert_eq!(cactus.status(Season::Spring, 6.), "Vegetative");
+        assert_eq!(cactus.status(Season::Spring, 7.), "Flowering");
+        assert_eq!(cactus.status(Season::Summer, 8.), "In fruit");
+        cactus.stem_diameter_cm = Some(0.);
+        assert!(cactus.validate().unwrap_err().contains("stem_diameter_cm"));
+        cactus.stem_diameter_cm = None;
+        cactus.ribs = Some(49);
+        assert!(cactus.validate().unwrap_err().contains("ribs"));
+        cactus.form = Form::Shrub;
+        assert!(cactus.validate().unwrap_err().contains("Cactus"));
     }
 
     #[test]

@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 1.95,
+    "crown_widest_at": 0.58,
+    "branch_rise": 0.48,
+    "spray_depth": 0.72,
+    "leader_wave": 0.073,
+    "leaf_length_cm": 3.75,
+    "leaf_width_cm": 1.75
+  },
+  "height_m": [0.28, 0.45, 0.645, 0.86, 1.096, 1.348, 1.61, 1.881, 2.162, 2.447, 2.73],
+  "spread_m": [0.15, 0.26, 0.404, 0.56, 0.705, 0.851, 1.01, 1.192, 1.392, 1.597, 1.8],
+  "first_bloom_year": 5,
+  "growth_source": "Estimated small tree on a damp rocky slope. The tree flora gives adult heights up to 9 m."
+}

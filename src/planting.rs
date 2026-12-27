@@ -440,6 +440,40 @@ mod tests {
         p
     }
     #[test]
+    fn regional_templates_reproduce_the_gallery_recipes() {
+        let catalog = Catalog::embedded();
+        let templates = templates(&catalog).unwrap();
+        for (json, i) in [
+            (include_str!("../data/scenarios/tineo.json"), 0),
+            (include_str!("../data/scenarios/tineo.json"), 2),
+            (include_str!("../data/scenarios/quisco.json"), 0),
+            (include_str!("../data/scenarios/chanar.json"), 1),
+        ] {
+            let design: crate::park::Design = serde_json::from_str(json).unwrap();
+            assert!(templates.contains(&design.park.patches[i].recipe));
+        }
+        let mut park = sample(&catalog);
+        park.site = Site {
+            width: 100.,
+            depth: 100.,
+        };
+        park.patches[0].points = park.site.corners();
+        let mut plan = Plan::default();
+        for recipe in templates.iter().filter(|r| r.density > 0.) {
+            park.patches[0].recipe.clone_from(recipe);
+            plan.sync(&park, &catalog);
+            let expected = (park.site.area() * recipe.density).round() as usize;
+            assert_eq!(plan.plants.len(), expected, "{}", recipe.name);
+            assert!(plan.plants.iter().all(|p| {
+                recipe
+                    .mix
+                    .iter()
+                    .any(|(id, _)| id == &catalog.plants[p.species].id)
+            }));
+        }
+    }
+
+    #[test]
     fn twenty_hectares_count_export_save_and_render() {
         let c = Catalog::embedded();
         let p = sample(&c);

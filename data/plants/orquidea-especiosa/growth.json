@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 13,
+    "leaf_width_cm": 3.25
+  },
+  "height_m": [0.214, 0.368, 0.429, 0.461, 0.471, 0.477, 0.483, 0.489, 0.493, 0.498, 0.503],
+  "spread_m": [0.121, 0.18, 0.209, 0.228, 0.24, 0.249, 0.255, 0.259, 0.262, 0.264, 0.267],
+  "first_bloom_year": 1,
+  "growth_source": "Estimated upright plant with mature flowering height in the 40–60 cm range."
+}

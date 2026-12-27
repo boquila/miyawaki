@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "fronds_per_year": 1.89,
+    "pinnate_year": 1,
+    "leaf_life_years": 5.1
+  },
+  "height_m": [0.26, 0.34, 0.42, 0.51, 0.626, 0.759, 0.89, 1.014, 1.136, 1.258, 1.38],
+  "spread_m": [0.31, 0.41, 0.537, 0.69, 0.89, 1.12, 1.33, 1.503, 1.661, 1.814, 1.97],
+  "growth_source": "Estimated juvenile palm developing a short stem near a forest gap. The Chilean flora gives an adult height up to 15 m on Robinson Crusoe."
+}

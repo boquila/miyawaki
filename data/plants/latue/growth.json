@@ -1,0 +1,11 @@
+{
+  "growth": {
+    "leaf_length_cm": 6.75,
+    "leaf_width_cm": 2.75
+  },
+  "height_m": [0.23, 0.54, 0.883, 1.22, 1.531, 1.825, 2.08, 2.29, 2.475, 2.65, 2.83],
+  "spread_m": [0.16, 0.38, 0.658, 0.94, 1.188, 1.423, 1.64, 1.839, 2.025, 2.206, 2.39],
+  "first_bloom_year": 3,
+  "first_fruit_year": 4,
+  "growth_source": "Estimated on an open forest edge. Stay below the 6 m shrub or small tree described in the tree flora."
+}

@@ -23,6 +23,8 @@ impl Default for Camera {
     }
 }
 impl Camera {
+    pub(crate) const MAX_WALK_ZOOM: f32 = 3.5;
+
     pub fn fit(site: Site) -> Self {
         Self {
             zoom: 1. / site.scale(),
@@ -73,12 +75,11 @@ impl Camera {
     pub fn matrix(&self, r: Rect) -> Mat4 {
         let d = self.direction();
         if self.walk {
-            glam::camera::rh::proj::opengl::perspective(
-                67_f32.to_radians(),
-                r.aspect_ratio(),
-                0.035,
-                1200.,
-            ) * glam::camera::rh::view::look_to_mat4(self.focus, -d, Vec3::Y)
+            // Keep the eye fixed. Vary focal length, so doubling zoom also
+            // doubles projected sizes, without changing picking or movement.
+            let fov = 2. * (33.5_f32.to_radians().tan() / self.zoom).atan();
+            glam::camera::rh::proj::opengl::perspective(fov, r.aspect_ratio(), 0.035, 1200.)
+                * glam::camera::rh::view::look_to_mat4(self.focus, -d, Vec3::Y)
         } else {
             let h = self.height(r) * 0.5;
             let w = h * r.aspect_ratio();
@@ -158,6 +159,19 @@ mod tests {
         pond.kind = Kind::Gravel;
         assert!(!Camera::default().sees_water(r, &[pond]));
     }
+    #[test]
+    fn walk_zoom_changes_framing_and_preserves_the_picking_ray() {
+        let r = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024., 606.));
+        let wide = Camera::walker();
+        let zoomed = Camera { zoom: 2., ..wide };
+        let target = wide.focus - 3. * wide.direction() + Vec3::X * 0.6;
+        let offset = wide.screen(r, target) - r.center();
+        let pos = zoomed.screen(r, target);
+        assert!((pos - r.center() - offset * 2.).length() < 0.001);
+        let (_, d) = zoomed.ray(r, pos);
+        assert!(d.distance((target - wide.focus).normalize()) < 0.0001);
+    }
+
     #[test]
     fn walk_ray_points_at_off_center_plant() {
         let camera = Camera::walker();

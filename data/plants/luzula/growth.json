@@ -1,0 +1,9 @@
+{
+  "growth": {
+    "leaf_length_cm": 20
+  },
+  "height_m": [0.08, 0.14, 0.183, 0.212, 0.226, 0.236, 0.242, 0.245, 0.247, 0.248, 0.25],
+  "spread_m": [0.088, 0.13, 0.167, 0.2, 0.229, 0.254, 0.274, 0.288, 0.299, 0.309, 0.32],
+  "first_bloom_year": 1,
+  "growth_source": "Estimated turf clump. The alpine account distinguishes the low vegetative plant to 15 cm from the taller flowering stems, which can reach 40 cm."
+}

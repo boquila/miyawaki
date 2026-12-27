@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 2.05,
+    "crown_widest_at": 0.57,
+    "branch_rise": 0.45,
+    "spray_depth": 0.87,
+    "leader_wave": 0.043,
+    "leaf_length_cm": 6.5
+  },
+  "height_m": [0.3, 0.51, 0.759, 1.04, 1.361, 1.711, 2.07, 2.434, 2.807, 3.185, 3.56],
+  "spread_m": [0.19, 0.32, 0.503, 0.72, 0.96, 1.223, 1.5, 1.791, 2.098, 2.41, 2.72],
+  "first_bloom_year": 9,
+  "growth_source": "Estimated growth on a central Chilean mountain site. The flora describes trees to 25 m in mixed stands with litre, molle and olivillo."
+}

@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 2.15,
+    "crown_widest_at": 0.58,
+    "branch_rise": 0.52,
+    "spray_depth": 0.9,
+    "branch_girth": 1.09,
+    "leaf_length_cm": 8.5,
+    "leaf_width_cm": 3
+  },
+  "height_m": [0.29, 0.5, 0.865, 1.31, 1.768, 2.249, 2.72, 3.168, 3.607, 4.043, 4.48],
+  "spread_m": [0.18, 0.31, 0.574, 0.89, 1.176, 1.458, 1.72, 1.956, 2.177, 2.392, 2.61],
+  "first_bloom_year": 7,
+  "growth_source": "A sheltered stream bank with deep soil. Heights are illustrative, within the flora’s 20 m adult scale."
+}

@@ -1,6 +1,8 @@
 # Visual audit of shrubs, grasses and flowers
 
-I reviewed the 20 shrub and 20 herb or grass models in the bundled catalog, including year 10 portraits in their first listed flowering season. I also checked the close-ups produced by the comparison renderer. The goal was to identify a plant from a combination of habit, leaves and flowers, especially where color alone makes two species hard to distinguish. This was a visual review against published descriptions. A Chilean botanist has yet to validate the results.
+This visual review covers the original 20 shrubs and 20 herb or grass models, including year 10 portraits in their first listed flowering season and the close-ups in Compare. The goal was to identify a plant from a combination of habit, leaves and flowers, especially where color alone makes two species hard to distinguish. A Chilean botanist has yet to validate the results.
+
+The [regional guide](native-flora.md) covers another 18 shrub-layer and 25 ground-layer species, including the cacti, ferns, compact bromeliads and additional lilies and orchids. In **Compare**, rotate a quisco beside a copao to see the branching height and rib pattern. Ferns show fronds in the inset and omit flowers. In spring, look near the center for a curled new frond.
 
 ## What to check in the app
 

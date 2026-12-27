@@ -1,0 +1,102 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=400",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122346",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["petals", "inflorescence", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Four petals in a solitary flower or a cyme of up to three. The model uses three."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Myrceugenia exsucca, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include COQ, VAL, RME, LBO, MAU, NUB, BIO, ARA, LRI, LLA, AIS."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "architecture", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Low, sinuous branching, reddish peeling bark and opposite leaves with fine oil glands."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Reported January–May interval varies by locality."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoints of 3.5–7.5 × 2.5–4 cm, excluding exceptional 9 cm blades."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_pollination", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.seasons", "fruit.calyx"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Globose berry with a persistent calyx, fruiting from June to September."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Wet shoreline form. The flora describes a 10 m small tree. The annual path and low branching angles are estimates."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["growth.branches_per_year", "growth.crown_widest_at", "growth.branch_rise", "growth.spray_depth", "growth.basal_splay", "growth.leader_wave"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Branch spacing and crown profile approximate the described habit. Settings are design choices for a young tree in open light."
+    },
+    {
+      "fields": ["bark", "bark_accent", "foliage", "accent", "leaf_underside", "petiole", "flower", "flower_center", "fruit.color", "leaf_scale", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

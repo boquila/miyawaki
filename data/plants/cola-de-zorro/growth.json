@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 55,
+    "leaf_width_cm": 0.65
+  },
+  "height_m": [0.32, 0.71, 0.937, 1.08, 1.154, 1.208, 1.24, 1.257, 1.269, 1.279, 1.29],
+  "spread_m": [0.26, 0.58, 0.836, 1.04, 1.2, 1.336, 1.42, 1.46, 1.489, 1.513, 1.54],
+  "first_bloom_year": 2,
+  "growth_source": "Estimated large clump. The Argentine national parks description gives culms 50–150 cm high for the same species. Use as a regional size comparison."
+}

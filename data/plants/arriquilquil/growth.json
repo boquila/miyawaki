@@ -1,0 +1,8 @@
+{
+  "growth": {
+    "leaf_length_cm": 40
+  },
+  "height_m": [0.12, 0.2, 0.252, 0.29, 0.32, 0.345, 0.36, 0.367, 0.372, 0.376, 0.38],
+  "spread_m": [0.19, 0.32, 0.419, 0.49, 0.533, 0.566, 0.59, 0.608, 0.623, 0.636, 0.65],
+  "growth_source": "The model uses a small open-site clump. Reported frond length of 10–70 cm constrains the design, with an estimated arch and width."
+}

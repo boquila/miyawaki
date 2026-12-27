@@ -30,7 +30,12 @@ impl Gui {
             self.year
         };
         if self.dirty || self.scene.scope != scope || self.scene.year != year {
-            let background = ctx.filter(|_| self.playing || self.scene.year == year);
+            // A synchronized benchmark may run much faster than a real
+            // walker. Wait for the requested scene so two runs draw the
+            // same route even when a background job would be superseded.
+            let synchronous = self.profile.as_ref().is_some_and(|p| p.synchronous);
+            let background =
+                ctx.filter(|_| !synchronous && (self.playing || self.scene.year == year));
             self.scene_builder.update(
                 &mut self.scene,
                 &self.park,
@@ -44,18 +49,14 @@ impl Gui {
             self.dirty = false;
         }
     }
-    fn water_time(&self, ui: &Ui, camera: Camera, r: Rect) -> f32 {
+    fn animation_times(&self, ui: &Ui, animate: bool) -> (f32, f32) {
         if self.capture.is_some() {
-            return std::env::var("MIYAWAKI_WATER_TIME")
-                .ok()
-                .and_then(|v| v.parse::<f32>().ok())
-                .filter(|v| v.is_finite())
-                .unwrap_or_default();
+            return sample::motion_times();
         }
-        if self.profile.is_some() {
-            return 0.;
+        if let Some(profile) = &self.profile {
+            return (0., profile.wind_seconds());
         }
-        // Only schedule extra frames for nearby water in a focused design.
+        // Only schedule extra frames for nearby water or a walk in a focused design.
         // Movement already repaints at the normal interactive rate.
         let (seconds, focused) = ui.input(|i| (i.time as f32, i.focused));
         if focused
@@ -68,14 +69,13 @@ impl Gui {
             && self.study.is_none()
             && self.comparison.is_none()
             && !self.playing
-            && (camera.walk || camera.height(r) <= 100.)
-            && camera.sees_water(r, &self.park.surfaces)
+            && animate
         {
             let hz = if self.graphics.laptop() { 20. } else { 30. };
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_secs_f32(1. / hz));
         }
-        seconds
+        (seconds, seconds)
     }
     pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect) {
         let response = ui.interact(r, ui.scope_id().with("scene"), Sense::click_and_drag());
@@ -87,10 +87,30 @@ impl Gui {
             self.fit_view(r);
             self.planner.fit = false;
         }
+        let focus_key = self.walking
+            && !self.care.open
+            && self.project.is_none()
+            && !self.help
+            && !ui.ctx().egui_wants_keyboard_input()
+            && ui.input(|i| {
+                i.modifiers.is_none()
+                    && i.events.iter().any(|e| {
+                        matches!(
+                            e,
+                            Event::Key {
+                                key: Key::F,
+                                pressed: true,
+                                repeat: false,
+                                ..
+                            }
+                        )
+                    })
+            });
         // Beginning a look-around drag in Walk never needs a pick. Let the
         // pending neighbourhood finish in the background while turning.
         if response.clicked()
             || (!self.walking && (response.secondary_clicked() || response.drag_started()))
+            || focus_key
             || ui.input(|i| i.key_pressed(Key::I))
         {
             self.build_scene(r);
@@ -151,9 +171,36 @@ impl Gui {
             }
         }
         if self.walking {
+            if cursor.is_some() && self.project.is_none() && !self.help && !self.care.open {
+                let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+                self.person.zoom =
+                    (self.person.zoom * (scroll * 0.003).exp()).clamp(1., Camera::MAX_WALK_ZOOM);
+            }
             if response.dragged() {
-                self.person.yaw -= delta.x * 0.005;
-                self.person.tilt = (self.person.tilt + delta.y * 0.005).clamp(-1.45, 1.45);
+                let turn = 0.005 / self.person.zoom;
+                self.person.yaw -= delta.x * turn;
+                self.person.tilt = (self.person.tilt + delta.y * turn).clamp(-1.45, 1.45);
+            }
+            if self.graphics.laptop() {
+                self.focus_metres = None;
+                if focus_key {
+                    self.notify(
+                        ui.ctx(),
+                        "Choose Detail graphics in Park settings to focus the lens.",
+                    );
+                }
+            } else if focus_key {
+                self.focus_metres = if self.focus_metres.is_some() {
+                    None
+                } else {
+                    let ray = self.person.ray(r, cursor.unwrap_or(r.center()));
+                    let point = self.scene.focus_point(&self.park, &self.catalog, ray);
+                    // A lens focuses on a plane perpendicular to the view axis.
+                    // Project to view depth even when picking off-centre.
+                    let distance = (self.person.matrix(r) * point.extend(1.)).w;
+                    Some(distance.clamp(0.35, 120.))
+                };
+                ui.ctx().request_repaint();
             }
         } else {
             let editing = !self.planner.active && !self.ground.active && !self.care.open;
@@ -304,9 +351,14 @@ impl Gui {
         // Reserve the park's layer so controls above it can request a preview
         // in this same frame. The actual GL callback is filled below.
         let park_layer = p.add(Shape::Noop);
-        self.season_bar(ui, r);
-        self.scale_buttons(ui, r);
-        let dimensions = self.scale.dimensions ^ self.preview.dimensions;
+        let daylight = if self.hide_controls {
+            self.daylight
+        } else {
+            self.season_bar(ui, r);
+            self.scale_buttons(ui, r);
+            self.daylight_bar(ui, r)
+        };
+        let dimensions = !self.hide_controls && (self.scale.dimensions ^ self.preview.dimensions);
         if !self.walking {
             if let Some(id) = self.brush.as_ref().filter(|_| !measuring) {
                 if let Some(pos) = cursor {
@@ -351,6 +403,9 @@ impl Gui {
         let projected = self.preview_scene(ui.ctx(), camera, r);
         let shown = projected.as_ref().unwrap_or(&self.scene);
         let change = projected.as_ref().and(self.preview.request.as_ref());
+        let water_visible = camera.sees_water(r, &self.park.surfaces)
+            || matches!(change, Some(Change::Surface(_, s)) if s.kind == crate::terrain::garden::Kind::Water)
+            || matches!(change, Some(Change::History(_)));
         let hidden = matches!(change, Some(Change::Delete(_) | Change::History(_)));
         let replacement = match change {
             Some(Change::Species(_, i)) => Some(*i),
@@ -402,7 +457,14 @@ impl Gui {
             });
             self.height_guide(&p, camera, r, hover, preview_year, replacement);
         }
-        self.overlay(ui, r, camera, comparison);
+        if !self.hide_controls {
+            self.overlay(ui, r, camera, comparison);
+        }
+        let wind = camera.walk && !displayed.scope.laptop;
+        let (water_time, breeze) = self.animation_times(
+            ui,
+            wind || (water_visible && (camera.walk || camera.height(r) <= 100.)),
+        );
         p.set(
             park_layer,
             self.renderer.callback(
@@ -410,7 +472,12 @@ impl Gui {
                 displayed,
                 crate::render::View {
                     camera,
-                    water_time: self.water_time(ui, camera, r),
+                    still: false,
+                    focus_metres: self.focus_metres,
+                    daylight,
+                    water_visible,
+                    water_time,
+                    breeze: if wind { breeze } else { 0. },
                     grid: self.grid ^ self.preview.grid,
                     selected: if hidden || replacement.is_some() {
                         None
@@ -457,7 +524,8 @@ impl Gui {
                 );
             }
         }
-        if !measuring
+        if !self.hide_controls
+            && !measuring
             && !self.scale.dimensions
             && self.scale.ruler.is_none()
             && !self.ground.active
@@ -507,14 +575,30 @@ impl Gui {
                 } else {
                     pos.x + 16.
                 };
+                let habitat = (!species.habitat.is_empty()).then(|| {
+                    let mut job = text::LayoutJob::simple(
+                        species.habitat.clone(),
+                        FontId::proportional(12.5),
+                        MUTED,
+                        220.,
+                    );
+                    job.wrap.max_rows = 2;
+                    p.layout_job(job)
+                });
+                let height = 78. + habitat.as_ref().map_or(0., |text| text.size().y + 9.);
                 let bounds = rect(
                     x,
-                    (pos.y - 39.).clamp(r.top() + 4., r.bottom() - 82.),
+                    (pos.y - 39.)
+                        .max(r.top() + 4.)
+                        .min(r.bottom() - height - 4.),
                     244.,
-                    78.,
+                    height,
                 );
                 panel(&p, bounds);
-                let at = bounds.left_center();
+                if let Some(habitat) = habitat {
+                    p.galley(bounds.left_top() + vec2(12., 76.), habitat, MUTED);
+                }
+                let at = bounds.left_top() + vec2(0., 39.);
                 p.image(
                     self.thumbs[&species.id].id(),
                     Rect::from_center_size(at + vec2(36., 0.), Vec2::splat(56.)),
@@ -890,12 +974,18 @@ impl Gui {
             return;
         }
         let label = self.preview.status(&self.scene, &self.catalog);
+        let lens = self.focus_metres.map(|m|
+            format!("Focus at {m:.1} m   ·   F Clear focus   ·   Scroll Zoom   ·   L Light   ·   H Hide UI   ·   Esc Exit"));
         let hint = if let Some(label) = label.as_deref() {
+            label
+        } else if let Some(label) = lens.as_deref() {
             label
         } else if self.walking && self.scale.dimensions {
             "Hover for height   ·   Click to study   ·   Esc to exit"
+        } else if self.walking && !self.graphics.laptop() {
+            "WASD Move  ·  Drag Look  ·  Scroll Zoom  ·  Click Study  ·  F Focus  ·  L Light  ·  H Hide UI  ·  Esc Exit"
         } else if self.walking {
-            "WASD   Move    ·    Drag   Look    ·    Click   Study    ·    Esc   Exit"
+            "WASD Move  ·  Drag Look  ·  Scroll Zoom  ·  Click Study  ·  L Light  ·  H Hide UI  ·  Esc Exit"
         } else if self.swap.is_some() {
             "Hover to preview   ·   Click to replace   ·   Esc cancels"
         } else if self.scale.ruler.is_some() {
@@ -933,7 +1023,8 @@ impl Gui {
             return;
         }
         if self.walking || self.planner.active || self.god.zoom * self.park.site.scale() > 1.15 {
-            let bg = Rect::from_center_size(pos, vec2(478., 34.));
+            let width = if self.walking { 598. } else { 478. };
+            let bg = Rect::from_center_size(pos, vec2(width, 34.));
             p.rect_filled(bg, 17, Color32::from_black_alpha(150));
             center(p, pos, hint, 13., WHITE, true);
         } else {
@@ -1250,7 +1341,7 @@ mod timing {
         println!(
             "{} vertices, CPU scene {:.2} ms median, {:.2} ms p95",
             app.scene.mesh.vertices.len(),
-            times[14],
+            times[13].midpoint(times[14]),
             times[26]
         );
     }

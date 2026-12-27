@@ -1,0 +1,98 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=275",
+    "flora": "https://www.corma.cl/wp-content/uploads/2020/03/cactaceas_chilenas_2013.pdf#page=63",
+    "calendar": "https://cultivodecactus.com/2019/10/14/eriosyce-aurata/",
+    "name": "https://fundacionphilippi.cl/wp-content/uploads/2020/06/Guia-de-Reconocimiento-de-Flora-de-la-Cordillera-de-Cuncum%C3%A9n.pdf#page=40",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["ribs", "thorn_count"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Use 26 ribs in a relatively young individual. Old stems can exceed 42. Six of four to eight central spines join sixteen radials."
+    },
+    {
+      "fields": ["inflorescence", "petals", "stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Show a funnel of overlapping tepals as a cup. The study samples the perianth and stamens for legibility."
+    },
+    {
+      "fields": ["name"],
+      "basis": "reported",
+      "source": "name",
+      "notes": "Sandillón in the Cuncumén flora guide."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "source": "calendar",
+      "notes": "Cultivation notes suggest a first display at 15–20 years from seed. Treat year 15 after planting as an illustrative delay."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Endemic to Chile."
+    },
+    {
+      "fields": ["group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Succulent in the shrub layer. The common name is a display label. Height and width refer to the full plant including branches."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include ATA, COQ, VAL, RME."
+    },
+    {
+      "fields": ["signature", "form", "architecture"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A solitary ball, with golden or grey spines according to provenance. This illustration uses golden spines and the reddish yellow flower form."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "The perennial green stem is visible year-round. Evergreen here describes stem persistence."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "estimated",
+      "source": "calendar",
+      "notes": "A September cultivation record suggests spring as an illustrative season. Local flowering windows need confirmation."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_fruit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated growth of a young solitary plant. Stay well below the reported 55 cm mature diameter throughout the twenty-year view."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["increment_retention"],
+      "basis": "estimated",
+      "notes": "Post-decade taper of the last annual gain, chosen to keep the extrapolation within the species size range."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower", "flower_center", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Tree model review
 
-This review covers the original 20 tree portraits. The [sclerophyll woodland guide](esclerofilo.md) covers the 14 additions. The links below support botanical traits. The meshes, colors, projected sizes and exact branch positions are illustrations.
+This review covers the original 20 tree portraits. The [sclerophyll woodland guide](esclerofilo.md) covers another 14 trees. See the [regional guide](native-flora.md) for the other 33, from Altiplano queñoa to the chonta of Juan Fernández. The links below support botanical traits. The meshes, colors, projected sizes and exact branch positions are illustrations.
 
 ## What to check in the gallery
 

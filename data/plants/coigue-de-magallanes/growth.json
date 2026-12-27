@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 2.29,
+    "crown_widest_at": 0.43,
+    "branch_rise": 0.39,
+    "spray_depth": 0.76,
+    "leader_wave": 0.034,
+    "leaf_length_cm": 1.75
+  },
+  "height_m": [0.26, 0.39, 0.548, 0.73, 0.936, 1.163, 1.41, 1.682, 1.976, 2.281, 2.58],
+  "spread_m": [0.18, 0.25, 0.355, 0.48, 0.611, 0.751, 0.9, 1.061, 1.232, 1.407, 1.58],
+  "first_bloom_year": 12,
+  "growth_source": "Estimated young tree on a sheltered site in rainy Patagonia. The tree flora gives up to 25 m for mature plants. Wind-pruned forms would remain shorter."
+}

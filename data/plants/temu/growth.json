@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 2.12,
+    "crown_widest_at": 0.52,
+    "branch_rise": 0.52,
+    "spray_depth": 0.81,
+    "leaf_length_cm": 4.5,
+    "leaf_width_cm": 2.25
+  },
+  "height_m": [0.32, 0.53, 0.769, 1.04, 1.361, 1.72, 2.1, 2.503, 2.93, 3.368, 3.8],
+  "spread_m": [0.17, 0.31, 0.502, 0.71, 0.899, 1.085, 1.29, 1.527, 1.787, 2.056, 2.32],
+  "first_bloom_year": 6,
+  "first_fruit_year": 7,
+  "growth_source": "Estimated young tree on a damp site beside a stream. The flora reports adult trees up to 20 m in wet forest."
+}

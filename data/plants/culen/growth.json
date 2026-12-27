@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 7.25
+  },
+  "height_m": [0.28, 0.72, 1.179, 1.59, 1.909, 2.187, 2.43, 2.64, 2.828, 3.007, 3.19],
+  "spread_m": [0.18, 0.43, 0.71, 0.98, 1.221, 1.446, 1.63, 1.772, 1.892, 2.004, 2.12],
+  "first_bloom_year": 2,
+  "first_fruit_year": 3,
+  "growth_source": "Estimated growth on a sunny moist site. CORMA gives a mature envelope of 5 m by 3 m for the shrub form."
+}

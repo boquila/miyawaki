@@ -1,5 +1,5 @@
-//! Puya develops a widening central rosette, smaller offsets and, in season,
-//! one branched flowering stalk. Each rosette has its own leaf schedule.
+//! Bromeliads form a widening rosette, smaller offsets and either a branched
+//! flowering stalk (Puya) or a compact head among the leaves.
 use super::*;
 
 pub(super) fn draw(
@@ -12,6 +12,7 @@ pub(super) fn draw(
     cohorts: &Cohorts,
 ) {
     let count = (s.crown_density * 23.).clamp(7., 48.) as usize;
+    let compact = s.inflorescence == Head::Capitulum;
     for i in 0..count {
         let born = cohorts.born(i, count / 3, count, 8.4);
         let extension = cohorts.extension(born, 1.8);
@@ -21,7 +22,9 @@ pub(super) fn draw(
         let mut rng = cohorts.random(i);
         // New leaves start upright and arch outwards as the rosette expands.
         let rank = i as f32 / count as f32;
-        let t = if i == 0 {
+        let t = if compact && i == 1 {
+            1.
+        } else if i == 0 {
             0.
         } else {
             1. - (1. - rank) * cohorts.extension(born, 4.8)
@@ -31,13 +34,84 @@ pub(super) fn draw(
         let c = shade(s.foliage, rng.range(0.77, 1.22));
         let reach = d * r * extension * (1. - t * 0.71);
         let rise = UP * h * extension;
-        let mid = reach * 0.57 + rise * (0.14 + t * 0.22);
-        let tip = reach + rise * (rng.range(0.04, 0.12) + t * 0.43);
+        let (mid, tip) = if compact {
+            let peak = if i == 1 { 1. } else { rng.range(0.72, 0.93) };
+            (
+                reach * 0.54 + rise * (0.49 + 0.28 * t),
+                reach + rise * (peak * (0.12 + 0.88 * t)),
+            )
+        } else {
+            (
+                reach * 0.57 + rise * (0.14 + t * 0.22),
+                reach + rise * (rng.range(0.04, 0.12) + t * 0.43),
+            )
+        };
         strap(m, Vec3::ZERO, mid, tip, width, c, false);
     }
     offsets(m, s, h, r, phase, cohorts);
     if let Some(color) = bloom {
-        stalk(m, s, h, r, phase, color, cohorts);
+        if compact {
+            head(m, s, h, r, phase, color);
+        } else {
+            stalk(m, s, h, r, phase, color, cohorts);
+        }
+    }
+}
+
+fn head(m: &mut Mesh, s: &Species, h: f32, r: f32, phase: f32, color: Color) {
+    let lateral = s.architecture == crate::catalog::Architecture::Open;
+    let bract = s.scape.unwrap_or(s.foliage);
+    let axis = radial(phase);
+    let at = if lateral {
+        axis * r * 0.46 + UP * h * 0.47
+    } else {
+        UP * h * 0.63
+    };
+    let size = (r * 0.17 * s.flower_scale).min(h * 0.18);
+    limb(m, Vec3::ZERO, at, size * 0.19, size * 0.43, 6, bract);
+    for k in 0..15 {
+        let dir = radial(phase + k as f32 * GOLDEN_ANGLE);
+        let side = UP.cross(dir) * size * 0.49;
+        let mid = at + dir * size * 0.94;
+        let tip = mid + (dir * 1.27 + UP * (0.36 + 0.22 * (k % 3) as f32)) * size;
+        blade(
+            m,
+            at - UP * size,
+            mid,
+            tip,
+            side,
+            shade(bract, 0.82 + 0.08 * (k % 5) as f32),
+        );
+    }
+    let count = s.flowers_per_cluster.unwrap_or(16).clamp(1, 40);
+    for i in 0..count {
+        let t = (i as f32 / count as f32).sqrt();
+        let dir = radial(phase + GOLDEN_ANGLE * i as f32);
+        let tip = at + (dir * t + UP * (1.21 - t * t * 0.61)) * size;
+        let base = at.lerp(tip, 0.39);
+        let width = size * 0.17;
+        limb(
+            m,
+            base,
+            tip,
+            width * 0.48,
+            width,
+            if m.close { 6 } else { 3 },
+            color,
+        );
+        for j in 0..3 {
+            let ray = radial(i as f32 + TAU * j as f32 / 3.);
+            let w = UP.cross(ray) * width * 0.86;
+            let p = tip + ray * width * 1.27;
+            m.tri(p - w, p + w, tip + UP * width * 1.24, shade(color, 1.14));
+        }
+        bud(
+            m,
+            tip,
+            tip + UP * width * 1.83,
+            width * 0.48,
+            s.flower_center.unwrap_or(POLLEN),
+        );
     }
 }
 

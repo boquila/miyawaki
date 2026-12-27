@@ -1,8 +1,15 @@
 {
   "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=74",
     "botany": "https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=26"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "chile",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",

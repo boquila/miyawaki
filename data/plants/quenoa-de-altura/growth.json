@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 1.7,
+    "crown_widest_at": 0.58,
+    "branch_rise": 0.49,
+    "spray_depth": 0.65,
+    "leader_wave": 0.11,
+    "leaf_length_cm": 1.55
+  },
+  "height_m": [0.19, 0.25, 0.313, 0.38, 0.454, 0.534, 0.62, 0.714, 0.814, 0.918, 1.02],
+  "spread_m": [0.13, 0.185, 0.237, 0.29, 0.344, 0.4, 0.46, 0.526, 0.596, 0.669, 0.74],
+  "first_bloom_year": 9,
+  "growth_source": "Estimated exposed form on the Altiplano. Some northern trees stay under 2 m. Larger trees in less exposed stands may reach 7 m."
+}

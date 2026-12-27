@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 1.9,
+    "crown_widest_at": 0.53,
+    "branch_rise": 0.57,
+    "spray_depth": 0.72,
+    "leader_wave": 0.052,
+    "leaf_length_cm": 7.5,
+    "leaf_width_cm": 3
+  },
+  "height_m": [0.28, 0.44, 0.784, 1.22, 1.641, 2.078, 2.52, 2.965, 3.416, 3.868, 4.32],
+  "spread_m": [0.17, 0.28, 0.454, 0.66, 0.872, 1.093, 1.31, 1.516, 1.718, 1.919, 2.12],
+  "first_bloom_year": 8,
+  "growth_source": "A young tree on a moist forest edge. The flora gives a 30 m adult scale. All years here are estimates."
+}

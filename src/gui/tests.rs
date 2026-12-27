@@ -23,6 +23,9 @@ impl Harness {
         t
     }
     pub(super) fn frame(&mut self, events: Vec<Event>) {
+        self.output(events);
+    }
+    fn output(&mut self, events: Vec<Event>) -> PlatformOutput {
         let input = RawInput {
             screen_rect: Some(rect(0., 0., 1024., 768.)),
             events: std::iter::once(Event::ModifiersChanged(self.modifiers))
@@ -32,8 +35,7 @@ impl Harness {
         };
         self.ctx
             .run_ui(input, |ui| self.gui.show(ui))
-            .textures_delta
-            .clear();
+            .platform_output
     }
     pub(super) fn pointer(&mut self, x: f32, y: f32, pressed: bool) {
         let pos = pos2(x, y);
@@ -79,6 +81,87 @@ impl Harness {
             modifiers: Modifiers::NONE,
         }]);
     }
+}
+
+#[test]
+fn daylight_previews_do_not_edit_the_park_or_rebuild_geometry() {
+    let mut t = Harness::new();
+    let scene = t.gui.scene.clone();
+    let park = t.gui.park.clone();
+    let history = t.gui.history.undo.len();
+    t.frame(vec![Event::PointerMoved(pos2(897., 148.))]);
+    assert_eq!(t.gui.daylight, Daylight::Day);
+    t.click(897., 148.);
+    assert_eq!(t.gui.daylight, Daylight::Golden);
+    assert_eq!(t.gui.history.undo.len(), history);
+    assert_eq!(t.gui.park, park);
+    assert!(Arc::ptr_eq(&scene, &t.gui.scene));
+    let view = serde_json::to_string(&t.gui.design_view()).unwrap();
+    t.click(728., 148.);
+    assert_eq!(t.gui.daylight, Daylight::Morning);
+    t.gui.restore_view(serde_json::from_str(&view).unwrap());
+    assert_eq!(t.gui.daylight, Daylight::Golden);
+    t.gui.scenario(scenarios::Example::Native).unwrap();
+    assert_eq!(t.gui.daylight, Daylight::Day);
+    t.click(730., 32.);
+    assert_eq!(t.gui.daylight, Daylight::Golden);
+}
+
+#[test]
+fn walk_can_hide_controls_and_relight_without_losing_navigation() {
+    let mut t = Harness::new();
+    let tap = |t: &mut Harness, key| {
+        t.key(key, true);
+        t.key(key, false);
+    };
+    tap(&mut t, Key::H);
+    assert!(!t.gui.hide_controls);
+    t.click(478., 32.);
+    tap(&mut t, Key::H);
+    assert!(t.gui.walking && t.gui.hide_controls);
+    for light in [Daylight::Golden, Daylight::Morning, Daylight::Day] {
+        tap(&mut t, Key::L);
+        assert_eq!(t.gui.daylight, light);
+    }
+    let at = t.gui.person.focus;
+    tap(&mut t, Key::W);
+    assert!(at.distance(t.gui.person.focus) > 0.);
+    tap(&mut t, Key::Escape);
+    assert!(!t.gui.walking && !t.gui.hide_controls);
+    t.click(478., 32.);
+    assert!(t.gui.walking && !t.gui.hide_controls);
+}
+
+#[test]
+fn walk_lens_focus_uses_view_depth_and_resets_on_exit() {
+    let mut t = Harness::new();
+    t.gui.change_view(true);
+    t.gui.person.tilt = 0.48;
+    let view = rect(0., 66., 1024., 606.);
+    let cursor = pos2(714., 410.);
+    t.frame(vec![Event::PointerMoved(cursor)]);
+    let scene = t.gui.scene.clone();
+    let camera = t.gui.person;
+    let hit = camera.ground(view, cursor);
+    let expected = (camera.matrix(view) * hit.extend(1.)).w;
+    t.key(Key::F, true);
+    t.key(Key::F, false);
+    let locked = t.gui.focus_metres.unwrap();
+    assert!((locked - expected).abs() < 0.001);
+    assert!(Arc::ptr_eq(&scene, &t.gui.scene));
+    t.key(Key::H, true);
+    t.key(Key::H, false);
+    assert!(t.gui.hide_controls);
+    assert_eq!(t.gui.focus_metres, Some(locked));
+    t.key(Key::F, true);
+    t.key(Key::F, false);
+    assert_eq!(t.gui.focus_metres, None);
+    t.key(Key::F, true);
+    t.key(Key::F, false);
+    t.gui.person.zoom = 2.;
+    t.key(Key::Escape, true);
+    assert_eq!(t.gui.focus_metres, None);
+    assert_eq!(t.gui.person.zoom, 1.);
 }
 
 #[test]
@@ -341,6 +424,43 @@ fn find_regional_mixes_by_unaccented_name() {
 }
 
 #[test]
+fn habitat_links_follow_the_specimen_and_wait_for_reveal() {
+    let mut t = Harness::new();
+    t.gui.study = Some(study::Study::new("ampe", 87));
+    t.frame(vec![]);
+    let open = |t: &mut Harness| {
+        t.pointer(932., 112., true);
+        t.output(vec![Event::PointerButton {
+            pos: pos2(932., 112.),
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }])
+        .commands
+        .into_iter()
+        .find_map(|command| match command {
+            OutputCommand::OpenUrl(url) => Some(url.url),
+            _ => None,
+        })
+    };
+    let ampe = t
+        .gui
+        .catalog
+        .get("ampe")
+        .unwrap()
+        .habitat_url
+        .clone()
+        .unwrap();
+    assert_eq!(open(&mut t).as_ref(), Some(&ampe));
+    t.click(306., 32.);
+    assert!(t.gui.study.as_ref().unwrap().blind);
+    assert_eq!(open(&mut t), None);
+    t.key(Key::Space, true);
+    t.key(Key::Space, false);
+    assert_ne!(open(&mut t).unwrap(), ampe);
+}
+
+#[test]
 fn study_pauses_growth_and_reloads_the_selected_plant() {
     let mut t = Harness::new();
     t.gui.year = 4.;
@@ -557,6 +677,20 @@ fn patch_preview_uses_the_same_generated_stems() {
 }
 
 #[test]
+fn gallery_walk_button_opens_a_boardwalk_and_keeps_undo() {
+    let mut t = Harness::new();
+    let park = t.gui.park.clone();
+    t.click(237., 46.);
+    t.click(561., 617.);
+    assert!(!t.gui.gallery && t.gui.walking);
+    assert_eq!(t.gui.park.name, "Sendero del Tineo");
+    assert_eq!(t.gui.daylight, Daylight::Golden);
+    t.gui.step(false);
+    assert!(!t.gui.walking);
+    assert_eq!(t.gui.park, park);
+}
+
+#[test]
 fn gallery_opens_every_design_in_the_same_editor() {
     let mut t = Harness::new();
     t.click(237., 46.);
@@ -565,13 +699,13 @@ fn gallery_opens_every_design_in_the_same_editor() {
     t.key(Key::Escape, false);
     assert!(!t.gui.gallery);
     assert_eq!(t.gui.park, Park::empty());
-    for idx in [1, 2, 3, 4, 6, 5, 0] {
+    for idx in [1, 2, 3, 4, 6, 7, 8, 9, 5, 0] {
         let (example, _, title, _) = scenarios::EXAMPLES[idx];
         t.click(237., 46.);
         assert!(t.gui.gallery);
         t.click(
-            153. + (idx % 4) as f32 * 239.5 + (idx / 4) as f32 * 119.75,
-            213. + (idx / 4) as f32 * 251.,
+            123. + (idx % 5) as f32 * 194.4,
+            248. + (idx / 5) as f32 * 257.,
         );
         let g = &t.gui;
         assert!(!g.gallery);
@@ -594,7 +728,14 @@ fn gallery_opens_every_design_in_the_same_editor() {
             }
             scenarios::Example::Reserve => assert_eq!(park.patches.len(), 5),
             _ => {
-                assert!(g.scale.people().is_some());
+                let dry = matches!(
+                    example,
+                    scenarios::Example::Quisco | scenarios::Example::Chanar
+                );
+                assert_eq!(
+                    g.scale.people().is_some(),
+                    !dry && example != scenarios::Example::Tineo
+                );
                 if example == scenarios::Example::Arrayanes {
                     assert!(park.site.area() >= 4. * Site::LARGE.area());
                     let total = g.plan.plants.len();
@@ -605,6 +746,25 @@ fn gallery_opens_every_design_in_the_same_editor() {
                         .filter(|p| g.catalog.plants[p.species].id == "arrayan")
                         .count();
                     assert!(total > 20000 && (total / 3..total / 2).contains(&arrayanes));
+                } else if example == scenarios::Example::Tineo {
+                    assert_eq!(g.daylight, Daylight::Golden);
+                    assert_eq!(park.ground_cover, crate::park::GroundCover::Woodland);
+                    assert_eq!(g.year, 14.);
+                    assert_eq!(park.patches.len(), 4);
+                    assert!(g.plan.plants.len() > 200);
+                    for id in ["tineo", "tepa", "ampe", "costilla-de-vaca", "tiaca"] {
+                        assert!(park.items.iter().any(|item| item.id == id));
+                    }
+                } else if dry {
+                    assert_eq!(park.ground_cover, crate::park::GroundCover::Dry);
+                    assert_eq!(park.patches.len(), 3);
+                    assert!(g.plan.plants.len() > 50);
+                    let id = if example == scenarios::Example::Quisco {
+                        "quisco"
+                    } else {
+                        "chanar"
+                    };
+                    assert!(park.items.iter().any(|item| item.id == id));
                 } else {
                     assert!(park.items.len() > 100);
                 }
@@ -620,7 +780,12 @@ fn gallery_opens_every_design_in_the_same_editor() {
                 repeated.sync(park, &g.catalog);
                 assert_eq!(repeated.plants, g.plan.plants);
                 assert!(repeated.plants.iter().all(|o| clear(o.at)));
-                if example == scenarios::Example::Arrayanes {
+                if dry
+                    || matches!(
+                        example,
+                        scenarios::Example::Arrayanes | scenarios::Example::Tineo
+                    )
+                {
                     use crate::terrain::garden::Kind;
                     for seat in park.items.iter().filter(|o| o.id == BENCH) {
                         assert_ne!(
@@ -631,7 +796,8 @@ fn gallery_opens_every_design_in_the_same_editor() {
                     }
                     t.gui.change_view(true);
                     let eye = t.gui.person.focus;
-                    assert_eq!(layout.material(eye.x, eye.z), Some(Kind::Timber));
+                    let expected = if dry { Kind::Gravel } else { Kind::Timber };
+                    assert_eq!(layout.material(eye.x, eye.z), Some(expected));
                     t.gui.change_view(false);
                 } else if example == scenarios::Example::Pocket {
                     assert_eq!(park.patches.len(), 6);

@@ -1,0 +1,23 @@
+{
+  "id": "carex-andina",
+  "name": "Carex andina",
+  "scientific": "Carex andina",
+  "group": "Flower",
+  "form": "Grass",
+  "order": 161,
+  "signature": "Slender sedge with a rounded spike on a stiff culm",
+  "habitat": "Andean grassland at 1,200–3,300 m from Coquimbo to Magallanes",
+  "habit": "Grass",
+  "bark": [152, 136, 104],
+  "foliage": [130, 147, 94],
+  "accent": [180, 161, 108],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Linear",
+  "leaf_scale": 0.56,
+  "crown_density": 0.74,
+  "bloom": ["Summer"],
+  "inflorescence": "Rush",
+  "flower_scale": 0.67,
+  "flowers_per_cluster": 2,
+  "winter_retention": 0.76
+}

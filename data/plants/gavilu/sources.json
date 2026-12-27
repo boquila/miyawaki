@@ -1,0 +1,89 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=75",
+    "flora": "https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=44",
+    "anatomy": "https://www.corma.cl/wp-content/uploads/2020/03/guia-de-campo-orquideas-2015-web.pdf#page=15"
+  },
+  "evidence": [
+    {
+      "fields": ["petals", "stamens"],
+      "basis": "inferred",
+      "source": "anatomy",
+      "notes": "Three petals including a lip, and three sepals. One fertile anther is represented in the column."
+    },
+    {
+      "fields": ["inflorescence", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Five flowers suggest the open spike with relatively few flowers."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Endemic to Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Chloraea gavilu, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include VAL, LBO, MAU, NUB, BIO, ARA, LRI."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A loose cylindrical spike with green-lined yellow flowers above a basal cluster of pointed blades."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Spring in the orchid guide."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Midpoints of 10–14 × 3–5 cm."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated robust flowering plant. The guide describes a mature height of 50–80 cm."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["autumn_retention", "winter_retention"],
+      "basis": "estimated",
+      "notes": "Approximate visible fraction for one seasonal display, independent of survival or water treatment."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower_center", "tepal_spot", "leaf_scale", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

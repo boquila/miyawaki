@@ -1,4 +1,4 @@
-//! Load one species at a time. Evidence is checked once and kept out of render data.
+//! Check each evidence file once. Only the field guide link travels with a species.
 use super::{Catalog, Species};
 use serde::Deserialize;
 use serde_json::Value;
@@ -150,6 +150,15 @@ pub(super) fn validate(id: &str, [traits, growth, sources]: [Value; 3]) -> Resul
     sources
         .check(&data)
         .map_err(|e| format!("sources.json: {e}"))?;
+    // Citations can also be plain text, or refer to a field notebook.
+    plant.habitat_url = sources
+        .evidence
+        .iter()
+        .find(|claim| claim.fields.iter().any(|field| field == "habitat"))
+        .and_then(|claim| claim.source.as_ref())
+        .and_then(|id| sources.references.get(id))
+        .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
+        .cloned();
     Ok(plant)
 }
 
@@ -312,6 +321,7 @@ mod tests {
         assert_eq!(disk.plants.len(), bundled.plants.len());
         for (a, b) in disk.plants.iter().zip(&bundled.plants) {
             assert_eq!(a.id, b.id);
+            assert_eq!(a.habitat_url, b.habitat_url);
             assert_eq!(a.height_m, b.height_m);
             assert_eq!(a.spread_m, b.spread_m);
         }

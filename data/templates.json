@@ -15,5 +15,17 @@
    "mix":[["espino",28],["algarrobo",16],["guayacan",9],["huingan",12],["maiten",10],["romerillo",15],["colliguay",10]]},
   {"name":"Esclerófilo · ravine","density":0.14,"cluster_m":4.0,
    "mix":[["belloto-del-norte",14],["patagua",17],["chequen",14],["peumo",18],["maqui",10],["lingue",10],["arrayan",9],["canelo",8]]},
+  {"name":"Pampa del Tamarugal","density":0.02,"cluster_m":8.0,
+   "mix":[["tamarugo",40],["brea",60]]},
+  {"name":"Northern river terrace","density":0.06,"cluster_m":4.5,
+   "mix":[["chanar",20],["algarrobo-blanco",18],["sauce-chileno",4],["brea",23],["grama-salada",35]]},
+  {"name":"Central rocky slope","density":0.08,"cluster_m":3.2,
+   "mix":[["quillay",11],["litre",9],["colliguay",46],["quisco",34]]},
+  {"name":"Valdivian canopy","density":0.14,"cluster_m":3.0,
+   "mix":[["tineo",16],["tepa",16],["olivillo",13],["ulmo",13],["manio-hembra",11],["tiaca",10],["luma",8],["meli",7],["avellano",6]]},
+  {"name":"Fern garden","density":0.61,"cluster_m":1.5,
+   "mix":[["fuinque",10],["manio-macho",5],["luma",7],["chilco",9],["ampe",14],["costilla-de-vaca",25],["palito-negro",30]]},
+  {"name":"Southern wet woodland","density":0.24,"cluster_m":2.4,
+   "mix":[["pitra",20],["tepu",18],["canelo",12],["arrayan",10],["costilla-de-vaca",16],["junquillo",24]]},
   {"name":"Clearing","density":0.0,"cluster_m":0.0,"mix":[]}
 ]

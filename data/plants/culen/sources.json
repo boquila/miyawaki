@@ -1,0 +1,109 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=353",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122367",
+    "guide": "https://www.corma.cl/wp-content/uploads/2020/03/arbustos-para-web.pdf#page=240",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["division_pairs", "terminal_division"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "One lateral pair plus a terminal leaflet."
+    },
+    {
+      "fields": ["inflorescence", "floral_detail", "petals", "stamens"],
+      "basis": "inferred",
+      "source": "guide",
+      "notes": "Papilionoid flowers in elongated racemes. Standard, wings, keel and nine joined plus one free stamen. Use the CORMA account of pale blue flowers."
+    },
+    {
+      "fields": ["fruit.seasons"],
+      "basis": "inferred",
+      "source": "guide",
+      "notes": "Pods mature in summer."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Otholobium glandulosum, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR, COQ, VAL, RME, LBO, MAU, NUB, BIO, ARA, LRI."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "architecture", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "An upright shrub or small tree with dark striated bark and gland-dotted leaves. Model alternate leaves and opposite lateral leaflets."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "guide",
+      "notes": "Late spring in the CORMA shrub guide."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Approximate whole leaf length. Add midpoints of the 2–3 cm petiole and 4–5.5 cm terminal leaflet. No spread across the lateral pair is reported."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_pollination", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.aspect", "fruit.round"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Single-seeded oval pod 6–7 × 3 mm. Ratio from the midpoint."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "guide",
+      "notes": "Estimated growth on a sunny moist site. CORMA gives a mature envelope of 5 m by 3 m for the shrub form."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower_center", "autumn", "fruit.color", "leaf_scale", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

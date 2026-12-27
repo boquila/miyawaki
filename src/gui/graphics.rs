@@ -88,11 +88,11 @@ impl Graphics {
             ui.ctx().request_repaint();
         }
         ui.small(if self.laptop() {
-            "Laptop graphics use simpler shadows and fewer distant details. Studies and PNG exports keep full detail."
+            "Laptop simplifies shadows, reflections and foliage. Studies and PNG exports keep full detail."
         } else if self.mode == Mode::Auto {
             "Auto switches to Laptop if motion slows. Studies and PNG exports keep full detail."
         } else {
-            "Detailed foliage and soft shadows in the park."
+            "Detail adds wind, soft shadows, sunbeams and reflections in the pond."
         });
     }
 }

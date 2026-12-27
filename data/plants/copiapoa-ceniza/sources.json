@@ -1,0 +1,85 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=270",
+    "flora": "https://www.corma.cl/wp-content/uploads/2020/03/cactaceas_chilenas_2013.pdf#page=22",
+    "calendar": "https://www.rhs.org.uk/plants/214287/copiapoa-cinerea/details",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["ribs", "thorn_count"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative twenty ribs and three spines per areole within 12–30 and zero to four respectively."
+    },
+    {
+      "fields": ["inflorescence", "petals", "stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Show a funnel of overlapping tepals as a cup. The study samples the perianth and stamens for legibility."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Endemic to Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Succulent in the shrub layer. The common name is a display label. Height and width refer to the full plant including branches."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include ANT."
+    },
+    {
+      "fields": ["signature", "form", "architecture"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A single rounded form with whitish wax, a felted apex and yellow flowers. Larger specimens may branch or elongate."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "The perennial green stem is visible year-round. Evergreen here describes stem persistence."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "estimated",
+      "source": "calendar",
+      "notes": "The RHS gives summer flowering for the genus. This is a seasonal proxy, not a local flowering observation."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_pollination"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "calendar",
+      "notes": "A slow-growing solitary head selected for the study. Estimated annual changes from a small established plant. Older clumps can be much larger."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower", "flower_center", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

@@ -1,11 +1,18 @@
 {
   "references": {
+    "vitacura": "https://vitacura.cl/descargas/la_municipalidad/ordenanzas/Inventario%20Flora%20Vitacura.pdf#page=63",
     "botany": "https://fundacionphilippi.cl/catalogo/cestrum-parqui/",
     "portrait": "https://investigacion.conaf.cl/archivos/repositorio_documento/2018/11/002_2011-LIBRO.pdf#page=31",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "leaf": "https://www.minsal.cl/wp-content/uploads/2018/02/Libro-MHT-2010.pdf#page=140"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "vitacura",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
     {
       "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
       "basis": "reported",

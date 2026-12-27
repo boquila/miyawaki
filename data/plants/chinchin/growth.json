@@ -1,0 +1,11 @@
+{
+  "growth": {
+    "leaf_length_cm": 1.15,
+    "leaf_width_cm": 0.6
+  },
+  "height_m": [0.24, 0.46, 0.715, 0.98, 1.245, 1.511, 1.76, 1.986, 2.2, 2.409, 2.62],
+  "spread_m": [0.19, 0.33, 0.548, 0.79, 1.013, 1.23, 1.43, 1.609, 1.775, 1.936, 2.1],
+  "first_bloom_year": 3,
+  "first_fruit_year": 4,
+  "growth_source": "Estimated understory form. Commonly described as a shrub or small tree around 5 m at maturity, occasionally taller."
+}

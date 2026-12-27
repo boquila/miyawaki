@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 10,
+    "leaf_width_cm": 0.25
+  },
+  "height_m": [0.083, 0.154, 0.181, 0.197, 0.205, 0.211, 0.215, 0.217, 0.219, 0.22, 0.222],
+  "spread_m": [0.071, 0.13, 0.159, 0.179, 0.193, 0.205, 0.213, 0.219, 0.223, 0.228, 0.232],
+  "first_bloom_year": 1,
+  "growth_source": "Estimated iris relative in an alpine opening. Flowering shoots remain within 10–30 cm once established."
+}

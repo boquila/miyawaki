@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 39,
+  "habitat": "Damp humus-rich soil in sclerophyll or roble forest",
   "signature": "Toothed leaves and little tufts of gold stamens",
   "fruit": {
     "shape": "Berry",

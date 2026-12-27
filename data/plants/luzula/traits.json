@@ -1,0 +1,23 @@
+{
+  "id": "luzula",
+  "name": "Lúzula",
+  "scientific": "Luzula racemosa",
+  "group": "Flower",
+  "form": "Grass",
+  "order": 162,
+  "signature": "Fine linear blades and little brown spikes",
+  "habitat": "High Andean turf and southern montane meadows",
+  "habit": "Grass",
+  "bark": [140, 99, 70],
+  "foliage": [156, 170, 116],
+  "accent": [159, 112, 77],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Linear",
+  "leaf_scale": 0.72,
+  "crown_density": 0.86,
+  "bloom": ["Summer"],
+  "inflorescence": "Rush",
+  "flower_scale": 0.91,
+  "flowers_per_cluster": 3,
+  "winter_retention": 0.85
+}

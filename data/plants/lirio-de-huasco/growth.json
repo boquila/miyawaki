@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 7.5,
+    "leaf_width_cm": 2.5
+  },
+  "height_m": [0.19, 0.309, 0.365, 0.4, 0.422, 0.439, 0.451, 0.46, 0.467, 0.473, 0.48],
+  "spread_m": [0.14, 0.23, 0.281, 0.315, 0.338, 0.357, 0.37, 0.379, 0.386, 0.392, 0.398],
+  "first_bloom_year": 1,
+  "growth_source": "Estimated clump on a dry northern slope. Mature shoots are described to 60 cm."
+}

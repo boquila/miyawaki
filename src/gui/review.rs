@@ -524,6 +524,29 @@ mod tests {
         (temp, review)
     }
 
+    #[test]
+    fn habitat_is_editable_with_its_source() {
+        let record = Record::read(Path::new("data/plants/quisco")).unwrap();
+        let field = record
+            .fields(false)
+            .into_iter()
+            .find(|f| f.path == "habitat")
+            .unwrap();
+        let mut edit = Edit::new(&record, &field);
+        assert!(edit.citation.contains("cactaceas"));
+        edit.value = "Sunny hills from Elqui to Talca".into();
+        edit.notes = "Limit the label to the nominal subspecies.".into();
+        let edited = edit.apply(&record, false).unwrap();
+        assert_eq!(edited.species().unwrap().habitat, edit.value);
+        let edited_field = edited
+            .fields(false)
+            .into_iter()
+            .find(|f| f.path == "habitat")
+            .unwrap();
+        assert_eq!(Edit::new(&edited, &edited_field).citation, edit.citation);
+        assert_eq!(edited.growth, record.growth);
+    }
+
     fn edit(record: &Record, path: &str) -> Edit {
         let row = record
             .fields(true)

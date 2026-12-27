@@ -5,6 +5,7 @@
   "group": "Flower",
   "form": "Flower",
   "order": 67,
+  "habitat": "Sunny grassland and forest edges along roads",
   "signature": "Fans of sword leaves and snow-white flowers",
   "habit": "Evergreen",
   "bark": [146, 160, 89],

@@ -1,0 +1,23 @@
+{
+  "id": "helecho-andino",
+  "name": "Helecho andino",
+  "scientific": "Polystichum andinum",
+  "group": "Flower",
+  "form": "Fern",
+  "order": 163,
+  "signature": "Small, upright pale fronds with overlapping divisions",
+  "habitat": "Andean slopes from Santiago to the southern mountains",
+  "habit": "Perennial",
+  "bark": [158, 109, 62],
+  "foliage": [130, 169, 82],
+  "accent": [189, 183, 115],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Compound",
+  "leaf_scale": 0.66,
+  "crown_density": 1.06,
+  "bloom": [],
+  "winter_retention": 0.77,
+  "frond": "Divided",
+  "division_pairs": 11,
+  "petiole": [179, 174, 90]
+}

@@ -1,6 +1,49 @@
 use super::*;
 
 impl Gui {
+    // Hover relights the current GPU scene without rebuilding its plants
+    // or committing the preview to the saved design.
+    pub(super) fn daylight_bar(&mut self, ui: &Ui, r: Rect) -> Daylight {
+        let bar = rect(r.right() - 337., r.top() + 66., 259., 35.);
+        let p = ui.painter();
+        panel(p, bar);
+        let mut shown = self.daylight;
+        let mut x = bar.left() + 3.;
+        for (light, label, width, tip) in [
+            (Daylight::Morning, "Morning", 78., "Low light from the east"),
+            (Daylight::Day, "Day", 76., "Daylight with seasonal shadows"),
+            (
+                Daylight::Golden,
+                "Golden hour",
+                99.,
+                "Warm light from the west",
+            ),
+        ] {
+            let b = rect(x, bar.top() + 3., width, 29.);
+            x += width;
+            let response = hit(ui, b, ("light", label)).on_hover_text(tip);
+            if self.preview.hovering(&response) {
+                shown = light;
+            }
+            if response.clicked() {
+                self.daylight = light;
+                shown = light;
+                ui.ctx().request_repaint();
+            }
+            let active = self.daylight == light;
+            if active || response.hovered() {
+                p.rect_filled(b, 7, if active { TINT } else { PALE });
+            }
+            let col = if active { GREEN } else { MUTED };
+            if light == Daylight::Day {
+                symbol(p, b.center() - vec2(15., 0.), Season::Summer, col);
+            }
+            let dx = if light == Daylight::Day { 10. } else { 0. };
+            center(p, b.center() + vec2(dx, -0.5), label, 13., col, true);
+        }
+        shown
+    }
+
     pub(super) fn season_bar(&mut self, ui: &Ui, r: Rect) {
         let p = ui.painter();
         let width = if r.width() > 850. { 101. } else { 90. };

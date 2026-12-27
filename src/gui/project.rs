@@ -1,16 +1,19 @@
 //! Stage site changes until the user applies them. Opening or cancelling a
 //! project dialog must never change the park or its undo history.
 use super::*;
+use crate::park::GroundCover;
 
 // Only captured at a design boundary. Normal edits never rewind the camera.
 pub(super) struct View {
     god: Camera,
     person: Camera,
+    focus_metres: Option<f32>,
     walking: bool,
     grid: bool,
     scale: scale::Scale,
     year: f32,
     season: Season,
+    daylight: Daylight,
     plan: Option<(Option<Camera>, Option<usize>)>,
     ground: Option<(Option<Camera>, Option<usize>)>,
 }
@@ -20,11 +23,13 @@ impl View {
         Self {
             god: g.god,
             person: g.person,
+            focus_metres: g.focus_metres,
             walking: g.walking,
             grid: g.grid,
             scale: g.scale,
             year: g.year,
             season: g.season,
+            daylight: g.daylight,
             ground: g
                 .ground
                 .active
@@ -40,11 +45,13 @@ impl View {
         g.change_view(false);
         g.god = self.god;
         g.person = self.person;
+        g.focus_metres = self.focus_metres;
         g.walking = self.walking;
         g.grid = self.grid;
         g.scale = self.scale;
         g.year = self.year;
         g.season = self.season;
+        g.daylight = self.daylight;
         g.playing = false;
         g.care.remember(None);
         g.apply_care();
@@ -68,6 +75,7 @@ pub(super) struct Draft {
     pub name: String,
     pub site: Site,
     pub path: bool,
+    pub ground_cover: GroundCover,
     graphics: graphics::Graphics,
     error: Option<String>,
     catalog_status: Option<String>,
@@ -84,6 +92,7 @@ impl Draft {
             },
             site: park.site,
             path: false,
+            ground_cover: park.ground_cover,
             graphics: graphics.clone(),
             error: None,
             catalog_status: None,
@@ -147,11 +156,23 @@ impl Draft {
                 }
             }
         });
-        if self.new {
-            ui.checkbox(&mut self.path, "Include a walking path");
-        } else {
-            ui.small("Use the Paths & ponds tab above the park.");
-        }
+        ui.horizontal(|ui| {
+            if self.new {
+                ui.checkbox(&mut self.path, "Walking path");
+                ui.add_space(19.);
+            }
+            ui.label("Ground cover");
+            ComboBox::from_id_salt("ground_cover")
+                .width(115.)
+                .selected_text(self.ground_cover.label())
+                .show_ui(ui, |ui| {
+                    for cover in [GroundCover::Meadow, GroundCover::Woodland, GroundCover::Dry] {
+                        ui.selectable_value(&mut self.ground_cover, cover, cover.label());
+                    }
+                })
+                .response
+                .on_hover_text("Changes the scenery. Growth and water use stay the same.");
+        });
     }
 }
 
@@ -174,6 +195,7 @@ impl Gui {
             self.park.clone()
         };
         next.site = draft.site;
+        next.ground_cover = draft.ground_cover;
         next.name = if draft.name.trim().is_empty() {
             "Untitled park".into()
         } else {
@@ -316,4 +338,37 @@ impl Gui {
         }
         ctx.request_repaint();
     }
+}
+
+#[test]
+fn ground_cover_is_a_staged_visual_edit_with_a_legacy_default() {
+    let mut t = super::tests::Harness::new();
+    t.gui.scenario(scenarios::Example::Lagoon).unwrap();
+    t.frame(vec![]);
+    let original = t.gui.park.clone();
+    let legacy = serde_json::to_string(&original).unwrap();
+    assert!(!legacy.contains("ground_cover"));
+    assert_eq!(serde_json::from_str::<Park>(&legacy).unwrap(), original);
+
+    t.gui.open_settings();
+    let mut draft = t.gui.project.take().unwrap();
+    assert_eq!(draft.ground_cover, GroundCover::Meadow);
+    draft.ground_cover = GroundCover::Dry;
+    assert_eq!(t.gui.park, original);
+    t.gui.apply_project(&draft).unwrap();
+    t.frame(vec![]);
+    let changed = Park {
+        ground_cover: GroundCover::Dry,
+        ..original.clone()
+    };
+    assert_eq!(t.gui.park, changed);
+    assert_eq!(t.gui.scene.ground_cover, GroundCover::Dry);
+    let saved = serde_json::to_string(&changed).unwrap();
+    assert_eq!(serde_json::from_str::<Park>(&saved).unwrap(), changed);
+    t.gui.step(false);
+    t.frame(vec![]);
+    assert_eq!(t.gui.park, original);
+    assert_eq!(t.gui.scene.ground_cover, GroundCover::Meadow);
+    t.gui.step(true);
+    assert_eq!(t.gui.park, changed);
 }

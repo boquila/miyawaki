@@ -1,0 +1,23 @@
+{
+  "id": "costilla-de-vaca",
+  "name": "Costilla de vaca",
+  "scientific": "Blechnum chilense",
+  "group": "Flower",
+  "form": "Fern",
+  "order": 145,
+  "signature": "Strong, arching fronds with a single row of pinnae per side",
+  "habitat": "Shady stream banks, marshes and saturated soil",
+  "habit": "Perennial",
+  "bark": [136, 88, 61],
+  "foliage": [50, 113, 62],
+  "accent": [177, 122, 70],
+  "phyllotaxis": "Basal",
+  "leaf_shape": "Compound",
+  "leaf_scale": 0.91,
+  "crown_density": 1.1,
+  "bloom": [],
+  "winter_retention": 0.91,
+  "division_pairs": 18,
+  "frond": "Pinnate",
+  "petiole": [146, 131, 81]
+}

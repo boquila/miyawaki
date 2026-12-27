@@ -10,10 +10,13 @@ pub(super) enum Example {
     Pocket,
     Reserve,
     Arrayanes,
+    Tineo,
+    Quisco,
+    Chanar,
 }
 use Example::*;
 
-pub(super) const EXAMPLES: [(Example, &str, &str, &str); 7] = [
+pub(super) const EXAMPLES: [(Example, &str, &str, &str); 10] = [
     (
         Native,
         "native",
@@ -56,6 +59,24 @@ pub(super) const EXAMPLES: [(Example, &str, &str, &str); 7] = [
         "Parque Los Arrayanes",
         "80 ha lake forest  ·  Autumn, year 16",
     ),
+    (
+        Tineo,
+        "tineo",
+        "Sendero del Tineo",
+        "Valdivian forest  ·  Spring, year 14",
+    ),
+    (
+        Quisco,
+        "quisco",
+        "Mirador del Quisco",
+        "Rocky slope  ·  Spring, year 15",
+    ),
+    (
+        Chanar,
+        "chanar",
+        "Oasis del Chañar",
+        "River terrace  ·  Spring, year 9",
+    ),
 ];
 
 struct Source {
@@ -82,6 +103,9 @@ impl Example {
             Plaza => source!("scenarios/plaza", "plaza"),
             Pocket => source!("scenarios/pocket", "pocket"),
             Arrayanes => source!("scenarios/arrayanes", "arrayanes"),
+            Tineo => source!("scenarios/tineo", "tineo"),
+            Quisco => source!("scenarios/quisco", "quisco"),
+            Chanar => source!("scenarios/chanar", "chanar"),
             Reserve => source!("reserva-central", "reserve"),
         }
     }
@@ -138,16 +162,19 @@ impl Gui {
             }
         }
         p.rect_filled(full, 0, PALE);
-        let width = (full.width() - 84.)
-            .min(1400.)
-            .min((full.height() - 222.) * 3.2);
+        let width = (full.width() - 68.)
+            .min(1460.)
+            .min((full.height() - 282.) * 3.65);
+        let columns = EXAMPLES.len().div_ceil(2);
+        let w = (width - 16. * (columns - 1) as f32) / columns as f32;
+        let h = ((full.height() - 133.) * 0.5).min(w * 0.75 + 106.);
         let x = full.center().x - width * 0.5;
-        let y = full.top() + 25.;
+        let y = full.top() + ((full.height() - 2. * h - 88.) * 0.37).max(17.);
         left(p, pos2(x, y + 15.), "Scenarios", 27., INK, true);
         left(
             p,
             pos2(x, y + 48.),
-            "Choose a design to edit. Ctrl+Z brings back your previous park.",
+            "Choose a design to edit or start a walk. Ctrl+Z brings back your previous park.",
             14.,
             MUTED,
             false,
@@ -168,34 +195,35 @@ impl Gui {
             self.gallery = false;
             ui.ctx().request_repaint();
         }
-        let columns = EXAMPLES.len().div_ceil(2);
-        let w = (width - 18. * (columns - 1) as f32) / columns as f32;
-        let h = ((full.height() - 142.) * 0.5).min(w * 0.75 + 68.);
         for (i, (example, id, title, caption)) in EXAMPLES.into_iter().enumerate() {
             let row = i / columns;
             let count = columns.min(EXAMPLES.len() - row * columns);
-            let inset = (columns - count) as f32 * (w + 18.) * 0.5;
+            let inset = (columns - count) as f32 * (w + 16.) * 0.5;
             let b = rect(
-                x + inset + (i % columns) as f32 * (w + 18.),
+                x + inset + (i % columns) as f32 * (w + 16.),
                 y + 71. + row as f32 * (h + 17.),
                 w,
                 h,
             );
+            let walk = rect(b.right() - 70., b.bottom() - 38., 60., 28.);
             let resp = hit(ui, b, ("scenario", id));
+            let enter = hit(ui, walk, ("walk_scenario", id))
+                .on_hover_text("Start at eye level. Press H for a clear view.");
             panel(p, b);
-            let bounds = rect(b.left() + 4., b.top() + 4., w - 8., h - 69.);
+            let bounds = rect(b.left() + 4., b.top() + 4., w - 8., h - 106.);
             let mut size = bounds.size();
-            if example != Family {
+            let walking = matches!(example, Family | Tineo | Quisco | Chanar);
+            if !walking {
                 size.x = size.y * 4. / 3.;
                 size.y = bounds.height();
             }
             let preview = Rect::from_center_size(bounds.center(), size);
             let color = match example {
-                Plaza | Arrayanes => Color32::from_rgb(233, 231, 219),
+                Plaza | Arrayanes | Tineo => Color32::from_rgb(233, 231, 219),
                 _ => Color32::from_rgb(222, 232, 231),
             };
             p.rect_filled(bounds, 8, color);
-            let crop = if example == Family {
+            let crop = if walking {
                 (1. - size.y / size.x * 4. / 3.).max(0.) * 0.5
             } else {
                 0.
@@ -206,13 +234,14 @@ impl Gui {
                 rect(0., crop, 1., 1. - 2. * crop),
                 WHITE,
             );
-            if resp.hovered() {
+            if resp.hovered() || enter.hovered() {
                 p.rect_stroke(b, 10, Stroke::new(2., GREEN), StrokeKind::Inside);
             }
+            let (description, age) = caption.split_once("  ·  ").unwrap_or((caption, ""));
             compare::fit_left(
                 p,
-                b.left_bottom() + vec2(16., -44.),
-                w - 50.,
+                b.left_bottom() + vec2(12., -80.),
+                w - 24.,
                 title,
                 17.,
                 INK,
@@ -220,17 +249,36 @@ impl Gui {
             );
             compare::fit_left(
                 p,
-                b.left_bottom() + vec2(16., -21.),
-                w - 28.,
-                caption,
-                13.,
+                b.left_bottom() + vec2(12., -58.),
+                w - 24.,
+                description,
+                13.5,
                 MUTED,
                 false,
             );
-            center(p, b.right_bottom() - vec2(23., 43.), "→", 19., GREEN, true);
-            if resp.clicked() {
+            compare::fit_left(
+                p,
+                b.left_bottom() + vec2(12., -24.),
+                w - 88.,
+                age,
+                12.5,
+                MUTED,
+                false,
+            );
+            p.rect_filled(walk, 7, if enter.hovered() { GREEN } else { TINT });
+            center(
+                p,
+                walk.center(),
+                "Walk →",
+                13.,
+                if enter.hovered() { WHITE } else { GREEN },
+                true,
+            );
+            if resp.clicked() || enter.clicked() {
                 if let Err(e) = self.scenario(example) {
                     self.notify(ui.ctx(), e);
+                } else if enter.clicked() {
+                    self.change_view(true);
                 }
                 ui.ctx().request_repaint();
             }

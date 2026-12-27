@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 5.5,
+    "leaf_width_cm": 3.25
+  },
+  "height_m": [0.29, 0.57, 0.934, 1.32, 1.685, 2.044, 2.38, 2.688, 2.979, 3.263, 3.55],
+  "spread_m": [0.22, 0.43, 0.715, 1.03, 1.358, 1.691, 1.98, 2.212, 2.417, 2.611, 2.81],
+  "first_bloom_year": 3,
+  "growth_source": "Estimated young shrub with upright stems. The CORMA guide gives up to 10 m tall and 8 m wide, while the tree flora describes larger individuals."
+}

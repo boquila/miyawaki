@@ -1,0 +1,92 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=401",
+    "flora": "https://www.parquekatalapi.cl/wp-content/uploads/2019/07/Flora-de-PichiquillaipeKatalapi_small.pdf#page=69",
+    "leaves": "https://sib.gob.ar/especies/tepualia-stipularis",
+    "flowers": "https://fundacionphilippi.cl/catalogo/metrosideros-stipularis/",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["habit", "phyllotaxis", "bark_pattern"],
+      "basis": "reported",
+      "source": "leaves",
+      "notes": "Evergreen habit, opposite leaves and peeling reddish bark."
+    },
+    {
+      "fields": ["stamens"],
+      "basis": "inferred",
+      "source": "flowers",
+      "notes": "Eighteen visible filaments chosen from the reported 15–20. The account uses the synonym Metrosideros stipularis."
+    },
+    {
+      "fields": ["petals", "inflorescence", "flowers_per_cluster"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Five white petals. Choose the three-flowered group over a solitary blossom."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Tepualia stipularis, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include MAU, NUB, BIO, ARA, LRI, LLA, AIS, MAG."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Much-branched small tree or shrub with small, shiny blades and conspicuous long stamens."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "December–April in the Pichiquillaipe guide (PDF p. 70)."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "leaves",
+      "notes": "One-centimetre leaf in the trans-Andean account. No separate width is given."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_pollination", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Branching shrub at a wet forest margin. These are size estimates for one crown. Tangled stands can root along fallen trunks."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower_center", "leaf_scale", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

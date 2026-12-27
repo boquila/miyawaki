@@ -1,0 +1,11 @@
+{
+  "growth": {
+    "leaf_length_cm": 5.75,
+    "leaf_width_cm": 2.25
+  },
+  "height_m": [0.21, 0.35, 0.509, 0.67, 0.822, 0.971, 1.12, 1.27, 1.42, 1.57, 1.72],
+  "spread_m": [0.18, 0.34, 0.497, 0.66, 0.84, 1.029, 1.21, 1.378, 1.54, 1.699, 1.86],
+  "first_bloom_year": 4,
+  "first_fruit_year": 5,
+  "growth_source": "Estimated low shrub growing beneath a taller forest canopy. The tree form can reach 8 m in the Chilean flora."
+}

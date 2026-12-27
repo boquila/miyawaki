@@ -255,9 +255,24 @@ fn catalog_matches_published_audit_counts() {
             .map(Result::unwrap)
             .collect::<Vec<_>>()
     };
-    assert_eq!(records(&report).len(), 4116);
+    let rows = records(&report);
+    assert_eq!(rows.len(), 8348);
+    assert_eq!(rows.iter().filter(|r| &r[6] == "unreviewed").count(), 677);
+    let sites: std::collections::HashSet<_> = rows
+        .iter()
+        .filter(|r| &r[4] == "habitat" && !r[7].is_empty())
+        .map(|r| &r[0])
+        .collect();
+    assert_eq!(sites.len(), 150);
     let obs = records(&trials);
-    assert_eq!(obs.len(), 33);
+    assert_eq!(obs.len(), 40);
+    assert_eq!(
+        obs.iter()
+            .map(|r| &r[0])
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        22
+    );
     assert_eq!(obs.iter().filter(|r| &r[3] == "True").count(), 9);
     assert_eq!(safe("  =1"), "'  =1");
 }

@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 2.1,
+    "crown_widest_at": 0.38,
+    "branch_rise": 0.31,
+    "spray_depth": 0.81,
+    "secondary_drop": 0.21,
+    "leader_wave": 0.041,
+    "leaf_length_cm": 7.5,
+    "leaf_width_cm": 0.65
+  },
+  "height_m": [0.33, 0.51, 0.747, 1.02, 1.317, 1.638, 1.98, 2.348, 2.741, 3.143, 3.54],
+  "spread_m": [0.16, 0.27, 0.441, 0.64, 0.839, 1.046, 1.26, 1.481, 1.71, 1.94, 2.17],
+  "growth_source": "Estimated juvenile among roble and myrtles near a stream. The flora gives a maximum height of 20 m."
+}

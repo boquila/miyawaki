@@ -36,6 +36,14 @@ pub(super) fn reach(laptop: bool) -> (f32, f32) {
     if laptop { (10., 33.) } else { (15., 46.) }
 }
 
+// Hand-placed focal plants in small gardens can stay in their original
+// shape for the entire walk. Don't cross-fade a specimen into a different
+// branching pattern if we can keep all of them resident.
+pub(crate) fn keep_manual(park: &Park, laptop: bool) -> bool {
+    park.site.scale() == 1.
+        || (!laptop && park.items.len() <= 24 && park.site.width.hypot(park.site.depth) <= 70.)
+}
+
 pub(crate) fn full_radius(scope: Scope) -> f32 {
     reach(scope.laptop).0 + PAD
 }
@@ -98,6 +106,7 @@ impl Walk {
             return;
         }
         let (near, mid) = reach(scope.laptop);
+        let manual_lod = !keep_manual(park, scope.laptop);
         let mut packets = Vec::with_capacity(scene.items.len());
         let mut mesh = crate::mesh::Mesh::new(scene.mesh.season);
         mesh.woodland = true;
@@ -138,7 +147,7 @@ impl Walk {
                 && d >= fade[0] - PAD
                 && d <= fade[1] + PAD
                 && fade[1] > 0.
-                && (i >= park.items.len() || scene.site.scale() > 1.)
+                && (i >= park.items.len() || manual_lod)
             {
                 mesh.vertices.clear();
                 models::proxy(

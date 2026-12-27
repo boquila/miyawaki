@@ -53,6 +53,7 @@ impl Scale {
 
 impl Gui {
     pub(super) fn restore_view(&mut self, view: DesignView) {
+        self.daylight = view.daylight;
         if view.yaw.is_finite() && view.tilt.is_finite() {
             self.god.yaw = view.yaw;
             self.god.tilt = view.tilt.clamp(0.16, 1.569);

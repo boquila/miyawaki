@@ -25,7 +25,24 @@ In God view, right-click a generated plant or select it and click **its name ▾
 
 The three [Esclerófilo templates](esclerofilo.md) cover hillside, dry valley and ravine settings. The library search accepts mix names with or without accents.
 
-Eight illustrative planting templates and a clearing are included. Check the [regional notes](plants.md#regional-starting-points) before adapting them. **Plants / m²** controls total density. Click a number to type or drag to adjust. Use **Clump** to increase the distance in metres over which nearby individuals tend to share a species. At zero, species are independently sampled.
+The [template file](../data/templates.json) includes fourteen illustrative plantings and a clearing. Check the [regional notes](plants.md#regional-starting-points) before adapting them. **Plants / m²** controls total density. Click a number to type or drag to adjust. Use **Clump** to increase the distance in metres over which nearby individuals tend to share a species. At zero, species are independently sampled.
+
+### Six more Chilean habitats
+
+The habitat references below informed the species choices. The densities, weights and clump sizes are design examples. Each template distributes plants within the entire polygon. Draw separate patches for a wet bank and a dry terrace. The editor does not infer a water table, flood exposure or shade from a pond or the surrounding crowns.
+
+| Template | How to use it |
+|---|---|
+| Pampa del Tamarugal | Start sparse. Tamarugo and brea occur where roots can reach groundwater in the [northern interior thorn forest](https://simbio.mma.gob.cl/Ecosistemas/Details/31). Dry ground alone cannot establish this community. |
+| Northern river terrace | Try chañar and algarrobo blanco with brea and grama salada. Reserve sauce chileno for the wettest ground. [SIMBIO describes this association](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32). [Oasis del Chañar](../data/scenarios/chanar.json) separates three planting zones across the valley. |
+| Central rocky slope | Place groups of quisco and colliguay among scattered quillay and litre. [The Andean sclerophyll forest record](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/44) describes sunny exposures. [Mirador del Quisco](../data/scenarios/quisco.json) adds a separate bed with sandillón and chagualillo. |
+| Valdivian canopy | Use tineo, tepa, olivillo, ulmo and smaller evergreen trees for the main stand. The [coastal temperate forest record](https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/75) describes the canopy and its associated species. |
+| Fern garden | Use a smaller, sheltered patch with damp soil. In [Sendero del Tineo](../data/scenarios/tineo.json), ampe, costilla de vaca and palito negro grow with chilco and evergreen trees. Check the [habitat of ampe](https://simbio.mma.gob.cl/Especies/VistaImpresion/5985) before placing it in full sun. |
+| Southern wet woodland | Try pitra, tepú, arrayán and canelo on low ground, with ferns and rushes along the margin. This mixes elements of [swamp vegetation within the coastal forest](https://simbio.mma.gob.cl/Ecosistemas/Details/75) and [waterlogged forests on Chiloé](https://simbio.mma.gob.cl/Ecosistemas/Details/82). |
+
+Set **Ground cover** in the park settings to change the scenery. Search the library by template name or try a habitat term such as `groundwater`, `ravines` or `Aysen`. Each species folder contains its own evidence in `sources.json`.
+
+### Adjust weights and save mixes
 
 Weights are relative, by individual. A weight of 2 gives twice the chance of a weight of 1. The percentage is the target share. Hover a row to check its realized quantity. Small patches and heavy clustering can produce visibly different proportions. Click the thumbnail to study a species. To replace it throughout the mix, click its **name** and choose a different species. The list starts with members of the same group and skips species already in the mix. Your replacement keeps the weight, locations and seed. Individual stem overrides still take priority. **Ctrl+Z** restores the previous mix of an existing patch. Choose **+ Add**, search by name and press **Enter** to add the highlighted species. Remove a row with ×.
 

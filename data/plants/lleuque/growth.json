@@ -1,0 +1,14 @@
+{
+  "growth": {
+    "branches_per_year": 2.29,
+    "crown_widest_at": 0.43,
+    "branch_rise": 0.52,
+    "spray_depth": 0.73,
+    "branch_life_years": 9.4,
+    "leaf_length_cm": 1.75,
+    "leaf_width_cm": 0.175
+  },
+  "height_m": [0.28, 0.43, 0.6, 0.79, 1.002, 1.233, 1.48, 1.746, 2.031, 2.322, 2.61],
+  "spread_m": [0.18, 0.27, 0.395, 0.54, 0.696, 0.863, 1.04, 1.23, 1.431, 1.637, 1.84],
+  "growth_source": "Estimated moderately sheltered tree in mixed forest. The Chilean flora describes trees up to 15 m and associations with mountain cypress and roble."
+}

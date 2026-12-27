@@ -1,0 +1,23 @@
+{
+  "id": "grama-salada",
+  "name": "Grama salada",
+  "scientific": "Distichlis spicata",
+  "group": "Flower",
+  "form": "Grass",
+  "order": 149,
+  "signature": "Fine two-ranked blades with short, dense panicles",
+  "habitat": "Salty meadow edges and low ground in northern valleys",
+  "habit": "Grass",
+  "bark": [150, 133, 83],
+  "foliage": [147, 163, 99],
+  "accent": [227, 199, 134],
+  "phyllotaxis": "Alternate",
+  "leaf_shape": "Linear",
+  "leaf_scale": 0.61,
+  "crown_density": 1.22,
+  "bloom": ["Summer"],
+  "inflorescence": "Panicle",
+  "flower_scale": 0.72,
+  "flowers_per_cluster": 12,
+  "winter_retention": 0.76
+}

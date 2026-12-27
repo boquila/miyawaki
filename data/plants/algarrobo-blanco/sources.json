@@ -1,0 +1,109 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=353",
+    "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122387",
+    "grove": "https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["bipinnate", "division_pairs", "leaflet_pairs", "thorn_count"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Pairs of spines. Select two of one or two pairs of pinnae and 28 of 20–35 leaflet pairs."
+    },
+    {
+      "fields": ["petals", "stamens", "inflorescence"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Five petals and ten exserted stamens on spike-like racemes. The upright display simplifies their drooping orientation."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Native in the Chilean catalogue and included in the MMA desert thorn grove. The older Flora discusses uncertainty about cultivation history. Use the Chilean catalogue name for matching."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Prosopis alba, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "grove",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR, ANT, ATA."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "architecture", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "A low, wide crown with irregular boughs and mildly furrowed grey-brown bark. Alternate leaves are twice divided."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "November–December crosses the spring to summer boundary."
+    },
+    {
+      "fields": ["growth.leaf_length_cm"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Use the primary axis including petiole, midpoint of 2–10 cm. Individual pinnae are 6–12 cm long and extend beyond it. Width unresolved."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_leaf", "rasgos_fruit", "rasgos_pollination"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["fruit.shape", "fruit.seasons"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Long flat, often curved pods ripen in February. Display as pale yellow summer pods."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated open-grown algarrobo with roots reaching groundwater. Mature trees are described to 15 m, with broad rounded crowns."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year", "first_fruit_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["growth.branches_per_year", "growth.crown_widest_at", "growth.branch_rise", "growth.spray_depth", "growth.leader_wave"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Branch spacing and crown profile approximate the described habit. Settings are design choices for a young tree in open light."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower", "flower_center", "autumn", "fruit.color", "leaf_scale", "flower_scale", "crown_density", "fruit.scale"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["flowers_per_cluster"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

@@ -305,8 +305,40 @@ impl Gui {
         } else {
             "Check the silhouette, leaves and reproductive structures."
         };
-        compare::fit_left(p, pos2(x, 111.), width, title, 28., INK, true);
+        let mut title_width = width;
+        if named
+            && !s.habitat.is_empty()
+            && let Some(url) = &s.habitat_url
+        {
+            title_width -= 141.;
+            let link = control(
+                ui,
+                rect(x + width - 129., 96., 129., 32.),
+                "Habitat source ↗",
+                false,
+            )
+            .on_hover_ui(|ui| {
+                ui.label(&s.habitat);
+                ui.label(
+                    "One example from the species’ range. Open the reference in your browser.",
+                );
+                ui.weak(url);
+            });
+            if link.clicked() {
+                ui.ctx().open_url(OpenUrl::new_tab(url));
+            }
+        }
+        compare::fit_left(p, pos2(x, 111.), title_width, title, 28., INK, true);
         compare::fit_left(p, pos2(x, 146.), width, sub, 15., MUTED, false);
+        if named && !s.habitat.is_empty() {
+            compare::fit_left(p, pos2(x, 168.), width, &s.habitat, 13., GREEN, false);
+            ui.interact(
+                rect(x, 156., width, 24.),
+                ui.scope_id().with("habitat"),
+                Sense::hover(),
+            )
+            .on_hover_text(&s.habitat);
+        }
         let fruit = s.fruit_in(season);
         let has_detail = fruit.is_some() || (s.petals.is_some() && s.flower_color().is_some());
 
@@ -329,13 +361,17 @@ impl Gui {
                     "Spiral leaves".into()
                 } else if s.form == crate::catalog::Form::Palm {
                     "Pinnate frond".into()
+                } else if s.form == crate::catalog::Form::Fern {
+                    format!("{} frond", compare::frond_label(s.frond))
+                } else if let Some(ribs) = s.ribs {
+                    format!("{ribs} ribs")
                 } else if s.bipinnate {
                     "Bipinnate leaves".into()
                 } else {
                     format!("{:?} leaves", s.phyllotaxis)
                 }
             } else {
-                "Leaf study".into()
+                "Shoot study".into()
             },
             14.,
             MUTED,
@@ -540,6 +576,8 @@ impl Gui {
                         "{}   ·   {dimensions}",
                         if s.form == crate::catalog::Form::Palm {
                             "Juvenile blade"
+                        } else if s.form == crate::catalog::Form::Fern {
+                            "Frond"
                         } else {
                             "Reference leaf"
                         }

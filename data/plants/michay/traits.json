@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 38,
+  "habitat": "Open scrub, disturbed ground and forest edges",
   "signature": "Holly-like leaves and hanging orange clusters",
   "fruit": {
     "shape": "Berry",

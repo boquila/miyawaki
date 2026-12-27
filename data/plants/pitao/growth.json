@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 2.13,
+    "crown_widest_at": 0.53,
+    "branch_rise": 0.44,
+    "spray_depth": 0.83,
+    "leaf_length_cm": 8.25,
+    "leaf_width_cm": 2.8
+  },
+  "height_m": [0.26, 0.39, 0.552, 0.74, 0.954, 1.192, 1.45, 1.733, 2.041, 2.358, 2.67],
+  "spread_m": [0.17, 0.26, 0.384, 0.53, 0.69, 0.865, 1.05, 1.247, 1.456, 1.669, 1.88],
+  "first_bloom_year": 7,
+  "first_fruit_year": 8,
+  "growth_source": "Estimated juvenile at a shaded stream in the coastal range. The flora records adult heights up to 15 m."
+}

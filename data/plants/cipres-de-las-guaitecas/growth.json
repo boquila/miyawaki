@@ -1,0 +1,21 @@
+{
+  "growth": {
+    "branches_per_year": 2.11,
+    "crown_widest_at": 0.41,
+    "branch_rise": 0.29,
+    "spray_depth": 0.62,
+    "leader_wave": 0.053,
+    "leaf_length_cm": 0.25
+  },
+  "height_m": [0.22, 0.256, 0.298, 0.344, 0.392, 0.441, 0.491, 0.541, 0.592, 0.643, 0.694],
+  "spread_m": [0.12, 0.15, 0.184, 0.22, 0.256, 0.294, 0.33, 0.365, 0.4, 0.435, 0.47],
+  "observations": [
+    {
+      "year": 10,
+      "height_m": 0.694,
+      "collar_mm": 19.6,
+      "survival_pct": 78
+    }
+  ],
+  "growth_source": "Chiloé peat forest, raised moss mounds. Galindo et al. (2021), figure 5, report about 69.4 cm height and 19.6 mm collar diameter after ten years. The slow local trajectory takes precedence over the generic tree description."
+}

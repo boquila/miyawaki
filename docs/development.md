@@ -12,11 +12,11 @@ cargo build --locked --release
 cargo xtask capture
 ```
 
-The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture command launches the native binary, checks for distinct PNGs from 18 views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
+The tests cover plant dimensions and seasonal geometry, patch generation and CSV export at 600,000 positions, persistence, picking and editor interactions. The capture command launches the native binary, checks for distinct PNGs from 22 views and saves them under `target/smoke/`. Inspect the screenshots for rendering or layout problems. On a headless Linux machine install Mesa, Xvfb and xauth as listed in `.github/actions/setup/action.yml`.
 
 ## Check growth and performance
 
-Run `cargo test --release --locked --lib growth_plates -- --ignored --nocapture` to write seven tree, four shrub and four herb contact sheets under `target/`. Each row shows the same seed at years 0, 2, 6, 10 and year 10 in winter. The test log names the species in order. Compare shape and branching in these individually framed portraits. Use **Fixed scale** in the app to check relative size.
+Run `cargo test --release --locked --lib growth_plates -- --ignored --nocapture` to write contact sheets for every plant group under `target/`. Each row shows the same seed at years 0, 2, 6, 10 and year 10 in winter. The test log names the species in order. Compare shape and branching in these individually framed portraits. Use **Fixed scale** in the app to check relative size.
 
 The [performance notes](performance.md) explain the scene builder and the separate CPU benchmark.
 
@@ -29,7 +29,22 @@ cargo build --locked --release
 cargo xtask capture --gallery
 ```
 
-The first capture writes seven clean 480 × 360 images into `assets/scenarios/`. The second build embeds those cards in the scenario picker. The gallery uses the compiled catalog so rebuild after editing the JSON. Review changes under `assets/screenshots/` before committing. For a single specimen use the [capture variables](guide.md#source-layout) with a view such as `plant:litre`.
+The first capture writes ten clean 480 × 360 images into `assets/scenarios/`. The second build embeds those cards in the scenario picker. The gallery uses the compiled catalog so rebuild after editing the JSON. Review changes under `assets/screenshots/` before committing. For a single specimen use the [capture variables](guide.md#source-layout) with a view such as `plant:litre`.
+
+## Wide captures
+
+For a 16∶9 still, run the following in a fresh PowerShell window after building the release executable.
+
+```powershell
+$env:MIYAWAKI_VIEW = "walk:tineo"
+$env:MIYAWAKI_CLEAN = "1"
+$env:MIYAWAKI_SIZE = "4k"
+$env:MIYAWAKI_CAPTURE = "$PWD\target\boardwalk.png"
+& .\target\release\miyawaki.exe | Out-Null
+Remove-Item Env:MIYAWAKI_VIEW, Env:MIYAWAKI_CLEAN, Env:MIYAWAKI_SIZE, Env:MIYAWAKI_CAPTURE
+```
+
+`MIYAWAKI_SIZE` requests a window of 1920 × 1080 (`1080p`), 2560 × 1440 (`1440p`) or 3840 × 2160 (`4k`) logical points, even when the monitor is smaller. Display scaling and the window manager can affect the final pixel dimensions. Only scripted captures and profiles use this option. `MIYAWAKI_COMPACT` takes precedence. Captures without the interface use the entire window. Ordinary profiles print the park viewport inside the editor.
 
 ## Release workflow
 

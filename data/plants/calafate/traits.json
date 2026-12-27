@@ -5,6 +5,7 @@
   "group": "Shrub",
   "form": "Shrub",
   "order": 37,
+  "habitat": "Moist sunny openings in lenga forest and subalpine scrub",
   "signature": "Golden flowers and dark berries on spiny twigs",
   "fruit": {
     "shape": "Berry",

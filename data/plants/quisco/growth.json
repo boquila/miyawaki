@@ -1,0 +1,8 @@
+{
+  "height_m": [0.28, 0.39, 0.519, 0.66, 0.812, 0.973, 1.14, 1.312, 1.49, 1.671, 1.85],
+  "spread_m": [0.115, 0.135, 0.198, 0.29, 0.392, 0.506, 0.62, 0.728, 0.836, 0.943, 1.05],
+  "increment_retention": 0.94,
+  "first_bloom_year": 7,
+  "first_fruit_year": 8,
+  "growth_source": "Estimated development of an established young stem. The field guide describes much older plants approaching 8 m. Width expands when secondary stems emerge."
+}

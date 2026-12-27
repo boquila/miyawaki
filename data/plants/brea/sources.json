@@ -1,0 +1,99 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=236",
+    "flora": "https://www.fotonaturaleza.cl/catalogo.php?Especie=1993&action=mostrarCatalogo",
+    "grove": "https://simbio.mma.gob.cl/Ecosistemas/VistaImpresion/32",
+    "calendar": "https://www.chilebosque.cl/shrb/tessaria_absinthioides.html",
+    "manual": "https://fundacionphilippi.cl/wp-content/uploads/2022/06/Manual-de-las-Malezas-que-Crecen-en-Chile.pdf#page=128",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["inflorescence"],
+      "basis": "reported",
+      "source": "flora",
+      "notes": "Pink flower heads in corymbs."
+    },
+    {
+      "fields": ["petals"],
+      "basis": "inferred",
+      "source": "manual",
+      "notes": "Use the five lobes of a tubular male floret for detail. Each visible pink mark stands for a head."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Library label for Tessaria absinthioides, grouped by its growth form."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "grove",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR, ANT, ATA, COQ, VAL, RME, LBO, MAU, NUB, BIO."
+    },
+    {
+      "fields": ["signature", "form", "leaf_shape", "phyllotaxis", "bark_pattern"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Evergreen, ash-grey foliage and irregularly toothed leaves on a low shrub. Display the leaves singly along the shoot."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Seasonal foliage class inferred from the plant description."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "The main display from December through March is represented by summer."
+    },
+    {
+      "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],
+      "basis": "inferred",
+      "source": "manual",
+      "notes": "Midpoints of 5–8 × 0.5–1.2 cm in the manual, a slightly broader range than the photo catalogue."
+    },
+    {
+      "fields": ["rasgos_leaf", "rasgos_fruit", "rasgos_pollination", "rasgos_leaf_habit"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "flora",
+      "notes": "Estimated spread of one patch. Mature shoots are described at 1–1.5 m. Connected shoots from long rhizomes outside this patch are omitted."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "leaf_underside", "flower_center", "leaf_scale", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    },
+    {
+      "fields": ["flowers_per_cluster", "leaf_teeth"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Representative visible counts for the schematic study or sampled clusters."
+    }
+  ]
+}

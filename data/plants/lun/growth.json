@@ -1,0 +1,10 @@
+{
+  "growth": {
+    "leaf_length_cm": 3.5,
+    "leaf_width_cm": 1.7
+  },
+  "height_m": [0.25, 0.48, 0.686, 0.89, 1.111, 1.338, 1.55, 1.74, 1.919, 2.093, 2.27],
+  "spread_m": [0.24, 0.48, 0.697, 0.91, 1.139, 1.371, 1.58, 1.757, 1.918, 2.072, 2.23],
+  "first_bloom_year": 2,
+  "growth_source": "Estimated low branching shrub beside a mountain stream. The tree flora reports a 6 m form. The Rasgos-CL maximum includes larger plants."
+}

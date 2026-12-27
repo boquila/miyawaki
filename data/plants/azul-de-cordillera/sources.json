@@ -7,6 +7,12 @@
   },
   "evidence": [
     {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "botany",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
+    {
       "fields": ["spread_m"],
       "basis": "estimated",
       "notes": "Full diameter in metres. Assume an open site. Only separately identified years have a direct width constraint."

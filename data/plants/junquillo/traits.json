@@ -5,6 +5,7 @@
   "group": "Flower",
   "form": "Grass",
   "order": 64,
+  "habitat": "Marshes and pastures with wet, compact, acidic soils",
   "signature": "Upright rush stems with small brown flower tufts",
   "habit": "Grass",
   "bark": [90, 127, 63],

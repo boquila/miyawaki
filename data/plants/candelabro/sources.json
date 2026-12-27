@@ -1,0 +1,97 @@
+{
+  "references": {
+    "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=270",
+    "flora": "https://www.corma.cl/wp-content/uploads/2020/03/cactaceas_chilenas_2013.pdf#page=17",
+    "calendar": "https://www.scielo.cl/article_plus.php?lng=es&pid=S0717-66432021000200131&tlng=es",
+    "field": "https://revistas.uta.cl/pdf/1132/cap6fe1.pdf",
+    "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
+  },
+  "evidence": [
+    {
+      "fields": ["ribs", "thorn_count"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Thirty ribs within 27–33 and a simplified 22 of up to 50 spines per areole on the trunk."
+    },
+    {
+      "fields": ["inflorescence", "petals", "stamens"],
+      "basis": "illustrative",
+      "source": "flora",
+      "notes": "Show a funnel of overlapping tepals as a cup. The study samples the perianth and stamens for legibility."
+    },
+    {
+      "fields": ["stem_diameter_cm"],
+      "basis": "inferred",
+      "source": "field",
+      "notes": "Trunk diameter approximately 40 cm at breast height in the Chilean field study. Upper arms are narrower."
+    },
+    {
+      "fields": ["scientific"],
+      "basis": "reported",
+      "source": "chile",
+      "notes": "Rodríguez et al., Catálogo de las plantas vasculares de Chile, April 2019 update. Native in Chile."
+    },
+    {
+      "fields": ["name", "group"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Succulent in the shrub layer. The common name is a display label. Height and width refer to the full plant including branches."
+    },
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR."
+    },
+    {
+      "fields": ["signature", "form", "architecture"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "Upper forks bear smooth arms. The trunk ceases to elongate after branching. Flowers have numerous white to pink tepals."
+    },
+    {
+      "fields": ["habit"],
+      "basis": "inferred",
+      "source": "flora",
+      "notes": "The perennial green stem is visible year-round. Evergreen here describes stem persistence."
+    },
+    {
+      "fields": ["bloom"],
+      "basis": "inferred",
+      "source": "calendar",
+      "notes": "Winter represents the centre of the May–September flowering period following summer rain."
+    },
+    {
+      "fields": ["rasgos_max_height_m", "rasgos_fruit", "rasgos_pollination"],
+      "basis": "reported",
+      "source": "rasgos",
+      "notes": "Alfaro et al. (2023), Rasgos-CL, CC BY 2.0. Exact accepted_species match. The maximum has no associated age."
+    },
+    {
+      "fields": ["height_m"],
+      "basis": "estimated",
+      "source": "field",
+      "notes": "Scenario for an older juvenile already on site. One shorter plant gained 7 cm in the study year at Quebrada de Cardones. Use 6–7 cm initially and an illustrative high fork after year six. Calendar age is unknown."
+    },
+    {
+      "fields": ["spread_m"],
+      "basis": "estimated",
+      "notes": "Full crown or clump diameter in metres for a surviving plant. Widths are estimates unless a specific year is documented separately."
+    },
+    {
+      "fields": ["increment_retention"],
+      "basis": "estimated",
+      "notes": "Post-decade taper of the last annual gain, chosen to keep the extrapolation within the species size range."
+    },
+    {
+      "fields": ["first_bloom_year"],
+      "basis": "estimated",
+      "notes": "First display after planting nursery stock. Flowering and fruiting ages need local observations."
+    },
+    {
+      "fields": ["bark", "foliage", "accent", "flower", "flower_center", "flower_scale", "crown_density"],
+      "basis": "illustrative",
+      "notes": "Palette, contrast and relative display sizes for the park and study views."
+    }
+  ]
+}

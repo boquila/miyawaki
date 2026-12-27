@@ -1,10 +1,17 @@
 {
   "references": {
+    "vitacura": "https://vitacura.cl/descargas/la_municipalidad/ordenanzas/Inventario%20Flora%20Vitacura.pdf#page=69",
     "botany": "https://fundacionphilippi.cl/catalogo/leucocoryne-ixioides/",
     "size": "https://www.codelco.com/prontus_codelco/site/docs/20150123/20150123115259/ec_67_enero_2015.pdf#page=13",
     "genus": "https://chlorischile.cl/Monocotiledoneas/leucocoryne.htm"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "vitacura",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
     {
       "fields": ["spread_m"],
       "basis": "estimated",

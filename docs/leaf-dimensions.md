@@ -1,10 +1,16 @@
-# Tree and shrub leaf dimensions
+# Plant leaf dimensions
 
-All 34 tree records in [the plant library](../data/plants) have a representative leaf length. Thirty-one have a matching full width. The three blanks in the table are intentional. The figures describe individual leaves, separate from the [height and crown curves](growth-research.md).
+In [the plant library](../data/plants), 66 of 67 trees have a representative leaf length and 54 have a matching full width. The table below covers the original 34 trees. For the other 33 see the [regional guide](native-flora.md) or the [field audit](plant-audit.md). Filter for `growth.leaf_length_cm` or `growth.leaf_width_cm` to see the source and calculation for each measurement. The figures describe individual leaves, separate from the [height and crown curves](growth-research.md).
 
 ## Shrubs
 
-Nineteen of the 20 shrubs have a documented leaf length. Fourteen also have a full width. Palo rosado still lacks a defensible length. Use the [field audit](plant-audit.md) to find the ranges and sources by filtering for `Shrub` and `growth.leaf_length_cm` or `growth.leaf_width_cm`. In close views, paired dimensions determine the proportions of the blade after removing the petiole. Shrub foliage still scales with crown size for visibility. A single length cannot determine the aspect ratio.
+Of the 33 leafy shrubs, 31 have a documented leaf length and 24 have a full width. Palo rosado and canelo enano lack a representative length. In close views, paired dimensions determine the proportions of the blade after removing the petiole. Shrub foliage still scales with crown size for visibility. A single length cannot determine the aspect ratio.
+
+The other five members of the shrub layer are cacti. A column diameter such as the 13.5 cm used for [quisco](../data/plants/quisco/sources.json) belongs in `stem_diameter_cm`. The curve for `spread_m` includes the whole plant and all arms.
+
+## Ground layer
+
+Of the 45 ground-layer species, 21 have a representative leaf or frond length and 13 also have a width. Whole frond dimensions and individual pinna dimensions describe different scales. Fern silhouettes follow the size of the clump, the frond type and the number of divisions. Arching leaves can exceed the vertical height of the clump. In flowering herbs, the height curve includes the flowering stem.
 
 ## Correct a measurement
 
@@ -61,6 +67,7 @@ Each pair is **length × full width**. The first pair retains the source units. 
 
 ## Differences between sources and life stages
 
+- **Chonta** has [mature fronds 1.3–1.5 m long and 50–60 cm wide](https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122317). A defensible size for the simple juvenile blade is still missing, so both dimensions remain blank.
 - **Palma chilena** uses the first simple juvenile leaves described by [Guzmán et al., figure 4a](https://www.researchgate.net/publication/322161583_A_review_of_the_massive_Chilean_palm_Jubaea_chilensis). Mature [pinnate fronds](https://www.chilebosque.cl/fac/fac_jubaea_chilensis.html) measure 2–4 m by 50–60 cm. Applying either pair throughout development would misrepresent the other stage.
 - **Espino, algarrobo and guayacán** lack a verified width for the complete compound leaf. Accounts for [espino](https://www.chilebosque.cl/fac/fac_acacia_caven.html) and [algarrobo](https://www.chilebosque.cl/fac/fac_prosopis_chilensis.html) report dimensions of smaller divisions. These were excluded. The [CAPES guide](https://capes.cl/wp-content/uploads/2021/06/Manual-docente_WEB-3.pdf#page=94) independently gives 3.5 cm for a guayacán leaf. The app supplies default proportions where width is absent.
 - **Alerce** uses the scale measurement reported for one Argentine specimen. [Older and newer shoots](https://www.treesandshrubsonline.org/articles/fitzroya/fitzroya-cupressoides/) can have leaves of 2.5–3 mm and 5–8 mm respectively. The single model value cannot show both.

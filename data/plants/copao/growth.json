@@ -1,0 +1,8 @@
+{
+  "height_m": [0.23, 0.32, 0.424, 0.54, 0.676, 0.824, 0.97, 1.109, 1.246, 1.383, 1.52],
+  "spread_m": [0.095, 0.125, 0.199, 0.31, 0.453, 0.625, 0.8, 0.968, 1.138, 1.309, 1.48],
+  "increment_retention": 0.89,
+  "first_bloom_year": 6,
+  "first_fruit_year": 7,
+  "growth_source": "Estimated survivor on a warm, dry site. The guide describes 1.5–4 m plants. Early lateral branches increase crown diameter faster than height."
+}

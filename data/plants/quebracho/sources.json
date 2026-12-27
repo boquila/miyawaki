@@ -1,11 +1,18 @@
 {
   "references": {
+    "range": "https://reforestemos.org/especies/quebracho/",
     "botany": "https://fundacionphilippi.cl/catalogo/senna-candolleana/",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv",
     "flora": "https://florayfauna.udec.cl/senna-candolleana/",
     "season": "https://www.mhnv.gob.cl/noticias/ciencias-para-pasar-el-invierno-presenta-re-conoce-el-bosque-esclerofilo"
   },
   "evidence": [
+    {
+      "fields": ["habitat"],
+      "basis": "inferred",
+      "source": "range",
+      "notes": "One representative setting drawn from the habitat and distribution account. The species can occur in other settings."
+    },
     {
       "fields": ["rasgos_max_height_m", "rasgos_leaf_habit", "rasgos_leaf", "rasgos_pollination", "rasgos_fruit"],
       "basis": "reported",

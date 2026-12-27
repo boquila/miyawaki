@@ -1,0 +1,15 @@
+{
+  "growth": {
+    "branches_per_year": 1.75,
+    "crown_widest_at": 0.58,
+    "branch_rise": 0.41,
+    "spray_depth": 0.76,
+    "leader_wave": 0.094,
+    "leaf_length_cm": 4.05
+  },
+  "height_m": [0.33, 0.65, 1.071, 1.52, 1.95, 2.373, 2.77, 3.131, 3.472, 3.804, 4.14],
+  "spread_m": [0.24, 0.47, 0.863, 1.34, 1.829, 2.344, 2.86, 3.369, 3.879, 4.39, 4.9],
+  "first_bloom_year": 4,
+  "first_fruit_year": 5,
+  "growth_source": "Estimated young tree in a groundwater-fed patch. The Chilean account describes trees to 7 m. No root-sucker spread is added to crown width."
+}

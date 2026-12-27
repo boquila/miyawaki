@@ -177,7 +177,12 @@ impl Builder {
                 }
             });
         } else {
-            let scene = input.build(year, &mut self.scratch);
+            let mut scene = input.build(year, &mut self.scratch);
+            // Synchronous navigation (including the measured walk) can
+            // share the same verified buffer ranges as the worker.
+            if !edited && scope.walk && current.scope.walk && current.year == year {
+                super::walk::Walk::reuse(&mut scene, current);
+            }
             present(current, scene, &mut self.scratch);
         }
     }
@@ -186,6 +191,48 @@ impl Builder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn walk_grass_is_reused_between_ages_and_skipped_on_dry_ground_or_laptop() {
+        use crate::park::GroundCover;
+
+        let catalog = Catalog::bundled().unwrap();
+        let mut builder = Builder::default();
+        let mut scene = Arc::new(Scene::default());
+        let mut park = Park::empty();
+        let plan = Plan::default();
+        let mut refresh = |cover, laptop, year| {
+            park.ground_cover = cover;
+            let scope = Scope {
+                walk: true,
+                laptop,
+                ..Default::default()
+            };
+            builder.update(
+                &mut scene,
+                &park,
+                &catalog,
+                &plan,
+                scope,
+                Season::Spring,
+                year,
+                None,
+            );
+            scene.clone()
+        };
+        let first = refresh(GroundCover::Meadow, false, 1.);
+        assert!(!first.grass.is_empty() && first.ground_casters.is_empty());
+        let grown = refresh(GroundCover::Meadow, false, 18.);
+        assert!(Arc::ptr_eq(&first.grass, &grown.grass));
+        let woods = refresh(GroundCover::Woodland, false, 18.);
+        assert!(!woods.grass.is_empty() && woods.grass.len() < first.grass.len());
+        let laptop = refresh(GroundCover::Woodland, true, 18.);
+        assert!(laptop.grass.is_empty());
+        let dry = refresh(GroundCover::Dry, false, 18.);
+        assert!(dry.grass.is_empty() && !dry.ground_casters.is_empty());
+        assert!(dry.ground_casters.end <= dry.ground_end);
+        assert!(dry.generated.is_empty() && dry.items.is_empty());
+    }
 
     #[test]
     fn pause_and_edits_require_the_exact_scene() {
