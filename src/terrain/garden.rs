@@ -307,6 +307,23 @@ fn water_quad(m: &mut Mesh, corners: [glam::Vec3; 4], shore: bool) {
     }));
 }
 
+// Apple software GL can drop a long, thin triangle when its far end is
+// behind the eye. Break up horizontal pond spans at build time. Keep
+// the original bank vertices and bound the cost on kilometre-wide sites.
+fn split_water_span(m: &mut Mesh, [a, b, c, d]: [glam::Vec3; 4]) {
+    let width = (b.x - a.x).abs().max((c.x - d.x).abs());
+    let count = (width / 4.).ceil().clamp(1., 16.) as usize;
+    let (mut lo, mut hi) = (a, d);
+    for i in 1..count {
+        let t = i as f32 / count as f32;
+        let next_lo = a.with_x(a.x + (b.x - a.x) * t);
+        let next_hi = d.with_x(d.x + (c.x - d.x) * t);
+        water_quad(m, [lo, next_lo, next_hi, hi], false);
+        (lo, hi) = (next_lo, next_hi);
+    }
+    water_quad(m, [lo, b, c, hi], false);
+}
+
 impl Shape {
     // Miter the two sides together at joins, bounding sharp turns to keep
     // corners from sending long spikes across neighboring beds.
@@ -420,16 +437,17 @@ impl Shape {
             spans.sort_unstable_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
             let water = |x, z| lifted(vec2(x, z), level, bounds);
             for span in spans.as_chunks::<2>().0 {
-                water_quad(
-                    m,
-                    [
-                        water(span[0].0, lo),
-                        water(span[1].0, lo),
-                        water(span[1].1, hi),
-                        water(span[0].1, hi),
-                    ],
-                    false,
-                );
+                let corners = [
+                    water(span[0].0, lo),
+                    water(span[1].0, lo),
+                    water(span[1].1, hi),
+                    water(span[0].1, hi),
+                ];
+                if cfg!(target_os = "macos") {
+                    split_water_span(m, corners);
+                } else {
+                    water_quad(m, corners, false);
+                }
             }
         }
         let clockwise = (0..self.segments())
@@ -574,6 +592,30 @@ mod tests {
         let edited = Layout::new(&[s]);
         assert!(edited.excludes(2.17, 8.9));
         assert_eq!(edited.material(2.17, 8.9), Some(Kind::Stone));
+    }
+
+    #[test]
+    fn split_water_keeps_banks_and_shared_edges_exact() {
+        let level = Kind::Water.height();
+        for (width, count) in [(2., 1), (23., 6), (1000., 16)] {
+            let a = vec3(-width * 0.5, level, 0.25);
+            let b = vec3(width * 0.5, level, 0.25);
+            let c = vec3(1., level, 0.69);
+            let d = vec3(-0.2, level, 0.69);
+            let mut m = Mesh::default();
+            split_water_span(&mut m, [a, b, c, d]);
+            assert_eq!(m.vertices.len(), count * 6);
+            let vertex = |p: glam::Vec3| [p.x, p.y, p.z, f32::from_bits(1023)];
+            let mut left = (vertex(a), vertex(d));
+            for &[lo, next_lo, next_hi, _, hi, _] in m.vertices.as_chunks::<6>().0 {
+                assert_eq!((lo, hi), left);
+                assert!(next_lo[0] > lo[0] && next_hi[0] > hi[0]);
+                assert_eq!(next_lo[1..], vertex(b)[1..]);
+                assert_eq!(next_hi[1..], vertex(c)[1..]);
+                left = (next_lo, next_hi);
+            }
+            assert_eq!(left, (vertex(b), vertex(c)));
+        }
     }
 
     #[test]
