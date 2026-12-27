@@ -1,7 +1,6 @@
-//! Plan the set of meshes a walking camera can reach before the next
-//! rebuild. Both the visibility budget and the blend belong to the plant.
-//! The snapshot centre only decides which of those meshes to keep resident.
-use super::{Detail, Scope};
+//! Distance and projected-size bands. A snapshot only decides which meshes
+//! to have ready. Every draw and pick evaluates the same continuous weights.
+use super::{Detail, Eye, Scope};
 use crate::{
     catalog::{Catalog, Group},
     park::Park,
@@ -10,46 +9,126 @@ use crate::{
 use glam::Vec2;
 use std::{collections::HashMap, f32::consts::PI};
 
-// The normal refresh comes at 2.25 m. Allow another 75 cm while the
-// background worker prepares the next part of the walk.
-pub(super) const PAD: f32 = 3.;
+pub(super) const CLOSE_ZOOM: f32 = 1.6;
+// A walk refreshes after 2.25 m. Allow another 75 cm while the background
+// worker prepares the next part of the walk.
+const PAD: f32 = 3.;
+const ALWAYS: f32 = f32::INFINITY;
+
+#[derive(Clone, Copy)]
+pub(super) struct Band {
+    pub end: f32,
+    pub span: f32,
+    pub close: bool,
+}
+impl Band {
+    pub fn coverage(self, distance: f32, eye: Eye) -> f32 {
+        let x = (distance / self.end - 0.61) / 0.39;
+        let x = if eye.span > 0. {
+            // Increasing the projected ground span or moving the focal
+            // point away from a plant can each make a lower mesh sufficient.
+            let scale = eye.span / self.span;
+            let scale = if self.close {
+                scale.max(CLOSE_ZOOM / eye.zoom)
+            } else {
+                scale
+            };
+            x.max((scale - 0.75) * 4.)
+        } else {
+            x
+        }
+        .clamp(0., 1.);
+        1. - x * x * (3. - 2. * x)
+    }
+}
 
 pub(super) struct Transition {
     pub index: usize,
-    pub band: [f32; 2],
+    pub band: Band,
     pub next: Option<Detail>,
 }
 
-struct Resident<'a> {
-    index: usize,
-    distance: f32,
-    transitions: &'a mut Vec<Transition>,
+// In the overhead view Scope::new rounds the span up to a quarter-octave.
+// In Walk there is no projected-size cutoff or dependence on lens zoom.
+#[derive(Clone, Copy)]
+struct Window {
+    padding: f32,
+    span: f32,
+    minimum: f32,
+    close: bool,
 }
 
-impl Resident<'_> {
-    // At most two levels are visible at the eye. A dense planting can
-    // require three in memory when the buffer spans both transitions.
-    fn choose(&mut self, mut detail: Detail, changes: &[(f32, Option<Detail>)]) -> Option<Detail> {
-        for &(end, next) in changes {
-            let start = end * 0.61;
-            if end <= 0. || self.distance >= end + PAD {
-                detail = next?;
-            } else if self.distance + PAD > start {
-                self.transitions.push(Transition {
-                    index: self.index,
-                    band: [start, end],
+impl Window {
+    fn new(scope: Scope) -> Self {
+        if scope.walk {
+            Self {
+                padding: PAD,
+                span: 0.,
+                minimum: 0.,
+                close: true,
+            }
+        } else {
+            Self {
+                padding: (Scope::step(scope.radius, scope.near) * 0.71 + 0.75).max(PAD),
+                // Preload just across both edges of the quarter-octave.
+                // The live camera can still be zooming while we build.
+                span: scope.radius * 1.04,
+                minimum: scope.radius * 2_f32.powf(-0.25) * 0.96,
+                close: scope.near,
+            }
+        }
+    }
+
+    fn choose(
+        self,
+        index: usize,
+        distance: f32,
+        mut detail: Detail,
+        changes: &[(f32, f32, Option<Detail>)],
+        transitions: &mut Vec<Transition>,
+    ) -> Option<Detail> {
+        let first = transitions.len();
+        let mut current = detail;
+        for &(end, span, next) in changes {
+            let close = current == Detail::Close;
+            if end <= 0.
+                || distance >= end + self.padding
+                || self.minimum >= span
+                || (close && !self.close)
+            {
+                current = next?;
+                debug_assert_eq!(first, transitions.len());
+                detail = current;
+            } else if distance + self.padding > end * 0.61
+                || self.span > span * 0.75
+                || (self.span > 0. && close)
+            {
+                transitions.push(Transition {
+                    index,
+                    band: Band { end, span, close },
                     next,
                 });
+                current = next.unwrap_or(current);
             } else {
                 break;
             }
         }
+        // The first resident mesh supplies the regular picking range. An
+        // empty destination is a fade to no visible geometry in a sampled stand.
         Some(detail)
     }
 }
 
 fn reach(laptop: bool) -> (f32, f32) {
     if laptop { (10., 33.) } else { (15., 46.) }
+}
+
+fn layer(group: Group) -> usize {
+    match group {
+        Group::Tree => 0,
+        Group::Shrub => 1,
+        Group::Flower => 2,
+    }
 }
 
 // Use a different seed stream from planted positions and species choice.
@@ -60,34 +139,49 @@ fn stagger(seed: u32) -> f32 {
 }
 
 pub(super) struct Patch {
+    window: Window,
+    walk: bool,
+    laptop: bool,
     near: f32,
     mid: f32,
     detailed: f32,
     distant: f32,
+    extent: f32,
+    density: f32,
+    compact: bool,
 }
 
 impl Patch {
     pub fn new(park: &Park, plan: &Plan, scope: Scope) -> Vec<Self> {
-        if !scope.walk {
-            return vec![];
-        }
         let (near, mid) = reach(scope.laptop);
         let (full, medium, far) = if scope.laptop {
-            (39, 460, 14_000.)
+            (if scope.walk { 39 } else { 20 }, 460, 14_000_f32)
         } else {
-            (75, 1200, 40_000.)
+            (if scope.walk { 75 } else { 85 }, 1200, 40_000_f32)
         };
         let compact = plan.plants.len() <= medium;
+        let window = Window::new(scope);
+        // Reserve half the distant budget across non-empty patches. Small
+        // stands remain visible even beside a site-wide dense meadow. Count
+        // the complete planting so panning cannot reshuffle distant stems.
+        let totals: Vec<_> = plan
+            .counts
+            .iter()
+            .map(|c| c.iter().sum::<usize>() as f32)
+            .collect();
+        let per_patch = far * 0.5 / totals.iter().filter(|&&n| n > 0.).count().max(1) as f32;
+        let reserved = totals.iter().map(|&n| n.min(per_patch)).sum::<f32>();
+        let total = plan.plants.len() as f32;
+        let share = ((far - reserved) / (total - reserved).max(1.)).min(1.);
         park.patches
             .iter()
-            .map(|p| {
-                let n = plan.plants.len() as f32;
+            .zip(totals)
+            .map(|(p, n)| {
                 let density = p.recipe.density.max(0.001);
                 let budget = |count: usize| (count as f32 / (PI * density)).sqrt() - PAD;
                 let near = if plan.plants.len() <= full {
                     near
                 } else {
-                    // In a small park most of the disk falls outside the bed.
                     let extra = if compact && !scope.laptop && density <= 0.8 {
                         PAD
                     } else {
@@ -100,21 +194,35 @@ impl Patch {
                 } else {
                     budget(medium).clamp(5.2, mid)
                 };
-                // Very dense area recipes can exceed the near budget in the
-                // padding alone. Promote a stable subset there. No camera rank
-                // or changing visible population enters either sampling decision.
-                let expected = |radius: f32| n.min(PI * radius * radius * density).max(1.);
+                // In a dense area even the padding can contain more stems than
+                // the foreground target. Promote a deterministic subset.
+                let expected = |radius: f32| total.min(PI * radius * radius * density).max(1.);
                 let detailed = if compact && density <= 0.8 {
                     1.
                 } else {
                     (full as f32 / expected(near + PAD)).min(1.)
                 };
-                let distant = (far / expected(scope.radius)).min(1.);
+                let fraction = if n <= per_patch {
+                    1.
+                } else {
+                    share + (1. - share) * per_patch / n
+                };
+                let distant = if scope.walk {
+                    fraction.max(far / expected(scope.radius))
+                } else {
+                    fraction
+                };
                 Self {
+                    window,
+                    walk: scope.walk,
+                    laptop: scope.laptop,
                     near,
                     mid,
                     detailed,
                     distant,
+                    density,
+                    extent: far / (PI * density),
+                    compact: !scope.walk && park.site.scale() == 1. && plan.plants.len() <= 180,
                 }
             })
             .collect()
@@ -123,45 +231,95 @@ impl Patch {
     pub fn plant(
         &self,
         plant: Plant,
+        group: Group,
         index: usize,
         distance: f32,
         transitions: &mut Vec<Transition>,
     ) -> Option<Detail> {
+        let far_rank = plant.seed.rotate_left(13) as f32 / u32::MAX as f32;
         let factor = stagger(plant.seed);
         let near = if plant.seed as f32 / u32::MAX as f32 <= self.detailed {
             self.near * factor
         } else {
             0.
         };
-        let far = (plant.seed.rotate_left(13) as f32 / u32::MAX as f32 <= self.distant)
-            .then_some(Detail::Proxy(false));
-        Resident {
+        if self.walk {
+            let far = (far_rank <= self.distant).then_some(Detail::Far);
+            return self.window.choose(
+                index,
+                distance,
+                Detail::Full,
+                &[
+                    (near, ALWAYS, Some(Detail::Middle)),
+                    (self.mid * factor, ALWAYS, far),
+                ],
+                transitions,
+            );
+        }
+
+        // Give each distant plant its own zoom cutoff instead of changing
+        // the sample of an entire forest every time the view doubles.
+        let far_end = if far_rank <= self.distant {
+            ALWAYS
+        } else {
+            (self.extent / far_rank).sqrt() * 1.14
+        };
+        if self.window.minimum >= far_end {
+            return None;
+        }
+        let mid_end = 128_f32.min(far_end * 0.75);
+        let full_end = 64_f32.min(mid_end * 0.75);
+        let range = [6.5_f32, 4., 3.][layer(group)].min(near * 0.6);
+        let count = self.density * PI * (range + PAD).powi(2);
+        let close = if self.laptop || plant.seed as f32 / u32::MAX as f32 * count > 10. {
+            0.
+        } else {
+            range
+        };
+        if self.compact {
+            if self.laptop {
+                return Some(Detail::Middle);
+            }
+            return self.window.choose(
+                index,
+                distance,
+                Detail::Close,
+                &[(close, ALWAYS, Some(Detail::Full))],
+                transitions,
+            );
+        }
+        self.window.choose(
             index,
             distance,
+            Detail::Close,
+            &[
+                (close, full_end * 0.75, Some(Detail::Full)),
+                (near, full_end, Some(Detail::Middle)),
+                (self.mid * factor, mid_end, Some(Detail::Far)),
+                (ALWAYS, far_end, None),
+            ],
             transitions,
-        }
-        .choose(
-            Detail::Full(false),
-            &[(near, Some(Detail::Proxy(true))), (self.mid * factor, far)],
         )
     }
 }
-
 pub(super) fn manual(
     park: &Park,
     cat: &Catalog,
     scope: Scope,
     transitions: &mut Vec<Transition>,
 ) -> Vec<Detail> {
-    if !scope.walk {
-        return vec![];
-    }
+    let count = park.items.len();
+    let garden = park.site.scale() == 1.;
     let keep = if scope.laptop {
-        park.site.scale() == 1. && park.items.len() <= 32
+        (garden || !scope.walk) && count <= 32
     } else {
-        (park.site.scale() == 1. && park.items.len() <= 384)
-            || (park.items.len() <= 24 && park.site.width.hypot(park.site.depth) <= 70.)
+        (!scope.walk || garden) && count <= 384
+            || (count <= 24 && park.site.width.hypot(park.site.depth) <= 70.)
     };
+    let mut manual = vec![Detail::Full; count];
+    if keep && (scope.laptop || !scope.near) {
+        return manual;
+    }
     let (near, mid) = reach(scope.laptop);
     let budget = if keep {
         [6, 8, 12]
@@ -170,18 +328,24 @@ pub(super) fn manual(
     } else {
         [42, 16, 32]
     };
+    let window = Window::new(scope);
     let mut groups = [Vec::new(), Vec::new(), Vec::new()];
-    let mut manual = vec![Detail::Full(false); park.items.len()];
     let eye = Vec2::new(scope.center.x, scope.center.z);
     for (index, item) in park.items.iter().enumerate() {
         let Some(s) = cat.get(&item.id) else { continue };
-        let group = match s.group {
-            Group::Tree => 0,
-            Group::Shrub => 1,
-            Group::Flower => 2,
-        };
-        let at = Vec2::new(item.x, item.z);
-        groups[group].push((index, at));
+        let group = &mut groups[layer(s.group)];
+        if !scope.walk && garden && scope.laptop {
+            // The whole small garden fits the overview. Give the first
+            // trees a stable role and keep the smaller beds in the middle tier.
+            if s.group != Group::Tree || group.len() >= budget[0] {
+                manual[index] = Detail::Middle;
+                continue;
+            }
+        }
+        group.push((index, Vec2::new(item.x, item.z)));
+    }
+    if !scope.walk && garden && scope.laptop {
+        return manual;
     }
     let mut neighbors = Vec::new();
     for (layer, group) in groups.iter().enumerate() {
@@ -203,38 +367,34 @@ pub(super) fn manual(
                 *n += 1;
                 if *n > limit {
                     radius = 0.;
-                } else if distance < reach + PAD {
+                } else if distance < reach + window.padding {
                     neighbors.clear();
                     neighbors.extend(group.iter().map(|&(_, p)| p.distance_squared(root)));
                     let (_, edge, _) = neighbors.select_nth_unstable_by(limit, f32::total_cmp);
                     radius = (edge.sqrt() - PAD * 0.65).clamp(2.4, reach);
                 }
             }
-            let mut resident = Resident {
-                index,
-                distance,
-                transitions,
-            };
-            manual[index] = if keep && scope.laptop {
-                Detail::Full(false)
-            } else if keep {
-                resident
-                    .choose(
-                        Detail::Full(true),
-                        &[(radius * scale, Some(Detail::Full(false)))],
-                    )
-                    .unwrap()
+            manual[index] = if keep {
+                window.choose(
+                    index,
+                    distance,
+                    Detail::Close,
+                    &[(radius * scale, ALWAYS, Some(Detail::Full))],
+                    transitions,
+                )
             } else {
-                resident
-                    .choose(
-                        Detail::Full(false),
-                        &[
-                            (radius * scale, Some(Detail::Proxy(true))),
-                            (mid * scale, Some(Detail::Proxy(false))),
-                        ],
-                    )
-                    .unwrap()
-            };
+                window.choose(
+                    index,
+                    distance,
+                    Detail::Full,
+                    &[
+                        (radius * scale, 64., Some(Detail::Middle)),
+                        (mid * scale, 128., Some(Detail::Far)),
+                    ],
+                    transitions,
+                )
+            }
+            .expect("a placed plant always has a mesh");
         }
     }
     transitions.sort_by_key(|step| step.index);
@@ -244,6 +404,91 @@ pub(super) fn manual(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adjacent_overhead_snapshots_agree_when_panning_and_zooming() {
+        let cat = Catalog::embedded();
+        let design: crate::park::Design =
+            serde_json::from_str(include_str!("../../data/scenarios/pocket.json")).unwrap();
+        let park = design.park;
+        let mut plan = Plan::default();
+        plan.sync(&park, &cat);
+        assert!(plan.plants.len() > 100);
+        let level_at = |levels: &[Patch], p: Plant, distance: f32, eye: Eye| {
+            let mut changes = vec![];
+            let mut level =
+                levels[p.patch].plant(p, cat.plants[p.species].group, 0, distance, &mut changes);
+            for step in changes {
+                let coverage = step.band.coverage(eye.at.length(), eye);
+                if coverage > 0. {
+                    return (
+                        level,
+                        coverage,
+                        if coverage < 1. { step.next } else { None },
+                    );
+                }
+                level = step.next;
+            }
+            (level, 1., None)
+        };
+        for laptop in [false, true] {
+            for span in [16_f32, 32., 64., 128., 256.] {
+                let levels = |radius, near| {
+                    Patch::new(
+                        &park,
+                        &plan,
+                        Scope {
+                            radius,
+                            near,
+                            laptop,
+                            ..Default::default()
+                        },
+                    )
+                };
+                let a = levels(span, true);
+                let b = levels(span * 2_f32.powf(0.25), false);
+                for &p in plan.plants.iter() {
+                    for d in [0_f32, 0.7, 1.1, 1.9, 2.4, 4., 7., 13., 23., 31., 45.] {
+                        let eye = Eye {
+                            at: Vec2::new(d, 0.),
+                            span,
+                            zoom: CLOSE_ZOOM * 0.9,
+                        };
+                        let x = level_at(&a, p, (d - 1.).abs(), eye);
+                        let y = level_at(&b, p, d + 1.4, eye);
+                        assert_eq!(x, y, "{laptop} at {d} m, span {span}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn foreground_and_zoom_changes_never_step_a_whole_level_at_once() {
+        let band = Band {
+            end: 9.,
+            span: 64.,
+            close: true,
+        };
+        let mut eye = Eye {
+            at: Vec2::ZERO,
+            span: 24.,
+            zoom: 1.,
+        };
+        assert_eq!(band.coverage(1., eye), 0.);
+        let mut last = 0.;
+        for i in 0..=120 {
+            eye.zoom = 1. + i as f32 * 0.01;
+            let next = band.coverage(1., eye);
+            assert!((0.0..0.04).contains(&(next - last)));
+            last = next;
+        }
+        assert_eq!(last, 1.);
+        eye.span = 56.;
+        assert_eq!(band.coverage(1., eye), 0.5);
+        eye.span = 64.;
+        assert_eq!(band.coverage(1., eye), 0.);
+    }
 
     #[test]
     fn coincident_placements_get_the_same_bounded_promotions_from_either_side() {
@@ -268,11 +513,11 @@ mod tests {
                     &mut transitions,
                 );
                 assert_eq!(levels.len(), park.items.len());
-                assert!(matches!(levels.last(), Some(Detail::Full(_))));
+                assert!(matches!(levels.last(), Some(Detail::Full)));
                 levels
                     .into_iter()
                     .enumerate()
-                    .filter_map(|(i, d)| matches!(d, Detail::Full(_)).then_some(i))
+                    .filter_map(|(i, d)| matches!(d, Detail::Full).then_some(i))
                     .collect::<Vec<_>>()
             };
             let left = promoted(-1.3);

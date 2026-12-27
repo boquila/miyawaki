@@ -140,14 +140,7 @@ impl Gui {
         {
             let camera = if self.walking { self.person } else { self.god };
             let pick = cursor
-                .and_then(|pos| {
-                    self.scene.pick(
-                        &self.park,
-                        &self.catalog,
-                        camera.pick_tolerance(r),
-                        camera.ray(r, pos),
-                    )
-                })
+                .and_then(|pos| self.scene.pick(&self.park, &self.catalog, camera, r, pos))
                 .or(self.selected);
             if let Some(k) = pick {
                 let (id, seed) = if let Some(item) = self.park.items.get(k) {
@@ -548,12 +541,8 @@ impl Gui {
             if delay > 0. {
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_secs_f32(delay));
-            } else if let Some(idx) = self.scene.pick(
-                &self.park,
-                &self.catalog,
-                camera.pick_tolerance(r),
-                camera.ray(r, pos),
-            ) && self.selected != Some(idx)
+            } else if let Some(idx) = self.scene.pick(&self.park, &self.catalog, camera, r, pos)
+                && self.selected != Some(idx)
                 && !self.selected_stem.is_some_and(|s| {
                     idx.checked_sub(self.park.items.len())
                         .and_then(|i| self.scene.generated.get(i))
@@ -651,12 +640,7 @@ impl Gui {
     }
 
     fn pick_at(&self, r: Rect, pos: Pos2) -> Option<usize> {
-        self.scene.pick(
-            &self.park,
-            &self.catalog,
-            self.god.pick_tolerance(r),
-            self.god.ray(r, pos),
-        )
+        self.scene.pick(&self.park, &self.catalog, self.god, r, pos)
     }
 
     // A copy becomes a new placement, even when taken from a generated patch.

@@ -34,7 +34,7 @@ impl Inputs {
             scratch,
         );
         layout.draw(&mut scene, &self.catalog, year, scratch);
-        super::walk::Walk::build(&mut scene, &self.park, &self.catalog, layout, scratch);
+        super::draw::DrawList::build(&mut scene, &self.park, &self.catalog, layout, scratch);
         scene
     }
 }
@@ -170,7 +170,7 @@ impl Builder {
             rayon::spawn(move || {
                 let mut scene = source.build(year, &mut scratch);
                 if let Some(last) = previous {
-                    super::walk::Walk::reuse(&mut scene, &last);
+                    super::draw::DrawList::reuse(&mut scene, &last);
                 }
                 if send.send((source, scene, scratch)).is_ok() {
                     ctx.request_repaint();
@@ -181,7 +181,7 @@ impl Builder {
             // Synchronous navigation (including the measured walk) can
             // share the same verified buffer ranges as the worker.
             if !edited && scope.walk && current.scope.walk && current.year == year {
-                super::walk::Walk::reuse(&mut scene, current);
+                super::draw::DrawList::reuse(&mut scene, current);
             }
             present(current, scene, &mut self.scratch);
         }

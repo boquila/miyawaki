@@ -121,12 +121,19 @@ impl Mesh {
         woodland: bool,
     ) {
         use crate::landscape::Detail;
-        self.close = matches!(detail, Detail::Full(true));
+        self.close = detail == Detail::Close;
         self.woodland = woodland && !self.close;
-        if let Detail::Proxy(mid) = detail
+        if matches!(detail, Detail::Middle | Detail::Far)
             && let Some(s) = cat.get(&item.id)
         {
-            models::proxy(self, item.center(), s, year, item.seed, mid);
+            models::proxy(
+                self,
+                item.center(),
+                s,
+                year,
+                item.seed,
+                detail == Detail::Middle,
+            );
         } else {
             self.item(item, cat, year);
         }
@@ -187,11 +194,9 @@ pub struct Scene {
     pub sampled: bool,
     pub generated: std::sync::Arc<Vec<crate::planting::Plant>>,
     pub scope: crate::landscape::Scope,
-    pub shadow_extent: f32,
-    pub shadow_center: Vec3,
     pub ground_end: usize,
     pub(crate) ground_casters: Range<usize>,
-    pub(crate) walk: crate::landscape::walk::Walk,
+    pub(crate) draw_list: crate::landscape::draw::DrawList,
     pub items: Vec<Range<usize>>,
     pub year: f32,
 }
@@ -292,56 +297,7 @@ impl Scene {
         if let Some((at, yaw)) = scope.people {
             mesh.people(at, yaw);
         }
-        let mut nearest = Vec::new();
-        let mut simplified = vec![false; park.items.len()];
         let large_walk = scope.walk && park.site.scale() > 1.;
-        if !scope.walk && scope.laptop && park.items.len() > 32 {
-            // Spend most of the budget on tree silhouettes. Limit work even
-            // when the designer adds many individual beds in the same place.
-            let mut candidates: Vec<_> = park
-                .items
-                .iter()
-                .enumerate()
-                .filter_map(|(i, item)| {
-                    let species = cat.get(&item.id)?;
-                    let d = item.center().distance_squared(scope.center);
-                    Some((d, i, species.group))
-                })
-                .collect();
-            candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-            let mut remaining = [24usize, 12, 24];
-            for (d, i, group) in candidates {
-                let (layer, reach) = match group {
-                    crate::catalog::Group::Tree => (0, 20.),
-                    crate::catalog::Group::Shrub => (1, 6.),
-                    crate::catalog::Group::Flower => (2, 5.),
-                };
-                let in_range = if scope.near {
-                    d <= reach * reach
-                } else {
-                    layer == 0 && scope.radius <= 64.
-                };
-                if in_range && remaining[layer] > 0 {
-                    remaining[layer] -= 1;
-                } else {
-                    simplified[i] = true;
-                }
-            }
-        }
-        if scope.near && !scope.laptop && !scope.walk {
-            for (i, item) in park.items.iter().enumerate() {
-                let d = item.center().distance_squared(scope.center);
-                if d <= 81. && item.id != BENCH {
-                    nearest.push((d, i));
-                }
-            }
-            nearest.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-            let mut budget = crate::landscape::DetailBudget::default();
-            nearest.retain(|&(d, i)| {
-                cat.get(&park.items[i].id)
-                    .is_some_and(|s| budget.take(s.group, d))
-            });
-        }
         let crowns = std::sync::Arc::new(competition);
         let mut scene = Self {
             crowns: crowns.clone(),
@@ -350,13 +306,11 @@ impl Scene {
             site: park.site,
             ground_cover: park.ground_cover,
             sampled: false,
-            shadow_extent: 19.,
-            shadow_center: Vec3::ZERO,
             scope,
             generated: Default::default(),
             ground_end,
             ground_casters,
-            walk: Default::default(),
+            draw_list: Default::default(),
             items: vec![],
             year,
         };
@@ -366,14 +320,7 @@ impl Scene {
             let first = scene.items.len();
             scene.append_batches(&mut scratch.manual, items, 1, |mesh, i, item| {
                 let start = mesh.vertices.len();
-                let detail = if scope.walk {
-                    layout.manual[first + i]
-                } else if simplified[first + i] {
-                    let dist = item.center().distance_squared(scope.center);
-                    crate::landscape::Detail::Proxy(dist < 34. * 34.)
-                } else {
-                    crate::landscape::Detail::Full(nearest.iter().any(|&(_, j)| first + i == j))
-                };
+                let detail = layout.manual[first + i];
                 mesh.manual(item, cat, year, detail, large_walk);
                 crowns
                     .manual(first + i)
@@ -388,17 +335,31 @@ impl Scene {
         &self,
         park: &Park,
         cat: &Catalog,
-        tolerance: f32,
-        ray: (Vec3, Vec3),
+        camera: crate::camera::Camera,
+        viewport: egui::Rect,
+        cursor: egui::Pos2,
     ) -> Option<usize> {
-        self.trace(park, cat, tolerance, ray).0
+        self.trace(
+            park,
+            cat,
+            camera.pick_tolerance(viewport),
+            camera.ray(viewport, cursor),
+            crate::landscape::Eye::new(camera, viewport),
+        )
+        .0
     }
 
     /// Use the same triangle and LOD as a study click. If there is no
     /// specimen under the pointer, focus on the ground or the horizon.
     pub(crate) fn focus_point(&self, park: &Park, cat: &Catalog, ray: (Vec3, Vec3)) -> Vec3 {
         let (origin, dir) = ray;
-        let (_, nearest) = self.trace(park, cat, 0., ray);
+        let (_, nearest) = self.trace(
+            park,
+            cat,
+            0.,
+            ray,
+            crate::landscape::Eye::walker(glam::vec2(origin.x, origin.z)),
+        );
         let ground = if dir.y < 0. { -origin.y / dir.y } else { 200. };
         origin + dir * nearest.min(ground).clamp(0., 200.)
     }
@@ -409,6 +370,7 @@ impl Scene {
         cat: &Catalog,
         tolerance: f32,
         (o, d): (Vec3, Vec3),
+        eye: crate::landscape::Eye,
     ) -> (Option<usize>, f32) {
         let mut hit = None;
         let mut nearest = f32::MAX;
@@ -448,7 +410,7 @@ impl Scene {
             {
                 continue;
             }
-            let picked = self.walk.pick_range(i, glam::vec2(o.x, o.z), range.clone());
+            let picked = self.draw_list.pick_range(i, eye, range.clone());
             for tri in self.mesh.vertices[picked].as_chunks::<3>().0 {
                 let a = position(&tri[0]);
                 let b = position(&tri[1]) - a;

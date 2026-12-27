@@ -181,11 +181,11 @@ void main() {
         float width = pass == 3 && walk && multisampled ? max(length(dx),length(dy)) : 0.;
         detail = canopyDetail(width, opacity);
     }
-    if (walk && (pass == 3 || pass == 4 || pass == 8)) {
+    if ((walk || coverage != 1.) && (pass == 3 || pass == 4 || pass == 8)) {
         float sampleId = fract(interleavedNoise() + (pass == 8 ? 0. : sample_phase));
         lodSplit(coverage, sampleId);
-        float fade = smoothstep(76.,95.,distance(world.xz,eye.xz));
-        if (pass != 8) {
+        float fade = walk ? smoothstep(76.,95.,distance(world.xz,eye.xz)) : 0.;
+        if (walk && pass != 8) {
             // Walking is unconstrained. Fade through a scale figure or
             // foliage brushing the lens before the near plane clips it.
             // Leave sufficient room to inspect a small flower up close.

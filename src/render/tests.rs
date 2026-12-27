@@ -45,11 +45,7 @@ fn reflection_keeps_the_waterline_fixed_in_both_projections() {
 
 #[test]
 fn walking_shadows_track_light_and_remain_on_the_texel_lattice() {
-    let mut scene = Scene {
-        shadow_extent: 38.,
-        shadow_center: vec3(13.71, 0., -62.26),
-        ..Default::default()
-    };
+    let mut scene = Scene::default();
     let mut view = View {
         camera: Camera::walker(),
         still: false,
@@ -69,7 +65,15 @@ fn walking_shadows_track_light_and_remain_on_the_texel_lattice() {
             let mut last = Mat4::ZERO;
             for light in [Daylight::Morning, Daylight::Day, Daylight::Golden] {
                 view.daylight = light;
-                let setup = |v: &View| Lighting::new(&scene, v, v.camera.matrix(viewport()), size);
+                let setup = |v: &View| {
+                    Lighting::new(
+                        &scene,
+                        v,
+                        v.camera.matrix(viewport()),
+                        size,
+                        Eye::new(v.camera, viewport()),
+                    )
+                };
                 let lighting = setup(&view);
                 let matrix = lighting.light;
                 assert_ne!(last, matrix);
@@ -78,7 +82,7 @@ fn walking_shadows_track_light_and_remain_on_the_texel_lattice() {
                 view.camera.focus += Vec3::X * 0.1;
                 assert_eq!(matrix, setup(&view).light);
 
-                let sample = scene.shadow_center + Vec3::Y;
+                let sample = vec3(3.71, 1., -6.26);
                 let base = matrix.project_point3(sample);
                 let caster = matrix.project_point3(sample + lighting.sun * 2.);
                 assert!(caster.z < base.z);

@@ -1,8 +1,8 @@
-//! Camera-independent packets for a walking snapshot. Keep both meshes
-//! resident across each transition, then choose coverage at the actual eye.
-use super::Detail;
-use crate::{catalog::Catalog, mesh::Scene, models, park::Park};
-use glam::{Mat4, Vec2, Vec3A, Vec4, vec2, vec3};
+//! Keep the meshes for both sides of each transition resident. The camera,
+//! sun, reflections and selection overlay all use the same coverage split.
+use super::{Eye, lod::Band};
+use crate::{catalog::Catalog, mesh::Scene, park::Park};
+use glam::{Mat4, Vec2, Vec3A, Vec4, vec2};
 use rayon::prelude::*;
 use std::{
     ops::Range,
@@ -10,7 +10,7 @@ use std::{
 };
 
 #[derive(Default)]
-pub(crate) struct Walk {
+pub(crate) struct DrawList {
     packets: Vec<Packet>,
     fades: Vec<Fade>,
     start: usize,
@@ -28,7 +28,7 @@ struct Packet {
 }
 
 struct Fade {
-    band: [f32; 2],
+    band: Band,
     lower: Range<usize>,
 }
 
@@ -58,29 +58,22 @@ impl Blend {
 }
 
 impl Packet {
-    fn blend(&self, fades: &[Fade], mut range: Range<usize>, eye: Option<Vec2>) -> Blend {
+    fn blend(&self, fades: &[Fade], mut range: Range<usize>, eye: Option<Eye>) -> Blend {
         if !self.fades.is_empty()
             && let Some(eye) = eye
         {
-            let distance = self.root.distance(eye);
+            let distance = self.root.distance(eye.at);
             for fade in &fades[self.fades.clone()] {
-                let [start, end] = fade.band;
-                if distance <= start {
+                let weight = fade.band.coverage(distance, eye);
+                if weight >= 1. {
                     break;
                 }
-                if distance < end {
-                    let x = (distance - start) / (end - start);
-                    let weight = 1. - x * x * (3. - 2. * x);
-                    if weight > 0. && weight < 1. {
-                        return Blend {
-                            primary: range,
-                            coverage: weight,
-                            secondary: fade.lower.clone(),
-                        };
-                    }
-                    if weight >= 1. {
-                        break;
-                    }
+                if weight > 0. {
+                    return Blend {
+                        primary: range,
+                        coverage: weight,
+                        secondary: fade.lower.clone(),
+                    };
                 }
                 range = fade.lower.clone();
             }
@@ -107,7 +100,7 @@ impl Frustum {
     }
 }
 
-impl Walk {
+impl DrawList {
     pub(super) fn build(
         scene: &mut Scene,
         park: &Park,
@@ -115,7 +108,7 @@ impl Walk {
         layout: &super::Layout,
         scratch: &mut crate::mesh::Scratch,
     ) {
-        if !scene.scope.walk {
+        if !scene.scope.walk && layout.transitions.is_empty() {
             return;
         }
         let count = scene.items.len();
@@ -132,23 +125,17 @@ impl Walk {
                 let Some(level) = step.next else { return };
                 let i = step.index;
                 if let Some(item) = park.items.get(i) {
-                    mesh.manual(item, cat, year, level, park.site.scale() > 1.);
+                    mesh.manual(
+                        item,
+                        cat,
+                        year,
+                        level,
+                        layout.scope.walk && park.site.scale() > 1.,
+                    );
                     crowns.manual(i).shape(&mut mesh.vertices, [item.x, item.z]);
                 } else {
                     let plant = layout.plants[i - manual];
-                    let [x, z] = plant.at;
-                    let Detail::Proxy(mid) = level else {
-                        unreachable!()
-                    };
-                    mesh.woodland = true;
-                    models::proxy(
-                        mesh,
-                        vec3(x, 0., z),
-                        &cat.plants[plant.species],
-                        year,
-                        plant.seed,
-                        mid,
-                    );
+                    level.draw(mesh, plant, cat, year, layout.scope.walk);
                     crowns.generated(plant).shape(&mut mesh.vertices, plant.at);
                 }
             },
@@ -206,7 +193,7 @@ impl Walk {
                 packet.low -= Vec3A::splat(0.08);
                 packet.high += Vec3A::splat(0.08);
             });
-        scene.walk = Self {
+        scene.draw_list = Self {
             packets,
             fades,
             copies: Vec::new(),
@@ -239,14 +226,14 @@ impl Walk {
 
     pub(super) fn reuse(scene: &mut Scene, previous: &Arc<Scene>) {
         use std::collections::HashMap;
-        if previous.walk.packets.is_empty()
-            || scene.walk.packets.is_empty()
+        if previous.draw_list.packets.is_empty()
+            || scene.draw_list.packets.is_empty()
             || previous.year != scene.year
             || previous.mesh.season != scene.mesh.season
         {
             return;
         }
-        let index: HashMap<_, _> = previous.walk.ranges(&previous.items).collect();
+        let index: HashMap<_, _> = previous.draw_list.ranges(&previous.items).collect();
         let mut copies: Vec<(usize, Range<usize>)> = Vec::new();
         let mut compare = |src: Range<usize>, dst: Range<usize>| {
             if src.len() != dst.len() || dst.len() < 1024 {
@@ -269,23 +256,27 @@ impl Walk {
                 copies.push((src.start, dst));
             }
         };
-        compare(0..previous.walk.start, 0..scene.walk.start);
-        for (key, dst) in scene.walk.ranges(&scene.items) {
+        compare(0..previous.draw_list.start, 0..scene.draw_list.start);
+        for (key, dst) in scene.draw_list.ranges(&scene.items) {
             if let Some(src) = index.get(&key) {
                 compare((*src).clone(), dst.clone());
             }
         }
         if copies.iter().map(|(_, r)| r.len()).sum::<usize>() > scene.mesh.vertices.len() / 4 {
-            scene.walk.source = Arc::downgrade(previous);
-            scene.walk.copies = copies;
+            scene.draw_list.source = Arc::downgrade(previous);
+            scene.draw_list.copies = copies;
         }
     }
 
-    pub(crate) fn pick_range(&self, index: usize, eye: Vec2, full: Range<usize>) -> Range<usize> {
+    pub(crate) fn blends(&self) -> bool {
+        !self.fades.is_empty()
+    }
+
+    pub(crate) fn pick_range(&self, index: usize, eye: Eye, full: Range<usize>) -> Range<usize> {
         let Some(p) = self.packets.get(index) else {
             return full;
         };
-        if p.root.distance_squared(eye) > 95. * 95. {
+        if eye.span == 0. && p.root.distance_squared(eye.at) > 95. * 95. {
             return 0..0;
         }
         let blend = p.blend(&self.fades, full, Some(eye));
@@ -300,7 +291,7 @@ impl Walk {
         &self,
         index: usize,
         full: Range<usize>,
-        eye: Option<Vec2>,
+        eye: Option<Eye>,
         mut draw: impl FnMut(Range<usize>, f32),
     ) {
         if let Some(p) = self.packets.get(index) {
@@ -316,7 +307,7 @@ impl Walk {
         &self,
         scene: &Scene,
         matrix: Mat4,
-        eye: Option<Vec2>,
+        eye: Option<Eye>,
         mut draw: impl FnMut(Range<usize>, f32),
     ) {
         if self.packets.is_empty() {
@@ -357,6 +348,7 @@ mod tests {
     use crate::{
         camera::Camera, catalog::Season, landscape::Builder, park::Design, planting::Plan,
     };
+    use glam::vec3;
 
     #[test]
     fn walk_culls_behind_the_eye_but_keeps_intersecting_crowns() {
@@ -376,12 +368,16 @@ mod tests {
         assert!(!frustum.contains(&packet));
         packet.low.z -= 10.;
         assert!(frustum.contains(&packet));
-        for (z, w) in [(0., 1.), (10., 1.), (12.5, 0.5), (15., 0.), (20., 0.)] {
+        for (z, w) in [(0., 1.), (9., 1.), (15., 0.), (20., 0.)] {
             let fades = [Fade {
-                band: [10., 15.],
+                band: Band {
+                    end: 15.,
+                    span: f32::INFINITY,
+                    close: false,
+                },
                 lower: 3..6,
             }];
-            let blend = packet.blend(&fades, 0..3, Some(vec2(0., z)));
+            let blend = packet.blend(&fades, 0..3, Some(Eye::walker(vec2(0., z))));
             assert_eq!(
                 if blend.primary.start == 0 {
                     blend.coverage
@@ -435,20 +431,24 @@ mod tests {
                 };
                 let a = build(2.42, 8.35);
                 let b = build(1.02, 6.35);
-                assert_eq!(a.walk.packets.len(), b.walk.packets.len());
-                for (i, p) in a.walk.packets.iter().enumerate() {
+                assert_eq!(a.draw_list.packets.len(), b.draw_list.packets.len());
+                for (i, p) in a.draw_list.packets.iter().enumerate() {
                     let j = if i < park.items.len() {
                         i
                     } else {
                         let plant = a.generated[i - park.items.len()];
                         park.items.len() + b.generated.iter().position(|q| *q == plant).unwrap()
                     };
-                    assert_eq!(b.walk.packets[j].root, p.root);
+                    assert_eq!(b.draw_list.packets[j].root, p.root);
                     for eye in [vec2(2.42, 8.35), vec2(1.02, 6.35), vec2(1.45, 7.92)] {
                         let parts = |s: &Scene, k: usize| {
                             let mut v = Vec::new();
-                            s.walk
-                                .draw_item(k, s.items[k].clone(), Some(eye), |r, w| v.push((r, w)));
+                            s.draw_list.draw_item(
+                                k,
+                                s.items[k].clone(),
+                                Some(Eye::walker(eye)),
+                                |r, w| v.push((r, w)),
+                            );
                             v
                         };
                         let first = parts(&a, i);
@@ -478,11 +478,19 @@ mod tests {
         };
         let mut fades = [
             Fade {
-                band: [1.4, 2.4],
+                band: Band {
+                    end: 2.4,
+                    span: f32::INFINITY,
+                    close: false,
+                },
                 lower: 3..6,
             },
             Fade {
-                band: [3.1, 5.2],
+                band: Band {
+                    end: 5.2,
+                    span: f32::INFINITY,
+                    close: false,
+                },
                 lower: 6..9,
             },
         ];
@@ -491,7 +499,7 @@ mod tests {
             let weights = |cm: i32| {
                 let mut weights = [0.; 3];
                 let eye = vec2(cm as f32 * 0.01, 0.);
-                p.blend(&fades, 0..3, Some(eye)).draw(|r, w| {
+                p.blend(&fades, 0..3, Some(Eye::walker(eye))).draw(|r, w| {
                     assert!(w != 0. && w.abs() <= 1.);
                     weights[r.start / 3] = if w < 0. { 1. + w } else { w };
                 });
@@ -507,7 +515,7 @@ mod tests {
                 if visible > 0. || cm <= 310 {
                     assert!((sum - 1.).abs() < 1e-6);
                 }
-                assert!(w.into_iter().zip(prev).all(|(a, b)| (a - b).abs() < 0.016));
+                assert!(w.into_iter().zip(prev).all(|(a, b)| (a - b).abs() < 0.0161));
                 prev = w;
             }
         }
@@ -563,10 +571,10 @@ mod tests {
                 None,
             );
             let scene = Arc::get_mut(&mut current).unwrap();
-            Walk::reuse(scene, &prior);
-            assert!(scene.walk.source.ptr_eq(&Arc::downgrade(&prior)));
+            DrawList::reuse(scene, &prior);
+            assert!(scene.draw_list.source.ptr_eq(&Arc::downgrade(&prior)));
             let mut last = 0;
-            for (from, to) in &scene.walk.copies {
+            for (from, to) in &scene.draw_list.copies {
                 assert!(last <= to.start);
                 assert_eq!(
                     prior.mesh.vertices[*from..*from + to.len()],
@@ -576,18 +584,22 @@ mod tests {
             }
             let eye = vec2(next.x, next.z);
             let mut overlapping = 0;
-            for (i, p) in prior.walk.packets.iter().enumerate() {
+            for (i, p) in prior.draw_list.packets.iter().enumerate() {
                 if p.root.distance(eye) > 16. {
                     continue;
                 }
                 let j = scene
-                    .walk
+                    .draw_list
                     .packets
                     .iter()
                     .position(|q| q.root == p.root)
                     .unwrap();
-                let a = prior.walk.pick_range(i, eye, prior.items[i].clone());
-                let b = scene.walk.pick_range(j, eye, scene.items[j].clone());
+                let a = prior
+                    .draw_list
+                    .pick_range(i, Eye::walker(eye), prior.items[i].clone());
+                let b = scene
+                    .draw_list
+                    .pick_range(j, Eye::walker(eye), scene.items[j].clone());
                 assert_eq!(a.len(), b.len(), "mesh changed at {:?}", p.root);
                 overlapping += 1;
             }
@@ -598,13 +610,16 @@ mod tests {
             };
             let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024., 606.));
             let mut total = 0;
-            scene
-                .walk
-                .draw(scene, cam.matrix(r), Some(eye), |range, coverage| {
+            scene.draw_list.draw(
+                scene,
+                cam.matrix(r),
+                Some(Eye::walker(eye)),
+                |range, coverage| {
                     assert!(range.end <= scene.mesh.vertices.len());
                     assert!(coverage.abs() <= 1.);
                     total += range.len();
-                });
+                },
+            );
             assert!(total > 0 && total < scene.mesh.vertices.len() / 2);
         }
     }

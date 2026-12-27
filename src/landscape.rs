@@ -2,17 +2,17 @@
 //! hundreds of thousands of full procedural meshes or undo records.
 use crate::{
     camera::Camera,
-    catalog::{Catalog, Group},
+    catalog::Catalog,
     mesh::{Mesh, Scene},
     models,
     planting::{Plan, Plant, Site},
 };
-use glam::{Vec3, vec3};
+use glam::{Vec2, Vec3, vec3};
 use std::sync::Arc;
 
 mod builder;
+pub(crate) mod draw;
 mod lod;
-pub(crate) mod walk;
 pub use builder::Builder;
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -24,24 +24,61 @@ pub struct Scope {
     pub laptop: bool,
     pub people: Option<(Vec3, f32)>,
 }
+/// Continuous inputs used when drawing and picking. Snapshot selection uses
+/// a padded, quantized Scope so it can be reused between frames.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Eye {
+    pub at: Vec2,
+    pub span: f32,
+    pub zoom: f32,
+}
+impl Eye {
+    pub fn walker(at: Vec2) -> Self {
+        Self {
+            at,
+            span: 0.,
+            zoom: 1.,
+        }
+    }
+    pub fn new(cam: Camera, r: egui::Rect) -> Self {
+        let at = Vec2::new(cam.focus.x, cam.focus.z);
+        if cam.walk {
+            return Self::walker(at);
+        }
+        let h = cam.height(r);
+        let half = 0.5 * h * r.aspect_ratio().hypot(1. / cam.tilt.sin()) + 12. / cam.tilt.tan();
+        Self {
+            at,
+            span: half * 1.12 + 5.,
+            zoom: cam.zoom,
+        }
+    }
+}
 impl Scope {
+    fn step(radius: f32, near: bool) -> f32 {
+        if near {
+            2.
+        } else {
+            (radius / 15.).clamp(2., 40.)
+        }
+    }
+
     pub fn new(cam: Camera, r: egui::Rect, site: Site, count: usize) -> Self {
-        let near = cam.walk || cam.zoom >= 1.6;
+        // Request the close mesh before a scroll reaches its first
+        // non-zero weight, leaving time for a background rebuild.
+        let near = cam.walk || cam.zoom >= lod::CLOSE_ZOOM * 0.9;
         if count <= 180 && site.scale() == 1. && !near {
             return Self::default();
         }
         let radius = if cam.walk {
             100.
         } else {
-            let h = cam.height(r);
-            let span = 0.5 * h * r.aspect_ratio().hypot(1. / cam.tilt.sin()) + 12. / cam.tilt.tan();
-            (span * 1.12 + 5.).log2().ceil().exp2()
+            // Quarter-octaves bound the number of prospective distant stems
+            // in a dense overhead view as the visible area grows.
+            let span = Eye::new(cam, r).span;
+            ((span.log2() * 4.).ceil() * 0.25).exp2()
         };
-        let step = if near {
-            2.
-        } else {
-            (radius / 15.).clamp(2., 40.)
-        };
+        let step = Self::step(radius, near);
         let center = vec3(
             (cam.focus.x / step).round(),
             0.,
@@ -57,27 +94,30 @@ impl Scope {
         }
     }
 }
-// Reserve detail for each stratum so a bed of flowers cannot crowd out trees.
-#[derive(Default)]
-pub(crate) struct DetailBudget([usize; 3]);
-impl DetailBudget {
-    pub fn take(&mut self, group: Group, distance_sq: f32) -> bool {
-        let (index, limit, reach) = match group {
-            Group::Tree => (0, 4, 9.0_f32),
-            Group::Shrub => (1, 4, 6.0),
-            Group::Flower => (2, 6, 5.0),
-        };
-        if self.0[index] >= limit || distance_sq > reach * reach {
-            return false;
-        }
-        self.0[index] += 1;
-        true
-    }
-}
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Detail {
-    Full(bool),
-    Proxy(bool),
+    Close,
+    Full,
+    Middle,
+    Far,
+}
+
+impl Detail {
+    fn draw(self, mesh: &mut Mesh, plant: Plant, cat: &Catalog, year: f32, walk: bool) {
+        mesh.woodland = walk;
+        mesh.close = self == Self::Close;
+        match self {
+            Self::Close | Self::Full => mesh.generated(plant, cat, year),
+            Self::Middle | Self::Far => models::proxy(
+                mesh,
+                vec3(plant.at[0], 0., plant.at[1]),
+                &cat.plants[plant.species],
+                year,
+                plant.seed,
+                self == Self::Middle,
+            ),
+        }
+    }
 }
 
 /// Age and season change appearance but not the visible set or the order used
@@ -106,18 +146,9 @@ impl Layout {
         let mut transitions = Vec::new();
         let manual = lod::manual(park, cat, scope, &mut transitions);
         let patches = lod::Patch::new(park, plan, scope);
-        let detailed = if scope.radius <= 64. {
-            if scope.laptop { 20 } else { 165 }
-        } else {
-            0
-        };
-        let medium = if scope.walk || scope.radius <= 128. {
-            if scope.laptop { 460 } else { 1200 }
-        } else {
-            0
-        };
-        // Distance ordering only distributes the foreground jobs on walks.
-        // Which plants are visible and their blend weights are independent.
+        let medium: usize = if scope.laptop { 460 } else { 1200 };
+        // Distance ordering only distributes the foreground jobs. Neither
+        // the set of plants nor the blend weights depend on this rank.
         let k = medium.min(visible.len());
         if k > 0 {
             if k < visible.len() {
@@ -125,48 +156,17 @@ impl Layout {
             }
             visible[..k].sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         }
-        // Keep sparse trees and shrubs in mixed landscapes even when a meadow
-        // or a high density grove has hundreds of thousands of individuals.
-        let fractions = if scope.walk {
-            vec![]
-        } else {
-            let mut totals = vec![0usize; plan.counts.len()];
-            for (_, plant) in &visible {
-                totals[plant.patch] += 1;
-            }
-            let share = if scope.laptop { 7000 } else { 20000 };
-            let min_share = share / totals.len().max(1);
-            let retain = (share as f32 / visible.len().max(1) as f32).min(1.);
-            totals
-                .iter()
-                .map(|n| (min_share as f32 / (*n).max(1) as f32 + retain).min(1.))
-                .collect()
-        };
-        let mut budget = DetailBudget::default();
         let mut plants = Vec::with_capacity(visible.len().min(42_000));
         let mut details = Vec::with_capacity(plants.capacity());
         let mut sampled = false;
-        for (index, (d, plant)) in visible.into_iter().enumerate() {
-            let detail = if scope.walk {
-                let Some(level) = patches[plant.patch].plant(
-                    plant,
-                    manual.len() + plants.len(),
-                    d.sqrt(),
-                    &mut transitions,
-                ) else {
-                    sampled = true;
-                    continue;
-                };
-                level
-            } else if (!scope.laptop && scope.radius == 0.) || index < detailed {
-                Detail::Full(
-                    scope.near && !scope.laptop && budget.take(cat.plants[plant.species].group, d),
-                )
-            } else if index < medium {
-                Detail::Proxy(true)
-            } else if plant.seed as f32 / u32::MAX as f32 <= fractions[plant.patch] {
-                Detail::Proxy(false)
-            } else {
+        for (d, plant) in visible {
+            let Some(detail) = patches[plant.patch].plant(
+                plant,
+                cat.plants[plant.species].group,
+                manual.len() + plants.len(),
+                d.sqrt(),
+                &mut transitions,
+            ) else {
                 sampled = true;
                 continue;
             };
@@ -196,55 +196,14 @@ impl Layout {
         scratch: &mut crate::mesh::Scratch,
     ) {
         let scope = self.scope;
-        if scene.site.scale() > 1. || scope.walk {
-            scene.shadow_extent = if scope.walk {
-                38.
-            } else {
-                scope
-                    .radius
-                    .min(scene.site.x().hypot(scene.site.z()) + scope.center.length() + 8.)
-                    .max(19.)
-            };
-            scene.shadow_center = scope.center;
-        }
         scene.sampled = self.sampled;
         // Share the immutable picking list across all ages of this layout.
         scene.generated = self.plants.clone();
         scene.grass = self.grass.clone();
         let crowns = scene.crowns.clone();
-        // Mature trees retain more annual wood. Gradually switch the outer
-        // part of the foreground to the middle detail level on large sites.
-        // Keep close studies, picking indices and the underlying stand intact.
-        let detailed = (165. / (1. + (year - 10.).max(0.) * 0.12)) as usize;
         let draw = |mesh: &mut Mesh, i: usize, &plant: &Plant| {
             let start = mesh.vertices.len();
-            let detail = match self.details[i] {
-                Detail::Full(false)
-                    if !scope.walk
-                        && scope.radius > 0.
-                        && i >= detailed
-                        && cat.plants[plant.species].group == Group::Tree =>
-                {
-                    Detail::Proxy(true)
-                }
-                level => level,
-            };
-            mesh.woodland = scope.walk;
-            match detail {
-                Detail::Full(close) => {
-                    mesh.close = close;
-                    mesh.generated(plant, cat, year);
-                    mesh.close = false;
-                }
-                Detail::Proxy(mid) => models::proxy(
-                    mesh,
-                    vec3(plant.at[0], 0., plant.at[1]),
-                    &cat.plants[plant.species],
-                    year,
-                    plant.seed,
-                    mid,
-                ),
-            }
+            self.details[i].draw(mesh, plant, cat, year, scope.walk);
             crowns
                 .generated(plant)
                 .shape(&mut mesh.vertices[start..], plant.at);

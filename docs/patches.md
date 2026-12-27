@@ -79,5 +79,5 @@ The editor supports rectangular sites from 24 × 18 m to 100 ha, up to 1,000 m p
 
 - `src/planting.rs` validates shapes, distributes plants, resolves overlap and produces CSV files.
 - `src/gui/planner.rs` handles boundary drawing, transformation and history. `src/gui/planner/panel.rs` contains template controls.
-- `src/landscape.rs` chooses which patch plants to draw in detail. `src/models/distance.rs` supplies intermediate geometry.
+- `src/landscape/lod.rs` uses patch density and each plant's seed to decide where its branches change detail. Drawing and picking in `src/landscape/draw.rs` share the same transition weights. `src/models/distance.rs` supplies the simpler shapes.
 - [reserva-central.json](../data/reserva-central.json) is a normal saved design. Its gallery card reads this file when available. Use **Ctrl+O** to open a separate copy.

@@ -190,12 +190,7 @@ impl Gui {
         cursor: Option<Pos2>,
     ) -> Option<(Vec3, &Species)> {
         if let Some(pos) = cursor
-            && let Some(i) = self.scene.pick(
-                &self.park,
-                &self.catalog,
-                camera.pick_tolerance(r),
-                camera.ray(r, pos),
-            )
+            && let Some(i) = self.scene.pick(&self.park, &self.catalog, camera, r, pos)
         {
             if let Some(item) = self.park.items.get(i) {
                 if let Some(s) = self.catalog.get(&item.id) {

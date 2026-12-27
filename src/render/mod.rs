@@ -4,10 +4,10 @@ mod shaders;
 #[cfg(test)]
 mod tests;
 
-use crate::camera::Camera;
 use crate::mesh::{Mesh, Scene};
+use crate::{camera::Camera, landscape::Eye};
 use eframe::glow::{self as gl, HasContext};
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Mat4, Vec3};
 use std::sync::{Arc, Mutex, Weak};
 
 fn shadow_resolution(laptop: bool) -> i32 {
@@ -47,7 +47,7 @@ struct Device {
     blockers: gl::Sampler,
     shadow_size: i32,
     shadow_light: Mat4,
-    shadow_eye: Option<Vec2>,
+    shadow_eye: Option<Eye>,
     mirror_view: Option<(Mat4, i32, i32)>,
     window_samples: i32,
     report_view: bool,
@@ -73,28 +73,28 @@ struct Lighting {
 }
 
 impl Lighting {
-    fn new(scene: &Scene, view: &View, vp: Mat4, shadow_size: i32) -> Self {
-        let a = scene.shadow_extent;
+    fn new(scene: &Scene, view: &View, vp: Mat4, shadow_size: i32, pose: Eye) -> Self {
         let sun = view.daylight.sun(scene.mesh.season);
-        // Never translate the shadow map by the entire distance between
-        // streamed scenes. Small gardens fit on the central map for the
-        // whole walk. Elsewhere follow the actual eye in sun texel steps.
-        let center = if !view.camera.walk {
-            scene.shadow_center
-        } else if scene.site.width.hypot(scene.site.depth) <= 64. {
-            Vec3::ZERO
+        let half = scene.site.x().hypot(scene.site.z());
+        // Fit the sun map to the live view, independently of the size and
+        // centre of the streamed snapshot. A small park can stay on a
+        // fixed map for the whole visit.
+        let origin = view.camera.focus.with_y(0.);
+        let (a, center) = if view.camera.walk {
+            (38., if half <= 32. { Vec3::ZERO } else { origin })
+        } else if half <= 32. {
+            (half + 4., Vec3::ZERO)
         } else {
-            view.camera.focus.with_y(0.)
-        } + Vec3::Y * (a * 0.19).min(5.);
+            let extent = pose.span.clamp(19., half + 8.);
+            (extent, origin.clamp_length_max(half + 8. - extent))
+        };
+        let center = center + Vec3::Y * (a * 0.19).min(5.);
         let mut light = glam::camera::rh::proj::opengl::orthographic(-a, a, -a, a, 1., a * 3.4)
             * glam::camera::rh::view::look_at_mat4(sun * (a * 1.68), Vec3::ZERO, Vec3::Y)
             * Mat4::from_translation(-center);
-        if view.camera.walk {
-            // Keep the sun's texel lattice stable when the walk origin shifts.
-            let step = 2. / shadow_size as f32;
-            light.w_axis.x = (light.w_axis.x / step).round() * step;
-            light.w_axis.y = (light.w_axis.y / step).round() * step;
-        }
+        let step = 2. / shadow_size as f32;
+        light.w_axis.x = (light.w_axis.x / step).round() * step;
+        light.w_axis.y = (light.w_axis.y / step).round() * step;
         Self {
             light,
             inverse_vp: vp.inverse(),
@@ -365,7 +365,8 @@ impl Device {
                     );
                 }
             };
-            let partial = !scene.walk.copies.is_empty() && self.scene.ptr_eq(&scene.walk.source);
+            let partial =
+                !scene.draw_list.copies.is_empty() && self.scene.ptr_eq(&scene.draw_list.source);
             if scene.scope.laptop && !partial {
                 // Laptop streams full rebuilds into a single buffer. Keep the
                 // spare only while a walk can copy unchanged chunks from it.
@@ -395,7 +396,7 @@ impl Device {
             if self.capacity[0] < vertices.len()
                 || self.capacity[0] > vertices.len() + 4 * 1024 * 1024
             {
-                self.capacity[0] = vertices.len() + (vertices.len() / 4).min(512 * 1024);
+                self.capacity[0] = vertices.len() + (vertices.len() / 3).min(768 * 1024);
                 gl.buffer_data_size(gl::ARRAY_BUFFER, offset(self.capacity[0]), gl::DYNAMIC_DRAW);
             }
             if partial {
@@ -403,13 +404,13 @@ impl Device {
                 // verified identical bytes, even after a change of LOD.
                 gl.bind_buffer(gl::COPY_READ_BUFFER, Some(self.previous.1));
                 let mut start = 0;
-                for (_, dst) in &scene.walk.copies {
+                for (_, dst) in &scene.draw_list.copies {
                     stream(start..dst.start);
                     start = dst.end;
                 }
                 stream(start..vertices.len());
                 // Finish host writes before queuing any device reads.
-                for (src, dst) in &scene.walk.copies {
+                for (src, dst) in &scene.draw_list.copies {
                     gl.copy_buffer_sub_data(
                         gl::COPY_READ_BUFFER,
                         gl::ARRAY_BUFFER,
@@ -433,14 +434,14 @@ impl Device {
         gl: &gl::Context,
         scene: &Scene,
         matrix: Mat4,
-        eye: Option<Vec2>,
+        eye: Option<Eye>,
     ) -> usize {
         unsafe {
             let coverage = gl.get_uniform_location(self.program, "coverage");
             let mut last = 1.;
             gl.uniform_1_f32(coverage.as_ref(), last);
             let mut count = 0;
-            scene.walk.draw(scene, matrix, eye, |range, alpha| {
+            scene.draw_list.draw(scene, matrix, eye, |range, alpha| {
                 if alpha != last {
                     gl.uniform_1_f32(coverage.as_ref(), alpha);
                     last = alpha;
@@ -452,7 +453,7 @@ impl Device {
         }
     }
 
-    unsafe fn shadows(&mut self, gl: &gl::Context, scene: &Scene, light: Mat4, eye: Option<Vec2>) {
+    unsafe fn shadows(&mut self, gl: &gl::Context, scene: &Scene, light: Mat4, eye: Option<Eye>) {
         unsafe {
             let laptop = scene.scope.laptop;
             let size = shadow_resolution(laptop).min(self.post.limit);
@@ -552,20 +553,19 @@ impl Device {
             if changed {
                 self.upload(gl, scene);
             }
+            let pose = Eye::new(view.camera, info.viewport);
             let lighting = Lighting::new(
                 scene,
                 view,
                 projection,
                 shadow_resolution(laptop).min(self.post.limit),
+                pose,
             );
             lighting.bind(gl, self.program);
             let loc = |s| gl.get_uniform_location(self.program, s);
             gl.uniform_1_i32(loc("blockers").as_ref(), 1);
             gl.uniform_1_i32(loc("mirror_tex").as_ref(), 2);
-            let eye = view
-                .camera
-                .walk
-                .then_some(Vec2::new(lighting.eye.x, lighting.eye.z));
+            let eye = (view.camera.walk || scene.draw_list.blends()).then_some(pose);
             if changed || self.shadow_light != lighting.light || self.shadow_eye != eye {
                 self.shadows(gl, scene, lighting.light, eye);
             }
@@ -673,7 +673,7 @@ impl Device {
                 gl.uniform_1_i32(pass.as_ref(), 4);
                 let coverage = loc("coverage");
                 scene
-                    .walk
+                    .draw_list
                     .draw_item(index, range.clone(), eye, |range, alpha| {
                         gl.uniform_1_f32(coverage.as_ref(), alpha);
                         gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);

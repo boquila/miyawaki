@@ -105,6 +105,8 @@ Click the park name, choose **Ground cover** and click **Apply changes**. **Mead
 
 In the same dialog, find **Graphics**. **Auto** starts with full detail and switches to **Laptop** for the session if motion stays slow. Choose **Laptop** directly to reduce geometry, shadow resolution and the frequency of growth updates. **Detail** keeps the highest park quality. In Walk, look for light through foliage, shadows at the bases of plants, moving grass and reflected trees. Laptop uses simpler water and skips the extra grass and screen effects. The graphics preference stays on this computer. See [measurements and limitations](performance.md).
 
+In Walk, branches and leaves come into view gradually as you approach. Turning in place keeps each tree at the same detail level. Foliage and scale figures fade when they brush the lens. In God view, the amount of ground on screen and the distance from the center of the view determine which branches you see.
+
 All modes keep the planting list, growth curves and positions unchanged. A distant plant can have a simpler crown or be part of a sampled patch. Open **Specimen study** for identification. Clean PNG exports use Detail and can take longer. The [performance notes](performance.md) explain the measurements and how to repeat them.
 
 ## Plan a large site
