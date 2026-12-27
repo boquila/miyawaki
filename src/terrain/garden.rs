@@ -263,13 +263,41 @@ impl Layout {
         result
     }
 
-    /// Return the contiguous range of opaque path quads in paint order.
+    /// Return the contiguous range of opaque ground quads in paint order.
     pub(super) fn draw(&self, m: &mut Mesh, site: Site, gravel: [u8; 3]) -> std::ops::Range<usize> {
-        let bounds = vec2(site.x(), site.z());
-        for shape in self.0.iter().filter(|s| s.kind == Kind::Water) {
-            shape.pond(m, bounds);
+        self.draw_surfaces(
+            m,
+            vec2(site.x(), site.z()),
+            gravel,
+            cfg!(target_os = "macos"),
+        )
+    }
+
+    fn draw_surfaces(
+        &self,
+        m: &mut Mesh,
+        bounds: Vec2,
+        gravel: [u8; 3],
+        order_water: bool,
+    ) -> std::ops::Range<usize> {
+        let mut start = m.vertices.len();
+        let ponds = self.0.iter().filter(|s| s.kind == Kind::Water);
+        for pond in ponds.clone() {
+            pond.water(m, bounds);
+            if !order_water {
+                pond.bank(m, bounds);
+            }
         }
-        let start = m.vertices.len();
+        if order_water {
+            // Apple software GL can lose the 6 mm depth gap to the floor
+            // across a long scan. Paint water over soil, then every bank
+            // above every fill, even where two ponds overlap.
+            for pond in ponds {
+                pond.bank(m, bounds);
+            }
+        } else {
+            start = m.vertices.len();
+        }
         // Match material() and the editor's topmost pick. Within a level,
         // lay every kerb before any paving so a branch opens a gap in both
         // kerbs at a junction. Later tiles win ties in saved design order.
@@ -438,7 +466,7 @@ impl Shape {
 
     // Fill each horizontal band between adjacent vertex heights in pairs.
     // A concave pond may have several disjoint spans at the same height.
-    fn pond(&self, m: &mut Mesh, bounds: Vec2) {
+    fn water(&self, m: &mut Mesh, bounds: Vec2) {
         let level = Kind::Water.height();
         let mut points = self.points.clone();
         // The two signs of zero share a row. Sort all its cuts left to right.
@@ -490,6 +518,10 @@ impl Shape {
             }
             bottom = top;
         }
+    }
+
+    fn bank(&self, m: &mut Mesh, bounds: Vec2) {
+        let level = Kind::Water.height();
         let clockwise = (0..self.segments())
             .map(|i| {
                 let (a, b) = self.ends(i);
@@ -683,6 +715,40 @@ mod tests {
         assert!(xs.contains(&b.x));
         assert_eq!(xs.len(), 8);
         assert_eq!(xs, edge(&upper));
+    }
+
+    #[test]
+    fn ordered_ponds_keep_both_banks_above_the_water_and_below_the_bridge() {
+        let pond = |x: f32| Surface {
+            kind: Kind::Water,
+            points: planting::rectangle([x - 3., -4.], [x + 3., 4.]),
+            width: 1.,
+            closed: true,
+            smooth: false,
+        };
+        let layout = Layout::new(&[pond(-1.), path(), pond(1.)]);
+        let render = |ordered| {
+            let mut mesh = Mesh::default();
+            mesh.vertices.resize(6, [0.; 4]);
+            let range = layout.draw_surfaces(&mut mesh, Vec2::splat(10.), [0; 3], ordered);
+            (mesh.vertices, range)
+        };
+        let (normal, paths) = render(false);
+        let (ordered, all) = render(true);
+        assert_eq!(all, 6..normal.len());
+        assert_eq!(paths.end, all.end);
+        assert_eq!(normal[paths.clone()], ordered[paths.clone()]);
+        assert!(
+            ordered[paths.clone()]
+                .iter()
+                .all(|v| v[1] == Kind::Timber.height())
+        );
+        let water = &ordered[all.start..paths.start];
+        let banks = 2 * 4 * 2 * 6;
+        assert!(water.len() > banks);
+        let (fill, shore) = water.split_at(water.len() - banks);
+        assert!(fill.iter().all(|v| v[1] == Kind::Water.height()));
+        assert!(shore.iter().all(|v| v[1] == Kind::Water.height() + 0.001));
     }
 
     #[test]

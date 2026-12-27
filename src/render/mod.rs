@@ -809,21 +809,20 @@ impl Device {
                 } else {
                     (0, 0)
                 };
-            let mut paving = false;
+            let mut paint_order = false;
             let ground = floor
                 + scene
                     .draw_list
                     .draw_ground(scene, projection, start, |range, ordered| {
-                        // Paths are flat, viewed from above and ordered over
-                        // soil and water. Let paint order resolve coplanar
-                        // junctions, while writing real depth for later draws.
-                        if paving != ordered {
-                            paving = ordered;
-                            gl.depth_func(if paving { gl::ALWAYS } else { gl::LESS });
+                        // Paint flat paths (and Mac ponds) over the floor.
+                        // Their true depth still occludes later objects.
+                        if paint_order != ordered {
+                            paint_order = ordered;
+                            gl.depth_func(if paint_order { gl::ALWAYS } else { gl::LESS });
                         }
                         gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
                     });
-            if paving {
+            if paint_order {
                 gl.depth_func(gl::LESS);
             }
             gl.uniform_1_i32(pass.as_ref(), 3);
