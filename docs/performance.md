@@ -18,6 +18,24 @@ Two pictures taken a step apart include ordinary camera motion. To isolate chang
 
 These tests isolate the effect of replacing a scene. During movement you can still see a crown acquire branches, particularly at low resolution. Rapid movement can outrun the background worker. The [landscape tests](https://github.com/boquila/miyawaki/tree/main/src/landscape) cover adjacent snapshots, reverse travel, crowded placements, asynchronous reuse and continuous blend weights.
 
+### Keeping up with movement
+
+The worker starts a replacement after 2.25 m of travel. Both sides of a transition remain available for 3 m from the centre of the current scene. To see whether that leaves enough time, a local test build measured the distance from the walker to the centre of the scene **actually on screen** after each update.
+
+At 2560 × 1278 on the Arrayanes boardwalk, six runs covered 5,110 measured frames and 104 scenery changes. The largest distance was **2.33 m**, leaving about 67 cm of the margin. The test used both presets, camera steps for walking at 2.6 m/s and running at 5 m/s at a target of 60 Hz, plus running at a target of 144 Hz. It kept the normal background worker, paced callbacks in a hidden window and skipped the forced GL wait. The target rates controlled the simulated movement and cannot establish a display frame rate.
+
+On the same PC, five runs of the [CPU benchmark](#repeat-the-cpu-benchmark) measured the time to prepare a new year at a fixed camera. The table gives the median of each run's median and p95 in Detail. Geometry includes the levels needed on both sides of a transition.
+
+| View | Resident vertices | CPU median, ms | CPU p95, ms |
+|---|---:|---:|---:|
+| Native walk | 2,277,096 | 5.29 | 9.80 |
+| Tineo walk | 2,232,219 | 5.36 | 5.78 |
+| Quisco walk | 1,467,156 | 3.80 | 4.26 |
+| Chañar walk | 1,028,832 | 3.32 | 5.50 |
+| Arrayanes boardwalk | 780,960 | 2.41 | 2.74 |
+| Lagoon walk | 450,663 | 1.26 | 1.44 |
+| Dense site overhead | 1,121,790 | 1.56 | 1.80 |
+
 ### Drawing cost on a shared PC
 
 Before and after here both include the updated lighting and Chilean plant library. Windows, Ryzen 9 9950X3D, GeForce RTX 5080, driver 610.88. Each row used eight paired runs with other applications open, reversing build order on alternate runs. These are **median / p95 milliseconds** for a synchronized park draw. The table uses the median of each per-run statistic. Camera draws reuse the scenery. Updates upload a new section of the 48 m boardwalk or a new age of the same park. Geometry construction, interface work and presentation fall outside this timer.
