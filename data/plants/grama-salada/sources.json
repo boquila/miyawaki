@@ -3,7 +3,8 @@
     "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=98",
     "flora": "https://revistas.udec.cl/index.php/gayana_botanica/article/download/4463/4332/9268#page=4",
     "grove": "https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38",
-    "calendar": "https://fileserver-az.core.ac.uk/download/322637423.pdf#page=132"
+    "specimen": "https://herbariodigital.cl/182247/",
+    "calendar": "https://revistas.unne.edu.ar/index.php/eco/article/download/8254/7837/25255#page=8"
   },
   "evidence": [
     {
@@ -31,7 +32,13 @@
       "notes": "Representative habitat. Check local site conditions. Chilean catalogue region codes include AYP, TAR, ANT, ATA, COQ, VAL, RME, MAU, NUB, BIO, ARA, LRI, LLA."
     },
     {
-      "fields": ["signature", "form", "leaf_shape", "phyllotaxis"],
+      "fields": ["signature"],
+      "basis": "inferred",
+      "source": "specimen",
+      "notes": "E. Perry's Río Loa specimen from Calama, CONC-4375, shows the short, dense panicles. The sheet and the catalogue give different collection months."
+    },
+    {
+      "fields": ["form", "leaf_shape", "phyllotaxis"],
       "basis": "inferred",
       "source": "flora",
       "notes": "A perennial rhizomatous salt grass. The blades are stiff, narrow and arranged in two ranks. Each clump represents several shoots."
@@ -46,7 +53,7 @@
       "fields": ["bloom"],
       "basis": "inferred",
       "source": "calendar",
-      "notes": "Use December–February for a summer panicle. The regional guide supplies a proxy for timing, which varies by latitude and elevation."
+      "notes": "Faggi and Collantes (1978, p. 208) observed flowering in early December in Argentina's Salado grasslands. Summer is a proxy for the display in Chile. Timing can vary with latitude and elevation."
     },
     {
       "fields": ["growth.leaf_length_cm"],

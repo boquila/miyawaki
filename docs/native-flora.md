@@ -12,6 +12,8 @@ These groups help browse the library. Individual sites within a group can differ
 
 Use **Northern river terrace** for a valley with a water table. The [Tarapacá biodiversity strategy](https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38) describes a canopy of chañar and algarrobo blanco, with brea in the shrub layer and grama salada at ground level. Much of the original woodland has been converted to agriculture. Treat the mix as a reconstruction and put willows at the wetter edge. Compare this with the sparser **Pampa del Tamarugal** mix. The [FAO tamarugo study](https://www.fao.org/4/ad315s/AD315S03.htm) provides an age-specific height in a dry landscape with groundwater. The park does not calculate groundwater depth or salinity.
 
+In summer, look for the pink heads of brea above the grass. The [Río Lluta wetland guide](https://ced.cl/wp-content/uploads/2023/11/compressed_350540597.pdf#page=74) reports abundant bloom from December to March. Compare the narrow panicles of grama salada with [E. Perry's 1944 collection from Calama](https://herbariodigital.cl/182247/). The specimen label and the online record disagree on the month. The model uses [early December flowering in Argentina's Salado grasslands](https://revistas.unne.edu.ar/index.php/eco/article/download/8254/7837/25255#page=8) as a seasonal estimate for this species.
+
 | Plant and evidence | Scientific name | Representative site and source |
 |---|---|---|
 | [Chañar](../data/plants/chanar/sources.json) | *Geoffroea decorticans* | [Northern alluvial terraces and dry valleys with groundwater](https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38) |
@@ -59,6 +61,8 @@ The [central Chilean woodland guide](esclerofilo.md) gives local starting palett
 ## Temperate rain forest
 
 Use **Valdivian canopy** to compare crown layers. Try tepa, olivillo and laurel separately in **Study** at year eleven. Their height references come from [one restoration planting on Isla del Rey](https://ceachile.org/revista/cdn/GA_18_Munoz.pdf#page=8). The three mañíos illustrate different conifers. In this catalog flowers are omitted for cone-bearing trees. Meli has a tapered crown too, but belongs to the myrtle family.
+
+Switch latué from winter to summer in **Study**. Its hanging violet flowers follow the [late winter and early spring account for Osorno and Valdivia](https://laderasur.com/articulo/latue-la-planta-sagrada-y-letal-de-los-bosques-del-sur-de-chile/). The yellow berries reflect a field note by Landrum and Bricker near Los Muermos on 18 January 1988, preserved as [Arizona State University Vascular Plant Herbarium specimen ASU0049201](https://api.gbif.org/v1/occurrence/2270554473) via GBIF under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The season shown is an inference from this observation.
 
 | Plant and evidence | Scientific name | Representative site and source |
 |---|---|---|

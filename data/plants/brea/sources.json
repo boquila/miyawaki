@@ -3,7 +3,7 @@
     "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=236",
     "flora": "https://www.fotonaturaleza.cl/catalogo.php?Especie=1993&action=mostrarCatalogo",
     "grove": "https://metadatos.mma.gob.cl/sinia/articles-48829_estrategia_Conservacion_Biodiversidad_R_Tarapaca.pdf#page=38",
-    "calendar": "https://www.chilebosque.cl/shrb/tessaria_absinthioides.html",
+    "calendar": "https://ced.cl/wp-content/uploads/2023/11/compressed_350540597.pdf#page=74",
     "manual": "https://fundacionphilippi.cl/wp-content/uploads/2022/06/Manual-de-las-Malezas-que-Crecen-en-Chile.pdf#page=128",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
   },
@@ -54,7 +54,7 @@
       "fields": ["bloom"],
       "basis": "inferred",
       "source": "calendar",
-      "notes": "The main display from December through March is represented by summer."
+      "notes": "The Río Lluta wetland guide describes abundant flowers from December to March. The model shows this display in summer."
     },
     {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],

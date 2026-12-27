@@ -2,7 +2,8 @@
   "references": {
     "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=463",
     "flora": "https://flora-arborea-chile.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?cat=TAB_DESCRIPTION&id=122324",
-    "calendar": "https://www.chilebosque.cl/shrb/lpubi.html",
+    "calendar": "https://laderasur.com/articulo/latue-la-planta-sagrada-y-letal-de-los-bosques-del-sur-de-chile/",
+    "fruit_record": "https://api.gbif.org/v1/occurrence/2270554473",
     "rasgos": "https://github.com/dylancraven/Rasgos-CL/blob/a097417af7098b6a7568a4114d398e255687e772/Data/RasgosCL_aggregatedspp.csv"
   },
   "evidence": [
@@ -15,8 +16,8 @@
     {
       "fields": ["fruit.seasons"],
       "basis": "inferred",
-      "source": "calendar",
-      "notes": "Fruit visible by summer."
+      "source": "fruit_record",
+      "notes": "Landrum and Bricker observed fruit turning yellow near Los Muermos on 18 January 1988. Arizona State University Vascular Plant Herbarium, ASU0049201, via GBIF (CC BY 4.0). Summer represents that observation."
     },
     {
       "fields": ["scientific"],
@@ -52,7 +53,7 @@
       "fields": ["bloom"],
       "basis": "inferred",
       "source": "calendar",
-      "notes": "Late winter to early spring in the ChileBosque observations."
+      "notes": "Ladera Sur describes flowering from late winter into early spring around Osorno and Valdivia."
     },
     {
       "fields": ["growth.leaf_length_cm", "growth.leaf_width_cm"],

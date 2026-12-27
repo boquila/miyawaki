@@ -3,7 +3,7 @@
     "chile": "https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf#page=6",
     "flora": "https://www.corma.cl/wp-content/uploads/2022/04/Guia-de-Campo-Helechos-de-Chile-Continental-Insular.pdf#page=88",
     "fronds": "https://www.corma.cl/wp-content/uploads/2022/04/Guia-de-Campo-Helechos-de-Chile-Continental-Insular.pdf#page=13",
-    "mma": "https://simbio.mma.gob.cl/Especies/Details/5985"
+    "herbarium": "https://www.herbariodigital.cl/catalog/details/4650/"
   },
   "evidence": [
     {
@@ -27,8 +27,8 @@
     {
       "fields": ["name", "group"],
       "basis": "inferred",
-      "source": "flora",
-      "notes": "Filed with the low vegetation layer. This fern reproduces by spores. The field guide gives the vernacular names."
+      "source": "herbarium",
+      "notes": "The Universidad de Concepción lists ampe and palmilla among the local names. The library places this fern in the low vegetation layer."
     },
     {
       "fields": ["habitat"],
