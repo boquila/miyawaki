@@ -28,6 +28,14 @@ A Windows release build took the same 48 m walk through Arrayanes four times per
 
 Each figure is the median of the four per-run statistics. The draw columns time the synchronized park pass. They exclude geometry preparation, menus and presentation. The GPU column measures work between OpenGL timer queries. Reducing the resolution helps pixel processing more than it helps geometry transfers. This was the same Ryzen 9 9950X3D and RTX 5080 desktop throughout. A low preset on this machine cannot establish a laptop frame rate.
 
+### Reducing the cost of a walk
+
+Two later changes target Low and Minimum. First, a smaller shader draws stationary vegetation when wind, shadows, multisampling and HDR are off. It keeps the same light, leaf cutouts and fades. The driver compiles it on first use and falls back to the general shader on a compile or link error. Second, [small groups of triangles](nanite.md#culling-parts-of-a-tree) let the renderer skip branches outside the view even when the tree itself is visible.
+
+Four alternating pairs on Windows repeated the Arrayanes route above in Minimum. Mean submitted vertices per frame fell from 204,757 to 161,475. On frames that reused scenery the median GPU time fell from 0.101 to 0.083 ms. The median synchronized draw rose from 0.381 to 0.392 ms. The CPU does extra work to submit fewer triangles. At two window sizes, all 32 matching frames across eight parks and both presets had identical RGB pixels.
+
+An independent test used Mesa llvmpipe in Ubuntu 24.04 under WSL with four software rendering threads, two scene workers and a 980 × 488 park view. Eight runs per version compared the same route in Minimum, rotating all three builds through the running order. On frames that reused scenery, the median synchronized draw took 11.72 ms before these changes, 10.29 ms with the smaller shader and 10.16 ms with both changes. Eight matching frames across four gardens and both presets were identical. The Windows and Linux comparisons each use an earlier build on the same platform as the reference. Software rendering on a desktop exercises a slow graphics path. It leaves out the power limits and memory bandwidth of a real laptop.
+
 ## Walking and zoom transitions
 
 [What Nanite teaches us about foliage](nanite.md) explains the difference between a late scenery update and a crown that changes shape when simplified.
@@ -124,6 +132,8 @@ One fast scroll over a nearby patch exposed a sudden change on a busy machine. A
 The camera and pointer still move immediately. During a late upload the renderer limits the position and scale **used to blend models** to the area already in memory. When more detail arrives it starts in the overlap and catches up over several draws. The same choice drives plant selection, reflections and shadows. For wide scrolling views the outer ring of coarse crowns also extends 9% farther to cover the corners when zooming out.
 
 In five runs per version, one worker followed the 0.55× to 9× route in Detail at a 60 Hz movement target. A control build with the same wider ring and no delay compensation changed up to 156,009 pixels on a handoff. The updated build changed at most two across 123 handoffs. Each pair holds the camera and blend position fixed, at the same 15/255 threshold as above. The test isolates continuity across a scenery replacement. The camera can still outrun an entire neighbourhood, and neither the number of handoffs nor the largest delay is guaranteed.
+
+A further 120 runs on the 600,000-plant site repeated the three pointer routes at both speeds, with all five presets, one or six workers and 60 or 144 Hz movement targets. They covered 34,800 measured frames and 3,772 scenery replacements. The worst pair changed 12 pixels in Detail, 28 in Balanced, 13 in Laptop, 32 in Low and 48 in Minimum. Each comparison uses the 2244 × 1278 output after scaling. Minimum renders at half resolution along each axis, so one scene pixel can affect several output pixels.
 
 ### Reusing tree competition calculations
 

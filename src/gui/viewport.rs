@@ -579,83 +579,81 @@ impl Gui {
                             .map(|plant| &self.catalog.plants[plant.species])
                     })
             {
-                let x = if pos.x + 266. > r.right() {
-                    pos.x - 260.
-                } else {
-                    pos.x + 16.
-                };
-                let habitat = (!species.habitat.is_empty()).then(|| {
-                    let mut job = text::LayoutJob::simple(
-                        species.habitat.clone(),
-                        FontId::proportional(12.5),
-                        MUTED,
-                        220.,
-                    );
-                    job.wrap.max_rows = 2;
-                    p.layout_job(job)
-                });
-                let height = 78. + habitat.as_ref().map_or(0., |text| text.size().y + 9.);
-                let bounds = rect(
-                    x,
-                    (pos.y - 39.)
-                        .max(r.top() + 4.)
-                        .min(r.bottom() - height - 4.),
-                    244.,
-                    height,
-                );
-                panel(&p, bounds);
-                if let Some(habitat) = habitat {
-                    p.galley(bounds.left_top() + vec2(12., 76.), habitat, MUTED);
-                }
-                let at = bounds.left_top() + vec2(0., 39.);
-                p.image(
-                    self.thumbs[&species.id].id(),
-                    Rect::from_center_size(at + vec2(36., 0.), Vec2::splat(56.)),
-                    rect(0., 0., 1., 1.),
-                    WHITE,
-                );
-                let width = bounds.width() - 81.;
-                compare::fit_left(
-                    &p,
-                    at + vec2(72., -21.),
-                    width,
-                    &species.name,
-                    15.,
-                    INK,
-                    true,
-                );
-                compare::fit_left(
-                    &p,
-                    at + vec2(72., 0.),
-                    width,
-                    &species.scientific,
-                    12.5,
-                    MUTED,
-                    false,
-                );
-                compare::fit_left(
-                    &p,
-                    at + vec2(72., 20.),
-                    width,
-                    &format!(
-                        "{}  ·  {}",
-                        species.status(self.season, self.year),
-                        if self.walking {
-                            "Click to study"
-                        } else if self.planner.active || self.care.open || self.swap.is_some() {
-                            "I to study"
-                        } else {
-                            "Right-click to swap"
-                        }
-                    ),
-                    12.,
-                    GREEN,
-                    true,
-                );
+                self.plant_card(&p, r, pos, species);
             }
         }
         if self.dirty {
             ui.ctx().request_repaint();
+        }
+    }
+
+    fn plant_card(&self, p: &Painter, r: Rect, pos: Pos2, species: &Species) {
+        let area = r.shrink(6.);
+        let space = (area.right() - pos.x).max(pos.x - area.left()) - 16.;
+        let limit = space.clamp(244., 352.).min(area.width());
+        let column = (limit - 84.).max(1.);
+        let bold = |size| FontId::new(size, FontFamily::Name("strong".into()));
+        let action = if self.walking {
+            "Click to study"
+        } else if self.planner.active || self.care.open || self.swap.is_some() {
+            "I to study"
+        } else {
+            "Right-click to swap"
+        };
+        let status = species.status(self.season, self.year);
+        let hint = p.layout_no_wrap(format!("{status}  ·  {action}"), bold(12.), GREEN);
+        let lines = [
+            p.layout(species.name.clone(), bold(15.), INK, column),
+            p.layout(
+                species.scientific.clone(),
+                FontId::proportional(12.5),
+                MUTED,
+                column,
+            ),
+            if hint.size().x <= column {
+                hint
+            } else {
+                p.layout(format!("{status}\n{action}"), bold(12.), GREEN, column)
+            },
+        ];
+
+        // Keep short labels compact. Allow wrapped botanical names and
+        // habitat descriptions to take as many lines as their font needs.
+        let widest = lines.iter().map(|line| line.size().x).fold(160., f32::max);
+        let width = (84. + widest).min(limit);
+        let header = (lines.iter().map(|line| line.size().y).sum::<f32>() + 8.).max(56.);
+        let habitat = (!species.habitat.is_empty()).then(|| {
+            p.layout(
+                species.habitat.clone(),
+                FontId::proportional(12.5),
+                MUTED,
+                (width - 24.).max(1.),
+            )
+        });
+        let height = 20. + header + habitat.as_ref().map_or(0., |line| line.size().y + 8.);
+        let x = if pos.x + 16. + width <= area.right() {
+            pos.x + 16.
+        } else {
+            (pos.x - 16. - width).max(area.left())
+        };
+        let y = (pos.y - 10. - header * 0.5)
+            .min(area.bottom() - height)
+            .max(area.top());
+        panel(p, rect(x, y, width, height));
+        p.image(
+            self.thumbs[&species.id].id(),
+            Rect::from_center_size(pos2(x + 36., y + 10. + header * 0.5), Vec2::splat(56.)),
+            rect(0., 0., 1., 1.),
+            WHITE,
+        );
+        let mut at = pos2(x + 72., y + 10.);
+        for line in lines {
+            let step = line.size().y + 4.;
+            p.galley(at, line, INK);
+            at.y += step;
+        }
+        if let Some(line) = habitat {
+            p.galley(pos2(x + 12., y + 18. + header), line, MUTED);
         }
     }
 
@@ -1038,10 +1036,21 @@ impl Gui {
             return;
         }
         if self.walking || self.planner.active || self.god.zoom * self.park.site.scale() > 1.15 {
+            // The Linux bold face can be wider than the whole control strip.
+            // Measure the actual hint, including focus distances and previews.
+            let line = p.layout(
+                hint.into(),
+                FontId::new(13., FontFamily::Name("strong".into())),
+                WHITE,
+                (r.width() - 48.).max(1.),
+            );
             let width = if self.walking { 598. } else { 478. };
-            let bg = Rect::from_center_size(pos, vec2(width, 34.));
+            let size = line.size() + vec2(36., 14.);
+            let size = vec2(size.x.max(width).min(r.width() - 12.), size.y.max(34.));
+            let y = pos.y.min(r.bottom() - size.y * 0.5 - 8.);
+            let bg = Rect::from_center_size(pos2(pos.x, y), size);
             p.rect_filled(bg, 17, Color32::from_black_alpha(150));
-            center(p, pos, hint, 13., WHITE, true);
+            p.galley(bg.center() - line.size() * 0.5, line, WHITE);
         } else {
             center(p, pos, hint, 13., MUTED, true);
         }
@@ -1328,6 +1337,56 @@ impl Gui {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plant_cards_keep_names_actions_and_habitats_inside_a_compact_view() {
+        let ctx = Context::default();
+        let app = Gui::new(&ctx, None);
+        let area = rect(50., 70., 480., 300.);
+        let cards = ctx.run_ui(Default::default(), |ui| {
+            for (i, species) in app.catalog.plants.iter().enumerate() {
+                let at = if i % 2 == 0 {
+                    area.center_top()
+                } else {
+                    area.right_bottom()
+                };
+                app.plant_card(ui.painter(), area, at, species);
+            }
+        });
+        let mut panel = Rect::NOTHING;
+        let mut labels = 0;
+        for item in cards.shapes {
+            match item.shape {
+                Shape::Rect(bg) if bg.fill == WHITE => {
+                    panel = bg.rect;
+                    assert!(area.contains_rect(panel));
+                }
+                Shape::Text(line) => {
+                    assert!(!line.galley.elided);
+                    assert!(
+                        panel.contains_rect(line.visual_bounding_rect()),
+                        "{}",
+                        line.galley.text()
+                    );
+                    labels += 1;
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(
+            labels,
+            app.catalog
+                .plants
+                .iter()
+                .map(|p| 3 + usize::from(!p.habitat.is_empty()))
+                .sum::<usize>()
+        );
     }
 }
 

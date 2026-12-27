@@ -3,15 +3,21 @@ use super::{HasContext, gl, grass};
 
 const COMMON: &str = include_str!("common.glsl");
 
-pub(super) unsafe fn program(gl: &gl::Context) -> Result<gl::Program, String> {
-    let vertex = include_str!("park.vert").replace("// GRASS", grass::VERTEX);
-    let fragment = [
+pub(super) unsafe fn program(gl: &gl::Context, static_plants: bool) -> Result<gl::Program, String> {
+    let mut vertex = include_str!("park.vert").replace("// GRASS", grass::VERTEX);
+    let mut fragment = [
         COMMON,
         include_str!("sky.glsl"),
         include_str!("terrain.glsl"),
         include_str!("park.frag"),
     ]
     .concat();
+    if static_plants {
+        for src in [&mut vertex, &mut fragment] {
+            // #version must stay first.
+            src.insert_str(src.find('\n').unwrap() + 1, "#define STATIC_PLANTS\n");
+        }
+    }
     unsafe { link(gl, &vertex, &fragment) }
 }
 

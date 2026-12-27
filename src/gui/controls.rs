@@ -1,5 +1,19 @@
 use super::*;
 
+fn fit_tab(p: &Painter, area: Rect, label: &str, size: f32, color: Color32) {
+    let mut font = FontId::new(size, FontFamily::Name("strong".into()));
+    let mut text = p.layout_no_wrap(label.into(), font.clone(), color);
+    if text.size().x > area.width() {
+        font.size *= (area.width() - 1.) / text.size().x;
+        text = p.layout_no_wrap(label.into(), font, color);
+    }
+    p.galley(
+        area.center() - text.size() * 0.5 - vec2(0., 0.75),
+        text,
+        color,
+    );
+}
+
 impl Gui {
     fn mode_tabs(&mut self, ui: &Ui, w: f32) {
         let p = ui.painter();
@@ -56,14 +70,11 @@ impl Gui {
             if wide {
                 icon(p, b.left_center() + vec2(19., 0.), ico, color);
             }
-            center(
-                p,
-                b.center() + vec2(if wide { 12. } else { 0. }, -0.7),
-                label,
-                if wide { 14. } else { 13. },
-                color,
-                true,
-            );
+            let mut text = b.shrink2(vec2(5., 0.));
+            if wide {
+                text.min.x += 25.;
+            }
+            fit_tab(p, text, label, if wide { 14. } else { 13. }, color);
             if response.clicked() && (!active || self.care.open) && !self.unfinished_patch(ui.ctx())
             {
                 match ico {
@@ -94,8 +105,8 @@ impl Gui {
         if resp.hovered() {
             p.rect_filled(project, 7, PALE);
         }
-        compare::fit_left(p, pos2(206., 20.), 124., &self.park.name, 15., INK, true);
-        icon(p, pos2(341., 20.), Icon::Down, MUTED);
+        compare::fit_left(p, pos2(202., 20.), 137., &self.park.name, 15., INK, true);
+        icon(p, pos2(348., 20.), Icon::Down, MUTED);
         let browse = rect(196., 34., 80., 28.);
         let create = rect(278., 34., 84., 28.);
         for (area, title) in [(browse, "Scenarios"), (create, "+ New park")] {
@@ -103,7 +114,7 @@ impl Gui {
             if response.hovered() {
                 p.rect_filled(area, 6, TINT);
             }
-            center(p, area.center() - vec2(0., 1.), title, 13., GREEN, true);
+            fit_tab(p, area.shrink2(vec2(5., 0.)), title, 13., GREEN);
             if response.clicked() && !self.unfinished_patch(ui.ctx()) {
                 if area == create {
                     self.new_park();

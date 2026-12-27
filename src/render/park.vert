@@ -20,6 +20,13 @@ flat out float plant;
 out vec2 panel_uv;
 flat out float panel;
 
+#ifdef STATIC_PLANTS
+#define pass 3
+#define walk true
+#define shadows false
+#define breeze 0.
+#endif
+
 // GRASS
 
 void main() {

@@ -11,6 +11,17 @@ in vec3 rest_position;
 in vec3 color;
 flat in float plant;
 
+// On a still, single-sample Walk draw only these varyings survive linking:
+// world, color and plant. No wind means world is exactly the rest position.
+#ifdef STATIC_PLANTS
+#define pass 3
+#define walk true
+#define shadows false
+#define multisampled false
+#define hdr false
+#define rest_position world
+#endif
+
 float sunlight(vec3 normal, vec2 slope) {
     vec3 edge = abs(shadow_uv - .5);
     float bound = max(edge.x, max(edge.y, edge.z));
@@ -130,7 +141,7 @@ float canopyDetail(float footprint, inout float opacity) {
 void lodSplit(float share, float rank) {
     if (share == 1.) return;
     if (share == 0.) discard;
-#ifdef GL_ARB_sample_shading
+#if defined(GL_ARB_sample_shading) && !defined(STATIC_PLANTS)
     if (multisampled && (pass == 3 || pass == 4)) {
         int n = min(gl_NumSamples, 16);
         int count = int(abs(share) * float(n) + rank);
@@ -147,7 +158,7 @@ void lodSplit(float share, float rank) {
 }
 
 void main() {
-#ifdef GL_ARB_sample_shading
+#if defined(GL_ARB_sample_shading) && !defined(STATIC_PLANTS)
     gl_SampleMask[0] = -1;
 #endif
     float opacity = 1.;

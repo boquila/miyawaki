@@ -12,6 +12,12 @@ Try scrolling over a tree near the corner of the map. The tree stays under the p
 
 To isolate a loading problem, freeze the camera, wind and water at a scenery change. Draw the same view with the outgoing and incoming models. Look for a cluster of changed pixels along a branch or at the edge of the forest. The [recorded tests](performance.md#walking-and-zoom-transitions) use this method.
 
+## Culling parts of a tree
+
+Stand under a tree in Walk and look along a path. The trunk may fill one side of the screen while the crown is entirely above it. A visibility test on the whole tree still sends all those leaves to the GPU.
+
+In Low and Minimum the [draw list](https://github.com/boquila/miyawaki/blob/main/src/landscape/draw.rs) also checks groups of 64 consecutive triangles. If their bounding box is entirely outside one plane of the camera view, the renderer can skip that group. The bounds include room for wind. A group can cross the boundary between two plants, so each draw keeps its original range and blend weight. Short gaps stay in the draw and at most eight extra splits are allowed per vegetation pass. The [timings](performance.md#reducing-the-cost-of-a-walk) show the trade between fewer triangles and extra submissions.
+
 ## Keep the crown recognisable
 
 Epic’s [Preserve Area](https://dev.epicgames.com/documentation/en-us/unreal-engine/working-with-naniteenabled-content) expands surviving leaf edges to compensate for surface lost during simplification. Screen coverage is a separate measurement. Leaves can overlap, and a branch seen edge-on covers fewer pixels.

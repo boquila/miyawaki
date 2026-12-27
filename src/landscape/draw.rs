@@ -17,7 +17,8 @@ use std::{
 
 #[derive(Default)]
 pub(crate) struct DrawList {
-    ground: Vec<GroundChunk>,
+    ground: Clusters,
+    branches: Clusters,
     packets: Vec<Packet>,
     fades: Vec<Fade>,
     start: usize,
@@ -33,18 +34,28 @@ const FLOOR: usize = 6;
 const GROUND_CHUNK: usize = 64 * 6;
 const MAX_GROUND_DRAWS: usize = 16;
 
-struct GroundChunk {
-    low: Vec3A,
-    high: Vec3A,
+// A camera can be inside the bounds of a tall tree while seeing very little
+// of it. Test consecutive groups of triangles within the surviving ranges.
+// Keep spare room for the maximum wind displacement in park.vert.
+const BRANCH_CHUNK: usize = 64 * 3;
+const MAX_BRANCH_SPLITS: usize = 8;
+const SWAY: f32 = 0.08;
+
+#[derive(Default)]
+struct Clusters {
+    base: usize,
+    size: usize,
+    bounds: Vec<(Vec3A, Vec3A)>,
 }
 
-impl GroundChunk {
-    fn build(scene: &Scene) -> Vec<Self> {
-        if !scene.scope.walk || !scene.scope.economical() || scene.ground_end <= FLOOR {
-            return Vec::new();
+impl Clusters {
+    fn new(scene: &Scene, span: Range<usize>, size: usize, pad: f32) -> Self {
+        if !scene.scope.walk || !scene.scope.economical() || span.is_empty() {
+            return Self::default();
         }
-        scene.mesh.vertices[FLOOR..scene.ground_end]
-            .chunks(GROUND_CHUNK)
+        let base = span.start;
+        let bounds = scene.mesh.vertices[span]
+            .chunks(size)
             .map(|vertices| {
                 let mut low = Vec3A::splat(f32::INFINITY);
                 let mut high = Vec3A::splat(f32::NEG_INFINITY);
@@ -53,9 +64,54 @@ impl GroundChunk {
                     low = low.min(p);
                     high = high.max(p);
                 }
-                Self { low, high }
+                (low - Vec3A::splat(pad), high + Vec3A::splat(pad))
             })
-            .collect()
+            .collect();
+        Self { base, size, bounds }
+    }
+
+    fn ground(scene: &Scene) -> Self {
+        Self::new(scene, FLOOR..scene.ground_end, GROUND_CHUNK, 0.)
+    }
+
+    // Only skip whole clusters outside a clip plane. A cluster can straddle
+    // two plant models, so intersect each surviving run with the caller's
+    // original range. Never join draws across a change of blend weight.
+    fn draw(
+        &self,
+        frustum: &Frustum,
+        range: Range<usize>,
+        splits: &mut usize,
+        mut draw: impl FnMut(Range<usize>),
+    ) {
+        if range.is_empty() {
+            return;
+        }
+        if self.bounds.is_empty() || range.len() < self.size || *splits == 0 {
+            draw(range);
+            return;
+        }
+        let first = range.start.saturating_sub(self.base) / self.size;
+        let last = range.end.saturating_sub(self.base).div_ceil(self.size);
+        let mut run = range.start..self.base.clamp(range.start, range.end);
+        for i in first..last {
+            let (low, high) = self.bounds[i];
+            if !frustum.intersects(low, high) {
+                continue;
+            }
+            let start = self.base + i * self.size;
+            if run.is_empty() {
+                run.start = start.max(range.start);
+            } else if start > run.end + self.size && *splits > 0 {
+                draw(run);
+                *splits -= 1;
+                run = start..start;
+            }
+            run.end = range.end.min(start + self.size);
+        }
+        if !run.is_empty() {
+            draw(run);
+        }
     }
 }
 
@@ -284,11 +340,17 @@ impl DrawList {
                     packet.high = packet.high.max(point);
                 }
                 // The wind can move the outer leaves beyond their rest bounds.
-                packet.low -= Vec3A::splat(0.08);
-                packet.high += Vec3A::splat(0.08);
+                packet.low -= Vec3A::splat(SWAY);
+                packet.high += Vec3A::splat(SWAY);
             });
         scene.draw_list = Self {
-            ground: GroundChunk::build(scene),
+            ground: Clusters::ground(scene),
+            branches: Clusters::new(
+                scene,
+                scene.ground_end..scene.mesh.vertices.len(),
+                BRANCH_CHUNK,
+                SWAY,
+            ),
             packets,
             fades,
             copies: Vec::new(),
@@ -380,34 +442,17 @@ impl DrawList {
         if start >= end {
             return 0;
         }
-        if self.ground.is_empty() {
+        if self.ground.bounds.is_empty() {
             draw(start..end);
             return end - start;
         }
-        let frustum = Frustum::new(matrix);
-        let mut run = start..start.max(FLOOR);
-        let mut calls = 0;
+        let mut splits = MAX_GROUND_DRAWS - 1;
         let mut submitted = 0;
-        for (i, chunk) in self.ground.iter().enumerate() {
-            let first = FLOOR + i * GROUND_CHUNK;
-            let last = (first + GROUND_CHUNK).min(end);
-            if last <= start || !frustum.intersects(chunk.low, chunk.high) {
-                continue;
-            }
-            if run.is_empty() {
-                run.start = first.max(start);
-            } else if first > run.end + GROUND_CHUNK && calls + 1 < MAX_GROUND_DRAWS {
+        self.ground
+            .draw(&Frustum::new(matrix), start..end, &mut splits, |run| {
                 submitted += run.len();
                 draw(run);
-                calls += 1;
-                run = first..first;
-            }
-            run.end = last;
-        }
-        if !run.is_empty() {
-            submitted += run.len();
-            draw(run);
-        }
+            });
         submitted
     }
 
@@ -454,6 +499,11 @@ impl DrawList {
             return;
         }
         let frustum = Frustum::new(matrix);
+        let mut splits = MAX_BRANCH_SPLITS;
+        let mut draw = |range: Range<usize>, coverage: f32| {
+            self.branches
+                .draw(&frustum, range, &mut splits, |r| draw(r, coverage));
+        };
         let mut run = scene.ground_end..self.start;
         for (packet, range) in self.packets.iter().zip(&scene.items) {
             if !frustum.contains(packet) {
@@ -581,7 +631,7 @@ mod tests {
                 economy,
                 ..Default::default()
             };
-            scene.draw_list.ground = GroundChunk::build(&scene);
+            scene.draw_list.ground = Clusters::ground(&scene);
             let mut runs = Vec::new();
             let count = scene
                 .draw_list
@@ -597,6 +647,47 @@ mod tests {
                 assert_eq!(count, scene.ground_end - FLOOR);
             }
         }
+    }
+
+    #[test]
+    fn branch_culling_preserves_partial_models_wind_and_draw_budget() {
+        let mut scene = Scene::default();
+        scene.scope.walk = true;
+        scene.scope.laptop = true;
+        scene.scope.economy = true;
+        scene.mesh.vertices.resize(FLOOR, [0.; 4]);
+        // Alternate a cluster just outside the image that wind can blow
+        // into frame with two invisible clusters. End on a partial cluster.
+        for i in 0..(MAX_BRANCH_SPLITS + 3) * 3 {
+            let x = if i % 3 == 0 { 1.05 } else { 1.2 };
+            scene
+                .mesh
+                .vertices
+                .extend(std::iter::repeat_n([x, 0., 0., 0.], BRANCH_CHUNK));
+        }
+        scene.mesh.vertices.extend([[0.; 4]; 9]);
+        let end = scene.mesh.vertices.len();
+        let groups = Clusters::new(&scene, FLOOR..end, BRANCH_CHUNK, SWAY);
+        let view = Frustum::new(Mat4::IDENTITY);
+        let mut runs = Vec::new();
+        let mut budget = MAX_BRANCH_SPLITS;
+        let start = FLOOR + 9;
+        groups.draw(&view, start..end - 3, &mut budget, |r| runs.push(r));
+        assert_eq!(budget, 0);
+        assert_eq!(runs.len(), MAX_BRANCH_SPLITS + 1);
+        assert_eq!(runs[0], start..FLOOR + BRANCH_CHUNK);
+        assert_eq!(runs.last().unwrap().end, end - 3);
+        for pair in runs.windows(2) {
+            assert_eq!(pair[1].start - pair[0].end, BRANCH_CHUNK * 2);
+            assert!(
+                scene.mesh.vertices[pair[0].end..pair[1].start]
+                    .iter()
+                    .all(|v| v[0] - SWAY > 1.)
+            );
+        }
+        let mut fallthrough = Vec::new();
+        groups.draw(&view, start..end, &mut budget, |r| fallthrough.push(r));
+        assert_eq!(fallthrough, vec![start..end]);
     }
 
     #[test]

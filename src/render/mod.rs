@@ -122,6 +122,7 @@ struct MirrorView {
 
 struct Device {
     program: gl::Program,
+    static_plants: std::cell::OnceCell<Option<gl::Program>>,
     post: post::Pipeline,
     grass: grass::Grass,
     vao: gl::VertexArray,
@@ -301,6 +302,9 @@ impl Renderer {
                 device.grass.destroy(gl);
                 device.post.destroy(gl);
                 gl.delete_program(device.program);
+                if let Some(Some(program)) = device.static_plants.into_inner() {
+                    gl.delete_program(program);
+                }
                 gl.delete_vertex_array(device.vao);
                 gl.delete_buffer(device.vbo);
                 gl.delete_vertex_array(device.previous.0);
@@ -328,7 +332,7 @@ impl Device {
                     gl.get_parameter_string(gl::RENDERER)
                 );
             }
-            let program = shaders::program(gl)?;
+            let program = shaders::program(gl, false)?;
             let post = post::Pipeline::new(gl, compact)?;
             let grass = grass::Grass::new(gl)?;
             let buffers = || {
@@ -389,6 +393,7 @@ impl Device {
             }
             Ok(Self {
                 program,
+                static_plants: Default::default(),
                 post,
                 grass,
                 vao,
@@ -520,12 +525,13 @@ impl Device {
     unsafe fn vegetation(
         &self,
         gl: &gl::Context,
+        program: gl::Program,
         scene: &Scene,
         matrix: Mat4,
         eye: Option<Eye>,
     ) -> usize {
         unsafe {
-            let coverage = gl.get_uniform_location(self.program, "coverage");
+            let coverage = gl.get_uniform_location(program, "coverage");
             let mut last = 1.;
             gl.uniform_1_f32(coverage.as_ref(), last);
             let mut count = 0;
@@ -574,7 +580,7 @@ impl Device {
                     gl.disable(gl::POLYGON_OFFSET_FILL);
                 }
             }
-            self.vegetation(gl, scene, light, eye);
+            self.vegetation(gl, self.program, scene, light, eye);
             gl.disable(gl::POLYGON_OFFSET_FILL);
             self.shadow_light = light;
             self.shadow_eye = eye;
@@ -749,7 +755,7 @@ impl Device {
                     let reflected = reflected_projection(vp);
                     project(reflected);
                     gl.uniform_1_i32(pass.as_ref(), 8);
-                    self.vegetation(gl, scene, reflected, eye);
+                    self.vegetation(gl, program, scene, reflected, eye);
                     self.mirror_view = Some(key);
                 }
             } else {
@@ -814,7 +820,41 @@ impl Device {
                 gl.enable(gl::SAMPLE_ALPHA_TO_COVERAGE);
                 gl.enable(gl::SAMPLE_ALPHA_TO_ONE);
             }
-            self.submitted = ground + self.vegetation(gl, scene, vp, eye);
+            // Compile only on first use. Drivers that reject the optional
+            // specialization keep the general shader for this context.
+            let static_plants = if view.camera.walk
+                && laptop
+                && !options.wind
+                && !options.shadows
+                && !hdr
+                && !multisampled
+            {
+                *self.static_plants.get_or_init(|| {
+                    shaders::program(gl, true)
+                        .inspect_err(|e| eprintln!("Using general park shader. {e}"))
+                        .ok()
+                })
+            } else {
+                None
+            };
+            if let Some(p) = static_plants {
+                gl.use_program(Some(p));
+                lighting.bind(gl, p);
+                let loc = |s| gl.get_uniform_location(p, s);
+                gl.uniform_matrix_4_f32_slice(
+                    loc("view_proj").as_ref(),
+                    false,
+                    &projection.to_cols_array(),
+                );
+                gl.uniform_1_i32(loc("ground_cover").as_ref(), scene.ground_cover as i32);
+                gl.uniform_1_i32(loc("blockers").as_ref(), 1);
+                gl.uniform_1_i32(loc("mirror_tex").as_ref(), 2);
+            }
+            self.submitted =
+                ground + self.vegetation(gl, static_plants.unwrap_or(program), scene, vp, eye);
+            if static_plants.is_some() {
+                gl.use_program(Some(program));
+            }
             if multisampled && view.camera.walk {
                 gl.disable(gl::SAMPLE_ALPHA_TO_COVERAGE);
                 gl.disable(gl::SAMPLE_ALPHA_TO_ONE);
