@@ -19,7 +19,7 @@ Design a park with native Chilean plants and walk through its first 20 years in 
   </picture>
 </a>
 
-[30-second film · 1080p60](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4) · [Before and after](https://github.com/boquila/miyawaki/tree/main/assets/demos#compare-the-renderers) · [4K gallery](https://github.com/boquila/miyawaki/tree/main/assets/demos#4k-gallery)
+[30-second film · 1080p60](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4) · [Before and after](https://github.com/boquila/miyawaki/tree/main/assets/demos#compare-the-renderers) · [Flora of Chile](https://github.com/boquila/miyawaki/tree/main/assets/demos#flora-of-chile) · [4K gallery](https://github.com/boquila/miyawaki/tree/main/assets/demos#4k-gallery)
 
 </div>
 

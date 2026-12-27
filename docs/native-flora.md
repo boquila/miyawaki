@@ -1,5 +1,7 @@
 # Chilean flora by habitat
 
+The [offline field guide](https://github.com/boquila/miyawaki/tree/main/assets/demos#flora-of-chile) lets you browse all 150 species without installing the editor. Choose **76 additions** to see the plants covered below. Filter by planting mix or compare the same specimen at years two and ten.
+
 The 76 additions include 33 trees, 13 shrubs, five cacti, five ferns and 20 other ground-layer plants. In the library, search for a place such as **Chiloé** or a setting such as **ravine**. Hover over the plant, compare it with a neighbor, then open **Study** and change the season. Use **Habitat source ↗** to open the account for the setting shown under the name. Species names take priority in search.
 
 Each plant name below opens its field notes. The last column links to the source for one representative setting. Labels in Spanish include local common names and descriptive library names. Check the scientific name and regional range in the [Chilean vascular plant catalogue](https://static.herbariodigital.cl/docs/base_catalogo_plantas.pdf). Each record points to the relevant page. Taxonomic treatments can differ, particularly for cacti, ferns and local varieties.

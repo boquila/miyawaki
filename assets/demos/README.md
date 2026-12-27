@@ -25,6 +25,16 @@ The left and right cameras take identical steps. Wind and ripples are paused so 
 
 On the file page, choose **Download raw file** and open the saved HTML in a browser. Drag the divider or use the arrow keys to compare five matching views from the original desktop build and the updated renderer. Four more views show the new gardens. All pictures are embedded and work offline.
 
+## Flora of Chile
+
+**[Download the field guide](Miyawaki-flora.html)** · Standalone HTML · 9.2 MiB
+
+[![The field guide shows a lirio morado in spring alongside a selection of trees, ferns, cacti and flowers](flora.png)](Miyawaki-flora.html)
+
+Choose **Download raw file** on GitHub, then open the saved HTML in a browser. All 150 plants and 612 views work offline. Select **76 additions**, try the **Fern garden** mix or search for a place such as Chiloé. On a keyboard, use the arrow keys on a plant to browse the index.
+
+The editor drew each plant at years two and ten and in winter at year ten. The portraits use individual framing. Compare the estimated dimensions below each plant to judge scale. The guide also includes 112 flower studies and 50 fruit studies. The habitat and model references open online. See the [regional notes](../../docs/native-flora.md) for the sources and [evidence audit](../../docs/plant-audit.md) for the limits of the growth projections.
+
 ## 4K gallery
 
 Select an image for the full 3840 × 2160 export. The WebP images below were encoded from clean PNG captures.

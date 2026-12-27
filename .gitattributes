@@ -4,4 +4,4 @@
 *.webp binary
 *.mp4 binary
 *.zip binary
-assets/demos/Miyawaki-comparison.html -diff linguist-generated=true
+assets/demos/Miyawaki-*.html -diff linguist-generated=true
