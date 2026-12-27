@@ -82,7 +82,7 @@ footer{padding:16px 0 27px;border-top:1px solid var(--line)}
   header a{font-size:13px}
   header a:last-child{display:none}
   .choice{width:100%}
-  .choice button{flex:1;padding:8px 4px;min-height:42px}
+  .choice button{flex:1;padding:8px 3px;min-height:42px;font-size:13px}
   #chapters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pairs{grid-template-columns:1fr}
   .pairs,.gallery{gap:13px}
@@ -105,6 +105,7 @@ footer{padding:16px 0 27px;border-top:1px solid var(--line)}
     <div role="group" class="choice" aria-label="Film">
       <button id="tour" aria-pressed="true">Walkthrough</button>
       <button id="lod" aria-pressed="false">Detail transitions</button>
+      <button id="stress" aria-pressed="false">Stress test</button>
     </div>
   </div>
   <section class="theatre" aria-label="Video player">
@@ -166,23 +167,45 @@ const comparisons = [
   [3.6,"Plaza del Sol","Watch the bed beside the bench at 5.6 s.",336],
   [7.2,"Parque Nativo","Watch the chilcos on the path at 9.2 s.",552]
 ];
-const tourNote = element("note").textContent;
-let comparison=false, active=-1;
+const films = {
+  tour: {
+    sections:chapters, file:"Miyawaki-walk.mp4", format:"1080p · 60 fps",
+    label:video.getAttribute("aria-label"), note:element("note").textContent
+  },
+  lod: {
+    sections:comparisons, file:"Miyawaki-LOD.mp4", format:"1440 × 750 · 60 fps",
+    fps:60, frames:648, label:"Detail transitions before and after",
+    note:"Both sides use the updated lighting. The left changes plant models when the scenery reloads. The right blends between them. Pause and use the frame buttons to inspect a transition."
+  },
+  stress: {
+    sections:[
+      [0,"48 m pan","Watch the opening at the right edge of the left view.",58],
+      [4.7,"Zoom in and out","Watch the gaps between crowns on the left.",186]
+    ],
+    file:"Miyawaki-loading.mp4", format:"1440 × 554 · 30 fps", fps:30, frames:341,
+    label:"Fast camera moves with one scenery worker",
+    note:"Half-speed replay of a 600,000-plant test with one worker. Orange means the camera went beyond the area or zoom range the worker prepared. Pause and advance one frame to see the older view catch up."
+  }
+};
+let film=films.tour, active=-1;
+function frameAt(t) {
+  return Math.min(film.frames-1,Math.floor(t*film.fps+.001));
+}
 function sync() {
-  const sections=comparison?comparisons:chapters;
+  const sections=film.sections;
   const now=video.currentTime || 0;
   let playing=0;
   for(let i=1;i<sections.length;i++) if(now+0.001>=sections[i][0]) playing=i;
   if(active!==playing) {
     active=playing;
-    if(comparison) element("jump").textContent="Pause at "+(sections[active][3]/60).toFixed(1)+" s";
+    if(film.frames) element("jump").textContent="Pause at "+(sections[active][3]/film.fps).toFixed(film===films.lod?1:2)+" s";
     [...element("chapters").children].forEach((el,i)=>el.setAttribute("aria-current",String(i===active)));
   }
-  if(comparison) {
-    const index=Math.min(647,Math.floor(now*60+.001));
-    element("frame").textContent="Frame "+(index+1)+" / 648 · "+now.toFixed(2)+" s";
+  if(film.frames) {
+    const index=frameAt(now);
+    element("frame").textContent="Frame "+(index+1)+" / "+film.frames+" · "+now.toFixed(2)+" s";
     element("previous").disabled=index===0;
-    element("following").disabled=index===647;
+    element("following").disabled=index===film.frames-1;
   }
 }
 function playChapter(t) {
@@ -190,31 +213,29 @@ function playChapter(t) {
   video.playbackRate=Number(speed.value);
   video.play().catch(()=>{});
 }
-function show(isComparison) {
-  const changed=isComparison!==comparison;
+function show(key) {
+  const changed=films[key]!==film;
   const resume=changed&&!video.paused;
-  comparison=isComparison;
+  film=films[key];
   active=-1;
-  const data=comparison?comparisons:chapters;
   if(changed) {
     video.pause();
     video.removeAttribute("poster");
-    video.src=comparison?"Miyawaki-LOD.mp4":"Miyawaki-walk.mp4";
+    video.src=film.file;
     video.preload="auto";
     video.load();
     if(resume) video.play().catch(()=>{});
   }
-  element("tour").setAttribute("aria-pressed",String(!comparison));
-  element("lod").setAttribute("aria-pressed",String(comparison));
-  element("file").href=video.getAttribute("src");
-  video.setAttribute("aria-label",comparison?"Detail transitions before and after":"Walkthrough of three Chilean gardens");
-  element("step").hidden=!comparison;
-  element("format").textContent=(comparison?"1440 × 750":"1080p")+" · 60 fps · Silent";
-  element("heading").textContent=comparison?"Matched camera paths":"Chapters";
-  element("note").textContent=comparison?"Both sides use the updated lighting. The left changes plant models when the scenery reloads. The right blends between them. Pause and use the frame buttons to inspect a transition.":tourNote;
+  for(const name of Object.keys(films)) element(name).setAttribute("aria-pressed",String(name===key));
+  element("file").href=film.file;
+  video.setAttribute("aria-label",film.label);
+  element("step").hidden=!film.frames;
+  element("format").textContent=film.format+" · Silent";
+  element("heading").textContent=film.frames?"Matched camera paths":"Chapters";
+  element("note").textContent=film.note;
   const list=element("chapters");
   list.replaceChildren();
-  for(const [t,name,copy] of data) {
+  for(const [t,name,copy] of film.sections) {
     const b=document.createElement("button");
     b.className="chapter";
     const time=document.createElement("span");
@@ -232,23 +253,22 @@ function show(isComparison) {
   sync();
 }
 function seekFrame(frame) {
-  if(!comparison||!video.readyState) return;
+  if(!film.frames||!video.readyState) return;
   video.pause();
-  video.currentTime=(Math.max(0,Math.min(frame,647))+.05)/60;
+  video.currentTime=(Math.max(0,Math.min(frame,film.frames-1))+.05)/film.fps;
   sync();
 }
 function step(dir) {
-  seekFrame(Math.min(647,Math.floor(video.currentTime*60+.001))+dir);
+  seekFrame(frameAt(video.currentTime)+dir);
 }
 element("previous").onclick=()=>step(-1);
-element("jump").onclick=()=>{sync();seekFrame(comparisons[active][3])};
+element("jump").onclick=()=>{sync();seekFrame(film.sections[active][3])};
 element("following").onclick=()=>step(1);
-element("tour").onclick=()=>show(false);
-element("lod").onclick=()=>show(true);
+for(const name of Object.keys(films)) element(name).onclick=()=>show(name);
 speed.onchange=()=>{video.playbackRate=Number(speed.value)};
 video.addEventListener("loadedmetadata",()=>{video.playbackRate=Number(speed.value);sync()});
 for(const name of ["timeupdate","seeked","pause","ended"])video.addEventListener(name,sync);
-show(false);
+show("tour");
 </script>
 </body>
 </html>

@@ -55,6 +55,25 @@ At every scenery change, the renderer drew the new camera position with both the
 
 Across both presets, 31 of 558 changes exceeded 15 affected pixels before prediction. With prediction, the largest difference across 528 changes was 12 pixels, with at most two in one 60 × 60 test cell. On the fast dense pan the peak resident vertex count rose from 4.13 to 4.30 million. These figures describe a single pass through each route. Worker scheduling and the design can change the results.
 
+### When only one worker is free
+
+The [half-speed stress test](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-loading.mp4) replays two runs with one scenery worker. Look at the right edge of the left pane just before 2 seconds. The bare strip is part of the forest. The camera has outrun the trees available to draw it. The orange label flags any frame outside the position or zoom margin of the displayed scenery, even if the missing models are out of sight.
+
+The earlier build already predicted motion and blended models. If several requests arrived during one build, the worker could finish a useful section of forest and discard it because the next request had arrived. On a continuous drag, that could repeat for almost the entire trip.
+
+The editor now accepts an intermediate view if it advances the pan or zoom without taking the other one backwards. It still keeps only one build in flight. In large Detail overviews, the worker can also copy a plant from the previous view, including the less detailed model used in a fade. It checks the entire plant, detail level, stand, year and season. Editing the park or changing its growing conditions requires a fresh build.
+
+To isolate the effect of worker availability, the same desktop ran with `RAYON_NUM_THREADS=1` on the dense 20 ha site in Detail. Four pairs ran per route with the build order reversed each time. Each build covered 4,408 measured frames. The camera crossed 48 m in one second or zoomed from 0.15× to 3.2× in about 1.5 seconds, then reversed. The frame targets set the camera steps. The table counts the largest change at a fixed camera over all four pairs using the same 15/255 threshold.
+
+| Route | Earlier build, pixels | Updated build, pixels |
+|---|---:|---:|
+| Pan at 60 Hz | 1,056,155 | 5 |
+| Pan at 144 Hz | 6,187 | 5 |
+| Zoom at 60 Hz | 2,100,324 | 5 |
+| Zoom at 144 Hz | 5 | 6 |
+
+The earlier build crossed its preload margin on 813 frames. The updated build stayed inside it in this test and presented 376 changes instead of 247. No change affected more than two pixels in a 60 × 60 cell. These figures measure discontinuities when switching scenery. They cannot rule out visible changes during motion on another site or under heavier load.
+
 ### Drawing cost on a shared PC
 
 Before and after here both include the updated lighting and Chilean plant library. Windows, Ryzen 9 9950X3D, GeForce RTX 5080, driver 610.88. Each row used eight paired runs with other applications open, reversing build order on alternate runs. These are **median / p95 milliseconds** for a synchronized park draw. The table uses the median of each per-run statistic. Camera draws reuse the scenery. Updates upload a new section of the 48 m boardwalk or a new age of the same park. Geometry construction, interface work and presentation fall outside this timer.

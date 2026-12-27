@@ -2,7 +2,7 @@
 
 [![Ferns at sunset, quiscos in morning light and a riverside crossing](gardens.webp)](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4)
 
-For an offline tour, [download the project ZIP](https://github.com/boquila/miyawaki/archive/refs/heads/main.zip), extract it and open `assets/demos/index.html`. The player includes nine chapters, a slow-motion setting, the plant guide and the 4K gallery. Under **Detail transitions**, select a garden and use **Pause at** to inspect the model change one frame at a time.
+For an offline tour, [download the project ZIP](https://github.com/boquila/miyawaki/archive/refs/heads/main.zip), extract it and open `assets/demos/index.html`. The player includes eleven chapters, a slow-motion setting, the plant guide and the 4K gallery. Under **Detail transitions** or **Stress test**, select a chapter and use **Pause at** to inspect the scene one frame at a time.
 
 **[Download the walkthrough](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-walk.mp4)** · 30 seconds · 1920 × 1080 · 60 fps · H.264 · 36.6 MiB
 
@@ -22,6 +22,10 @@ The film follows a scripted camera through Miyawaki's native renderer. Each fram
 **[Watch the walking comparison](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-LOD.mp4)** · 10.8 seconds · 1440 × 750 · 60 fps · H.264 · 10.7 MiB
 
 The left and right cameras take identical steps. Wind and ripples are paused so you can see the effect of replacing nearby scenery. Watch the flowering shrub across the pond at **2.0 s**, the leaves beside the plaza bench at **5.6 s** and the chilcos on the garden path at **9.2 s**. Both builds use the new lighting. The right side blends plant detail as you approach. See the [measurements](../../docs/performance.md#walking-and-zoom-transitions).
+
+**[Watch the 600,000-plant stress test](https://github.com/boquila/miyawaki/raw/refs/heads/main/assets/demos/Miyawaki-loading.mp4)** · 11.4 seconds · 1440 × 554 · 30 fps · H.264
+
+This half-speed replay uses the camera moves and loaded areas recorded with only one scenery worker. Look for the bare strip at the right edge of the left pane just before **2 s** and the abrupt change in tree crowns at **6.23 s**. Orange means the camera has left the position or zoom range the worker prepared. Both builds already blend plant models. The updated loader on the right reuses unchanged plants and can display useful work while you keep dragging. See the [test conditions and results](../../docs/performance.md#when-only-one-worker-is-free).
 
 **[Download the interactive comparison](Miyawaki-comparison.html)** · Standalone HTML · 3.2 MiB
 
