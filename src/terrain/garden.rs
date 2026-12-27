@@ -263,16 +263,32 @@ impl Layout {
         result
     }
 
-    pub(super) fn draw(&self, m: &mut Mesh, site: Site, gravel: [u8; 3]) {
+    /// Return the contiguous range of opaque path quads in paint order.
+    pub(super) fn draw(&self, m: &mut Mesh, site: Site, gravel: [u8; 3]) -> std::ops::Range<usize> {
         let bounds = vec2(site.x(), site.z());
-        for shape in &self.0 {
-            if shape.kind == Kind::Water {
-                shape.pond(m, bounds);
-            } else {
-                shape.path(m, bounds, gravel);
+        for shape in self.0.iter().filter(|s| s.kind == Kind::Water) {
+            shape.pond(m, bounds);
+        }
+        let start = m.vertices.len();
+        // Match material() and the editor's topmost pick. Within a level,
+        // lay every kerb before any paving so a branch opens a gap in both
+        // kerbs at a junction. Later tiles win ties in saved design order.
+        for kind in [Kind::Gravel, Kind::Stone, Kind::Timber] {
+            for part in [Part::Edge, Part::Paving, Part::Inlay] {
+                for shape in self.0.iter().filter(|s| s.kind == kind) {
+                    shape.path(m, bounds, gravel, part);
+                }
             }
         }
+        start..m.vertices.len()
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+    Edge,
+    Paving,
+    Inlay,
 }
 
 fn lifted(at: Vec2, y: f32, bounds: Vec2) -> glam::Vec3 {
@@ -314,7 +330,10 @@ impl Shape {
         bisector / bisector.dot(next).max(0.55)
     }
 
-    fn path(&self, m: &mut Mesh, bounds: Vec2, gravel: [u8; 3]) {
+    fn path(&self, m: &mut Mesh, bounds: Vec2, gravel: [u8; 3], part: Part) {
+        if part == Part::Inlay && (self.kind != Kind::Stone || self.half <= 1.5) {
+            return;
+        }
         let level = self.kind.height();
         let edge = 0.09_f32.min(self.half * 0.16);
         let inner = self.half - edge;
@@ -333,13 +352,16 @@ impl Shape {
                     color,
                 );
             };
-            let border = if self.kind == Kind::Timber {
-                [153, 125, 86]
-            } else {
-                [175, 150, 106]
-            };
-            for sign in [-1., 1.] {
-                strip(0., 1., inner * sign, self.half * sign, level, border);
+            if part == Part::Edge {
+                let border = if self.kind == Kind::Timber {
+                    [153, 125, 86]
+                } else {
+                    [175, 150, 106]
+                };
+                for sign in [-1., 1.] {
+                    strip(0., 1., inner * sign, self.half * sign, level, border);
+                }
+                continue;
             }
             if self.kind == Kind::Gravel {
                 strip(0., 1., -inner, inner, level, gravel);
@@ -351,7 +373,9 @@ impl Shape {
             for j in 0..count {
                 let t = j as f32 / count as f32;
                 let end = (j + 1) as f32 / count as f32;
-                if timber {
+                if part == Part::Inlay {
+                    strip(t, end, -0.085, 0.085, level + 0.002, [192, 166, 124]);
+                } else if timber {
                     let color = [
                         [188, 134, 85],
                         [202, 151, 98],
@@ -369,9 +393,6 @@ impl Shape {
                         _ => [231, 209, 173],
                     };
                     strip(t, end, -inner, inner, level, color);
-                    if self.half > 1.5 {
-                        strip(t, end, -0.085, 0.085, level + 0.002, [192, 166, 124]);
-                    }
                 }
                 plank += 1;
             }
@@ -458,6 +479,82 @@ mod tests {
             width: 2.,
             closed: false,
             smooth: true,
+        }
+    }
+
+    // Sample the last path triangle covering a point, as the ground pass does.
+    fn paving(surfaces: &[Surface]) -> impl Fn(f32, f32) -> (f32, u32) + use<> {
+        let mut mesh = Mesh::default();
+        let range = Layout::new(surfaces).draw(&mut mesh, Site::default(), [215, 191, 148]);
+        assert_eq!((range.start % 6, range.end % 6), (0, 0));
+        move |x, z| {
+            let hit = mesh.vertices[range.clone()]
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .rfind(|tri| {
+                    let [a, b, c] = tri.map(|v| vec2(v[0] - x, v[2] - z));
+                    let sides = [a.perp_dot(b), b.perp_dot(c), c.perp_dot(a)];
+                    sides.iter().all(|&d| d > 0.) || sides.iter().all(|&d| d < 0.)
+                })
+                .unwrap();
+            (hit[0][1], hit[0][3].to_bits())
+        }
+    }
+
+    #[test]
+    fn junctions_hide_both_inner_kerbs_and_retain_the_outside_edges() {
+        for kind in [Kind::Gravel, Kind::Stone, Kind::Timber] {
+            let across = Surface {
+                kind,
+                points: vec![[-5., 0.], [5., 0.]],
+                smooth: false,
+                ..path()
+            };
+            let along = Surface {
+                points: vec![[0., -5.], [0., 5.]],
+                ..across.clone()
+            };
+            let x = paving(std::slice::from_ref(&across));
+            let z = paving(std::slice::from_ref(&along));
+            let mut pair = [across, along];
+            for _ in 0..2 {
+                let both = paving(&pair);
+                assert_ne!(x(0.27, 0.96), z(0.27, 0.96));
+                assert_eq!(both(0.27, 0.96), z(0.27, 0.96));
+                assert_eq!(both(0.96, 0.27), x(0.96, 0.27));
+                assert_eq!(both(2.27, 0.96), x(2.27, 0.96));
+                assert_eq!(both(0.96, 2.27), z(0.96, 2.27));
+                pair.reverse();
+            }
+        }
+    }
+
+    #[test]
+    fn a_path_can_cross_itself_and_bridges_stay_above_the_paving() {
+        let crossing = Surface {
+            kind: Kind::Gravel,
+            points: vec![[-5., 0.], [5., 0.], [5., -5.], [0., -5.], [0., 5.]],
+            smooth: false,
+            ..path()
+        };
+        let surface = paving(std::slice::from_ref(&crossing));
+        assert_eq!(surface(0.96, 0.27), surface(0.27, 0.96));
+        assert_ne!(surface(0.96, 0.27), surface(0.96, 2.27));
+        let stone = Surface {
+            kind: Kind::Stone,
+            points: vec![[-5., 0.], [5., 0.]],
+            width: 4.,
+            smooth: false,
+            ..path()
+        };
+        let mut layers = [path(), stone, crossing];
+        for _ in 0..2 {
+            let top = paving(&layers);
+            assert_eq!(top(0.27, 0.031).0, Kind::Timber.height());
+            assert_eq!(top(-1.27, 0.031).0, Kind::Stone.height() + 0.002);
+            assert_eq!(top(-1.27, 0.27).0, Kind::Stone.height());
+            layers.reverse();
         }
     }
 

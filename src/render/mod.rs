@@ -812,8 +812,17 @@ impl Device {
             let ground = floor
                 + scene
                     .draw_list
-                    .draw_ground(scene, projection, start, |range| {
+                    .draw_ground(scene, projection, start, |range, ordered| {
+                        // Paths are flat, viewed from above and ordered over
+                        // soil and water. Let paint order resolve coplanar
+                        // junctions, while writing real depth for later draws.
+                        if ordered {
+                            gl.depth_func(gl::ALWAYS);
+                        }
                         gl.draw_arrays(gl::TRIANGLES, range.start as i32, range.len() as i32);
+                        if ordered {
+                            gl.depth_func(gl::LESS);
+                        }
                     });
             gl.uniform_1_i32(pass.as_ref(), 3);
             if multisampled && view.camera.walk {

@@ -429,30 +429,37 @@ impl DrawList {
         !self.fades.is_empty()
     }
 
-    /// Keep original vertex indices and order for the boardwalk shader.
-    /// Coalesce short gaps and bound the extra calls on fragmented paths.
+    /// Keep the path layers separate from depth-tested ground, even when a
+    /// culling cluster straddles the boundary. Preserve board vertex IDs.
     pub(crate) fn draw_ground(
         &self,
         scene: &Scene,
         matrix: Mat4,
         start: usize,
-        mut draw: impl FnMut(Range<usize>),
+        mut draw: impl FnMut(Range<usize>, bool),
     ) -> usize {
         let end = scene.ground_end;
         if start >= end {
             return 0;
         }
-        if self.ground.bounds.is_empty() {
-            draw(start..end);
-            return end - start;
+        let mut paths = scene.paths.start.max(start)..scene.paths.end.min(end);
+        if paths.is_empty() {
+            paths = start..start;
         }
-        let mut splits = MAX_GROUND_DRAWS - 1;
+        let runs = [
+            (start..paths.start, false),
+            (paths.clone(), true),
+            (paths.end..end, false),
+        ];
+        let mut splits = MAX_GROUND_DRAWS - runs.iter().filter(|(r, _)| !r.is_empty()).count();
+        let frustum = Frustum::new(matrix);
         let mut submitted = 0;
-        self.ground
-            .draw(&Frustum::new(matrix), start..end, &mut splits, |run| {
+        for (range, ordered) in runs {
+            self.ground.draw(&frustum, range, &mut splits, |run| {
                 submitted += run.len();
-                draw(run);
+                draw(run, ordered);
             });
+        }
         submitted
     }
 
@@ -540,6 +547,25 @@ mod tests {
     use glam::vec3;
 
     #[test]
+    fn only_paths_override_depth_comparisons_with_or_without_the_floor_quad() {
+        let scene = Scene {
+            ground_end: 63,
+            paths: 18..48,
+            ..Default::default()
+        };
+        for start in [0, FLOOR] {
+            let mut runs = Vec::new();
+            let count = scene
+                .draw_list
+                .draw_ground(&scene, Mat4::IDENTITY, start, |r, ordered| {
+                    runs.push((r, ordered))
+                });
+            assert_eq!(count, scene.ground_end - start);
+            assert_eq!(runs, [(start..18, false), (18..48, true), (48..63, false)]);
+        }
+    }
+
+    #[test]
     fn reduced_walk_skips_only_ground_triangles_outside_a_clip_plane() {
         let park =
             serde_json::from_str::<Design>(include_str!("../../data/scenarios/arrayanes.json"))
@@ -589,7 +615,11 @@ mod tests {
                 let mut runs = Vec::new();
                 let count = scene
                     .draw_list
-                    .draw_ground(&scene, vp, start, |r| runs.push(r));
+                    .draw_ground(&scene, vp, start, |r, ordered| {
+                        assert_eq!(ordered, scene.paths.contains(&r.start));
+                        assert_eq!(ordered, scene.paths.contains(&(r.end - 1)));
+                        runs.push(r);
+                    });
                 assert!(runs.len() <= MAX_GROUND_DRAWS);
                 assert_eq!(count, runs.iter().map(Range::len).sum::<usize>());
                 saved += scene.ground_end - start - count;
@@ -635,7 +665,10 @@ mod tests {
             let mut runs = Vec::new();
             let count = scene
                 .draw_list
-                .draw_ground(&scene, Mat4::IDENTITY, FLOOR, |r| runs.push(r));
+                .draw_ground(&scene, Mat4::IDENTITY, FLOOR, |r, ordered| {
+                    assert!(!ordered);
+                    runs.push(r);
+                });
             if walk && economy {
                 assert_eq!(runs.len(), MAX_GROUND_DRAWS);
                 assert_eq!(runs[0], FLOOR..FLOOR + GROUND_CHUNK);
