@@ -30,27 +30,66 @@ fn photo_samples_preserve_depth_and_average_to_the_original_view() {
 }
 
 #[test]
-fn ground_reprojection_tracks_window_origin_zoom_and_each_photo_sample() {
+fn clipped_floor_covers_exactly_the_walk_rays_that_hit_the_site() {
+    use crate::planting::Site;
+    use glam::{DVec2, Vec3Swizzles, dvec2};
     let rect = viewport();
-    for zoom in [1., Camera::MAX_WALK_ZOOM] {
-        let camera = Camera {
-            focus: vec3(487., 1.63, -446.),
-            zoom,
-            ..Camera::walker()
-        };
-        let forward = -vec3(camera.yaw.sin(), 0., camera.yaw.cos());
-        for (left, bottom) in [(0, 0), (43, 83)] {
-            for sample in STILL_GRID.into_iter().chain([[0., 0.]]) {
-                let vp = shifted_projection(camera.matrix(rect), 1085, 718, sample);
-                let plane = ground_from_pixel(vp, 1085, 718, left, bottom);
-                for d in [6., 23., 88.] {
-                    let p = camera.focus.with_y(0.) + forward * d + Vec3::X;
-                    let screen = vp.project_point3(p).truncate() + glam::Vec2::ONE;
-                    let pixel =
-                        screen * glam::vec2(542.5, 359.) + glam::vec2(left as f32, bottom as f32);
-                    let h = plane * pixel.extend(1.);
-                    let error = (h.truncate() / h.z).distance(glam::vec2(p.x, p.z));
-                    assert!(error < 0.00015 * d, "{error} m at {d} m, zoom {zoom}");
+    for site in [
+        Site::default(),
+        Site::LARGE,
+        Site {
+            width: 1000.,
+            depth: 1000.,
+        },
+    ] {
+        for zoom in [1., Camera::MAX_WALK_ZOOM] {
+            for (yaw, tilt, x, z) in [
+                (0., -1.1, 0., 0.), // Entirely sky.
+                (0.32, 0.13, 0., 0.),
+                (-0.62, 0.47, 0.7, 0.9),
+                (2.31, 1.36, 1., 1.), // Standing at the corner.
+            ] {
+                let camera = Camera {
+                    focus: vec3(x * site.x(), 1.63, z * site.z()),
+                    yaw,
+                    tilt,
+                    zoom,
+                    ..Camera::walker()
+                };
+                for sample in STILL_GRID.into_iter().chain([[0., 0.]]) {
+                    let vp = shifted_projection(camera.matrix(rect), 1085, 718, sample);
+                    let (floor, count) = floor::visible(vp, site, 0.25);
+                    let polygon: Vec<_> = floor[..count]
+                        .iter()
+                        .map(|&[x, y, z, c]| {
+                            assert_eq!((y, c), (0., 0.25));
+                            let point = vp.project_point3(vec3(x, y, z));
+                            assert!(point.abs().max_element() < 1.0002);
+                            point.truncate().as_dvec2()
+                        })
+                        .collect();
+                    let inv = vp.as_dmat4().inverse();
+                    let inside = |p: DVec2| {
+                        count >= 3
+                            && (0..count).all(|i| {
+                                let a = polygon[i];
+                                let b = polygon[(i + 1) % count];
+                                (b - a).perp_dot(p - a) >= -1e-8
+                            })
+                    };
+                    for ix in -9..=9 {
+                        for iy in -9..=9 {
+                            let p = dvec2(ix as f64 + 0.25, iy as f64 + 0.33) / 10.;
+                            let a = inv.project_point3(p.extend(-1.));
+                            let b = inv.project_point3(p.extend(1.));
+                            let t = a.y / (a.y - b.y);
+                            let q = a.lerp(b, t).xz().abs();
+                            let hit = (0. ..=1.).contains(&t)
+                                && q.x <= site.x() as f64
+                                && q.y <= site.z() as f64;
+                            assert_eq!(inside(p), hit, "{p}, zoom {zoom}, tilt {tilt}, {site:?}");
+                        }
+                    }
                 }
             }
         }

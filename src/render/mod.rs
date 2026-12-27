@@ -1,3 +1,4 @@
+mod floor;
 mod grass;
 mod post;
 mod shaders;
@@ -139,22 +140,6 @@ const STILL_GRID: [[f32; 2]; 4] = [
 
 fn shifted_projection(vp: Mat4, width: i32, height: i32, [x, y]: [f32; 2]) -> Mat4 {
     Mat4::from_translation(Vec3::new(2. * x / width as f32, 2. * y / height as f32, 0.)) * vp
-}
-
-/// Invert the projection restricted to y=0 once per view. This includes
-/// the photo sample offset and the window origin on the direct render path.
-#[cfg(any(test, target_os = "macos"))]
-fn ground_from_pixel(vp: Mat4, width: i32, height: i32, left: i32, bottom: i32) -> glam::Mat3 {
-    use glam::{DMat3, Mat3, Vec4Swizzles, dvec3};
-    let plane = Mat3::from_cols(vp.x_axis.xyw(), vp.z_axis.xyw(), vp.w_axis.xyw());
-    let sx = 2. / width as f64;
-    let sy = 2. / height as f64;
-    let pixel_to_ndc = DMat3::from_cols(
-        dvec3(sx, 0., 0.),
-        dvec3(0., sy, 0.),
-        dvec3(-1. - sx * left as f64, -1. - sy * bottom as f64, 1.),
-    );
-    (plane.as_dmat3().inverse() * pixel_to_ndc).as_mat3()
 }
 
 impl Renderer {
@@ -525,6 +510,21 @@ impl Device {
         }
     }
 
+    unsafe fn stream(&mut self, gl: &gl::Context, vertices: &[crate::mesh::Vertex]) {
+        // The clipped floor, placement preview and ghost share a streaming
+        // buffer. Each new use invalidates the remembered ghost.
+        self.ghost = Weak::new();
+        unsafe {
+            gl.bind_vertex_array(Some(self.preview_vao));
+            gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.preview_vbo));
+            gl.buffer_data_u8_slice(
+                gl::ARRAY_BUFFER,
+                bytemuck::cast_slice(vertices),
+                gl::STREAM_DRAW,
+            );
+        }
+    }
+
     unsafe fn paint(
         &mut self,
         gl: &gl::Context,
@@ -591,7 +591,8 @@ impl Device {
             gl.bind_texture(gl::TEXTURE_2D, Some(self.shadow_map));
             gl.active_texture(gl::TEXTURE2);
 
-            let loc = |s| gl.get_uniform_location(self.program, s);
+            let program = self.program;
+            let loc = |s| gl.get_uniform_location(program, s);
             let pass = loc("pass");
             let project = |m: Mat4| {
                 gl.uniform_matrix_4_f32_slice(loc("view_proj").as_ref(), false, &m.to_cols_array())
@@ -613,20 +614,6 @@ impl Device {
                 v.width_px as f32,
                 v.height_px as f32,
             );
-            #[cfg(target_os = "macos")]
-            if view.camera.walk {
-                let (left, bottom) = if frame.is_some() {
-                    (0, 0)
-                } else {
-                    (v.left_px, v.from_bottom_px)
-                };
-                let plane = ground_from_pixel(projection, v.width_px, v.height_px, left, bottom);
-                gl.uniform_matrix_3_f32_slice(
-                    loc("plane_from_pixel").as_ref(),
-                    false,
-                    &plane.to_cols_array(),
-                );
-            }
 
             let mirror = frame.filter(|_| view.water_visible).map(|f| f.mirror);
             if let Some(target) = mirror {
@@ -670,16 +657,31 @@ impl Device {
             // viewpoint across all the subpixel samples of one export.
             project(projection);
             gl.uniform_1_f32(loc("sample_phase").as_ref(), sample as f32 * 0.25);
-            let ground = scene.ground_end as i32;
             gl.clear(gl::DEPTH_BUFFER_BIT);
             gl.uniform_1_i32(pass.as_ref(), 2);
-            gl.draw_arrays(gl::TRIANGLES, 0, ground);
+            let ground = if cfg!(target_os = "macos") && view.camera.walk && scene.ground_end >= 6 {
+                // Only replace the first quad of terrain::build. Preserve
+                // vertex IDs on the paths so the boards keep their grain.
+                let color = scene.mesh.vertices[0][3];
+                let (floor, count) = floor::visible(projection, scene.site, color);
+                if count > 0 {
+                    self.stream(gl, &floor[..count]);
+                    gl.draw_arrays(gl::TRIANGLE_FAN, 0, count as i32);
+                    gl.bind_vertex_array(Some(self.vao));
+                    gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.vbo));
+                }
+                gl.draw_arrays(gl::TRIANGLES, 6, scene.ground_end as i32 - 6);
+                scene.ground_end - 6 + count
+            } else {
+                gl.draw_arrays(gl::TRIANGLES, 0, scene.ground_end as i32);
+                scene.ground_end
+            };
             gl.uniform_1_i32(pass.as_ref(), 3);
             if multisampled && view.camera.walk {
                 gl.enable(gl::SAMPLE_ALPHA_TO_COVERAGE);
                 gl.enable(gl::SAMPLE_ALPHA_TO_ONE);
             }
-            self.submitted = ground as usize + self.vegetation(gl, scene, vp, eye);
+            self.submitted = ground + self.vegetation(gl, scene, vp, eye);
             if multisampled && view.camera.walk {
                 gl.disable(gl::SAMPLE_ALPHA_TO_COVERAGE);
                 gl.disable(gl::SAMPLE_ALPHA_TO_ONE);
@@ -711,14 +713,7 @@ impl Device {
                 gl.depth_func(gl::LESS);
             }
             if !view.preview.vertices.is_empty() {
-                self.ghost = Weak::new();
-                gl.bind_vertex_array(Some(self.preview_vao));
-                gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.preview_vbo));
-                gl.buffer_data_u8_slice(
-                    gl::ARRAY_BUFFER,
-                    bytemuck::cast_slice(&view.preview.vertices),
-                    gl::STREAM_DRAW,
-                );
+                self.stream(gl, &view.preview.vertices);
                 gl.uniform_1_i32(pass.as_ref(), 5);
                 gl.draw_arrays(gl::TRIANGLES, 0, view.preview.vertices.len() as i32);
             }
@@ -744,15 +739,11 @@ impl Device {
                 // Draw after composition to preserve the park's depth for AO.
                 gl.use_program(Some(self.program));
                 gl.enable(gl::DEPTH_TEST);
-                gl.bind_vertex_array(Some(self.preview_vao));
                 if self.ghost.as_ptr() != Arc::as_ptr(ghost) {
-                    gl.bind_buffer(gl::ARRAY_BUFFER, Some(self.preview_vbo));
-                    gl.buffer_data_u8_slice(
-                        gl::ARRAY_BUFFER,
-                        bytemuck::cast_slice(ghost.as_slice()),
-                        gl::STREAM_DRAW,
-                    );
+                    self.stream(gl, ghost);
                     self.ghost = Arc::downgrade(ghost);
+                } else {
+                    gl.bind_vertex_array(Some(self.preview_vao));
                 }
                 // Isolate the nearest ghost surface. A single translucent layer
                 // stays legible even when the alternative is inside the crown.

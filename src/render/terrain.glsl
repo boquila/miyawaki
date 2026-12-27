@@ -4,8 +4,7 @@ uniform sampler2D mirror_tex;
 uniform vec2 resolution;
 in vec2 panel_uv;
 flat in float panel;
-in vec3 vertex_shadow;
-vec3 shadow_uv;
+in vec3 shadow_uv;
 
 vec3 reflectedSky(vec3 ray) {
     vec3 sky = skyLight(ray);
