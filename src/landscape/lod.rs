@@ -16,6 +16,8 @@ pub(super) const SMALL_MANUAL: usize = 384;
 // worker prepares the next part of the walk.
 const PAD: f32 = 3.;
 const ALWAYS: f32 = f32::INFINITY;
+const MIDDLE_SPAN: f32 = 128.;
+const FAR_MARGIN: f32 = 1.14;
 
 pub(super) fn overhead_padding(step: f32) -> f32 {
     // Half a diagonal for grid rounding, plus room for a moving camera.
@@ -59,6 +61,8 @@ pub(super) struct Transition {
 // In Walk there is no projected-size cutoff or dependence on lens zoom.
 #[derive(Clone, Copy)]
 struct Window {
+    center: Vec2,
+    sweep: Vec2,
     padding: f32,
     span: f32,
     minimum: f32,
@@ -69,27 +73,63 @@ impl Window {
     fn new(scope: Scope) -> Self {
         if scope.walk {
             Self {
+                center: Vec2::ZERO,
+                sweep: Vec2::ZERO,
                 padding: PAD,
                 span: 0.,
                 minimum: 0.,
                 close: true,
             }
-        } else {
+        } else if scope.sweep != Vec2::ZERO {
+            let (minimum, span) = Scope::scroll_range(scope.radius);
             Self {
+                center: Vec2::new(scope.center.x, scope.center.z),
+                sweep: scope.sweep,
+                // Half a diagonal for rounding and room for small pointer drift.
+                padding: Scope::SCROLL_GRID,
+                span,
+                minimum,
+                close: false,
+            }
+        } else {
+            let minimum = Scope::minimum_span(scope.radius);
+            Self {
+                center: Vec2::ZERO,
+                sweep: Vec2::ZERO,
                 padding: overhead_padding(Scope::step(scope.radius, scope.near)),
                 // Preload just across both edges of the quarter-octave.
                 // The live camera can still be zooming while we build.
                 span: scope.radius * Scope::ZOOM_MARGIN,
-                minimum: Scope::minimum_span(scope.radius),
+                // Before the first scroll event there is no direction to
+                // predict. Keep a little more of the coarse canopy resident,
+                // stopping at the first band that would need real branches.
+                minimum: if minimum > MIDDLE_SPAN {
+                    (minimum / FAR_MARGIN).max(MIDDLE_SPAN)
+                } else {
+                    minimum
+                },
                 close: scope.near,
             }
         }
     }
 
+    // For a fixed pointer the ground track is a segment. A level can only
+    // contribute on the part of it where the projected size is large enough.
+    // A broad disk around the whole path can load thousands of hidden shoots.
+    fn nearest(self, at: Vec2, distance: f32, cutoff: f32) -> f32 {
+        if self.sweep == Vec2::ZERO {
+            return distance;
+        }
+        let offset = at - self.center;
+        let t = offset.dot(self.sweep) / self.sweep.length_squared();
+        let start = ((self.span - cutoff) / (self.span - self.minimum)).clamp(0., 1.);
+        (offset - self.sweep * t.clamp(start, 1.)).length()
+    }
+
     fn choose(
         self,
         index: usize,
-        distance: f32,
+        (at, distance): (Vec2, f32),
         mut detail: Detail,
         changes: &[(f32, f32, Option<Detail>)],
         transitions: &mut Vec<Transition>,
@@ -99,15 +139,18 @@ impl Window {
         for &(end, span, next) in changes {
             let close = current == Detail::Close;
             if end <= 0.
-                || distance >= end + self.padding
                 || self.minimum >= span
                 || (close && !self.close)
+                || (end.is_finite() && self.nearest(at, distance, span) >= end + self.padding)
             {
                 current = next?;
                 debug_assert_eq!(first, transitions.len());
                 detail = current;
-            } else if distance + self.padding > end * 0.61
-                || self.span > span * 0.75
+            } else if self.span > span * 0.75
+                || distance + self.padding > end * 0.61
+                || (self.sweep != Vec2::ZERO
+                    && end.is_finite()
+                    && (at - self.center - self.sweep).length() + self.padding > end * 0.61)
                 || (self.span > 0. && close)
             {
                 transitions.push(Transition {
@@ -237,6 +280,20 @@ impl Patch {
             .collect()
     }
 
+    // Every stem has a stable projected-size cutoff. Use the same rule
+    // before sorting and when setting up the fade to an empty destination.
+    fn far_end(&self, rank: f32) -> f32 {
+        if rank <= self.distant {
+            ALWAYS
+        } else {
+            (self.extent / rank).sqrt() * FAR_MARGIN
+        }
+    }
+
+    pub fn visible(&self, seed: u32) -> bool {
+        self.window.minimum < self.far_end(seed.rotate_left(13) as f32 / u32::MAX as f32)
+    }
+
     pub fn plant(
         &self,
         plant: Plant,
@@ -245,6 +302,7 @@ impl Patch {
         distance: f32,
         transitions: &mut Vec<Transition>,
     ) -> Option<Detail> {
+        let distance = (Vec2::from(plant.at), distance);
         let far_rank = plant.seed.rotate_left(13) as f32 / u32::MAX as f32;
         let factor = stagger(plant.seed);
         let near = if plant.seed as f32 / u32::MAX as f32 <= self.detailed {
@@ -268,15 +326,11 @@ impl Patch {
 
         // Give each distant plant its own zoom cutoff instead of changing
         // the sample of an entire forest every time the view doubles.
-        let far_end = if far_rank <= self.distant {
-            ALWAYS
-        } else {
-            (self.extent / far_rank).sqrt() * 1.14
-        };
+        let far_end = self.far_end(far_rank);
         if self.window.minimum >= far_end {
             return None;
         }
-        let mid_end = 128_f32.min(far_end * 0.75);
+        let mid_end = MIDDLE_SPAN.min(far_end * 0.75);
         let full_end = 64_f32.min(mid_end * 0.75);
         let range = [6.5_f32, 4., 3.][layer(group)].min(near * 0.6);
         let count = self.density * PI * (range + PAD).powi(2);
@@ -376,7 +430,7 @@ pub(super) fn manual(
                 *n += 1;
                 if *n > limit {
                     radius = 0.;
-                } else if distance < reach + window.padding {
+                } else if window.nearest(root, distance, ALWAYS) < reach + window.padding {
                     neighbors.clear();
                     neighbors.extend(group.iter().map(|&(_, p)| p.distance_squared(root)));
                     let (_, edge, _) = neighbors.select_nth_unstable_by(limit, f32::total_cmp);
@@ -386,7 +440,7 @@ pub(super) fn manual(
             manual[index] = if keep {
                 window.choose(
                     index,
-                    distance,
+                    (root, distance),
                     Detail::Close,
                     &[(radius * scale, ALWAYS, Some(Detail::Full))],
                     transitions,
@@ -394,11 +448,11 @@ pub(super) fn manual(
             } else {
                 window.choose(
                     index,
-                    distance,
+                    (root, distance),
                     Detail::Full,
                     &[
                         (radius * scale, 64., Some(Detail::Middle)),
-                        (mid * scale, 128., Some(Detail::Far)),
+                        (mid * scale, MIDDLE_SPAN, Some(Detail::Far)),
                     ],
                     transitions,
                 )
@@ -414,6 +468,104 @@ pub(super) fn manual(
 mod tests {
     use super::*;
     use crate::{camera::Camera, landscape::Builder};
+
+    #[test]
+    fn a_scroll_away_from_the_centre_covers_the_ground_under_the_cursor() {
+        let mut park = Park::empty();
+        park.site.width = 500.;
+        park.site.depth = 400.;
+        let plan = Plan::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(2244., 1278.));
+        for (u, v, yaw, tilt) in [(0.84, 0.25, 0., 0.83), (0.19, 0.80, 0.54, 0.63)] {
+            let mut builder = Builder::default();
+            let first = Camera {
+                zoom: 0.15,
+                yaw,
+                tilt,
+                ..Camera::default()
+            };
+            let cursor = egui::pos2(u * rect.width(), v * rect.height());
+            let anchor = first.ground(rect, cursor);
+            let mut previous = Scope::default();
+            let mut reused = 0;
+            for step in (0..=90).chain((0..90).rev()) {
+                let mut cam = Camera {
+                    zoom: first.zoom * (3.2 / first.zoom).powf(step as f32 / 90.),
+                    ..first
+                };
+                cam.focus += (anchor - cam.ground(rect, cursor)).with_y(0.);
+                let eye = Eye::new(cam, rect);
+                let scope = builder.scope(cam, rect, &park, &plan, true);
+                let window = Window::new(scope);
+                assert!((window.minimum..=window.span).contains(&eye.span));
+                if scope.sweep != Vec2::ZERO {
+                    assert!(window.nearest(eye.at, 0., eye.span) <= window.padding);
+                    for corner in [
+                        rect.left_top(),
+                        rect.right_top(),
+                        rect.left_bottom(),
+                        rect.right_bottom(),
+                    ] {
+                        assert!(
+                            scope.footprint().distance(cam.ground(rect, corner)) < scope.radius
+                        );
+                    }
+                    reused += usize::from(scope == previous);
+                }
+                previous = scope;
+            }
+            assert!(reused > 45);
+        }
+    }
+
+    #[test]
+    fn a_distant_crown_is_ready_before_its_branches_need_to_be_drawn() {
+        let scope = Scope {
+            radius: 197.31,
+            ..Scope::default()
+        };
+        let window = Window::new(scope);
+        assert!(window.minimum < 140.);
+        assert!(window.minimum >= MIDDLE_SPAN);
+        let changes = [
+            (12., 64., Some(Detail::Middle)),
+            (36., MIDDLE_SPAN, Some(Detail::Far)),
+            (ALWAYS, 145., None),
+        ];
+        let mut transitions = vec![];
+        let level = window.choose(
+            0,
+            (Vec2::ZERO, 0.),
+            Detail::Full,
+            &changes,
+            &mut transitions,
+        );
+        assert_eq!(level, Some(Detail::Far));
+        assert_eq!(transitions.len(), 1);
+        assert_eq!(transitions[0].next, None);
+    }
+
+    #[test]
+    fn branches_only_load_along_the_visible_part_of_a_zoom_path() {
+        let window = Window {
+            center: Vec2::ZERO,
+            sweep: Vec2::new(40., 0.),
+            padding: 2.,
+            span: 124.,
+            minimum: 44.,
+            close: false,
+        };
+        // Full detail starts 75% along this path. A tree at the wide end
+        // is already 30 m away by then, despite starting under the camera.
+        assert_eq!(window.nearest(Vec2::ZERO, 0., 64.), 30.);
+        assert_eq!(window.nearest(Vec2::new(35., 3.), 35., 64.), 3.);
+        assert_eq!(window.nearest(Vec2::new(45., 0.), 45., 64.), 5.);
+        let changes = [(12., 64., Some(Detail::Middle))];
+        let detail =
+            |at: Vec2| window.choose(0, (at, at.length()), Detail::Full, &changes, &mut vec![]);
+        assert_eq!(detail(Vec2::ZERO), Some(Detail::Middle));
+        assert_eq!(detail(Vec2::new(35., 3.)), Some(Detail::Full));
+    }
 
     #[test]
     fn a_fast_pan_requests_the_next_cell_while_both_cover_the_eye() {

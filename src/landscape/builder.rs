@@ -79,9 +79,11 @@ fn advances(ready: Scope, displayed: Scope, target: Scope) -> bool {
     {
         return false;
     }
+    // At the start of a scroll the wide end can lie *behind* the current
+    // view. Compare the centres of the covered paths to measure progress.
     let remaining = |s: Scope| {
         (
-            s.center.distance_squared(target.center),
+            s.midpoint().distance_squared(target.midpoint()),
             (s.radius - target.radius).abs(),
         )
     };
@@ -100,8 +102,16 @@ pub struct Builder {
 
 fn present(current: &mut Arc<Scene>, scene: Scene, scratch: &mut Scratch) {
     let old = std::mem::replace(current, Arc::new(scene));
+    // A dense overview can have both models of several million vertices
+    // ready during a scroll. Recycle one buffer while the views stay large.
+    let limit_mib = if !current.scope.walk && !current.scope.laptop {
+        128
+    } else {
+        64
+    };
     if let Ok(old) = Arc::try_unwrap(old)
-        && old.mesh.vertices.capacity() * size_of::<crate::mesh::Vertex>() <= 64 * 1024 * 1024
+        && old.mesh.vertices.capacity() * size_of::<crate::mesh::Vertex>()
+            <= limit_mib * 1024 * 1024
         && old.mesh.vertices.capacity() <= current.mesh.vertices.len().saturating_mul(2)
     {
         scratch.vertices = old.mesh.vertices;
@@ -150,7 +160,28 @@ impl Builder {
         }
         let eye = Eye::new(camera, rect);
         let previous = self.previous_overview.replace(eye);
-        Scope::for_eye(camera, rect, park, plan, eye, previous)
+        let requested = Scope::for_eye(camera, rect, park, plan, eye, previous);
+        // Avoid spending the first few frames of a scroll rebuilding the
+        // band already on screen. Leave the worker free for the next band.
+        if requested.sweep != glam::Vec2::ZERO
+            && let Some(input) = &self.inputs
+        {
+            let current = input.scope;
+            let padding = super::lod::overhead_padding(Scope::step(current.radius, false));
+            if !current.walk
+                && !current.near
+                && current.radius == requested.radius
+                && current.sweep == glam::Vec2::ZERO
+                && current.center.distance_squared(camera.focus.with_y(0.)) <= padding * padding
+            {
+                return Scope {
+                    center: current.center,
+                    sweep: glam::Vec2::ZERO,
+                    ..requested
+                };
+            }
+        }
+        requested
     }
 
     // Keep the requested centre (including a pending worker) while the eye
@@ -289,6 +320,17 @@ mod tests {
             radius,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_path_can_advance_even_when_its_wide_end_starts_behind_the_camera() {
+        let displayed = overview(0., 197.);
+        let ready = Scope {
+            sweep: glam::vec2(32., 0.),
+            ..overview(-3., 166.)
+        };
+        assert!(advances(ready, displayed, overview(15., 140.)));
+        assert!(!advances(ready, displayed, overview(-15., 140.)));
     }
 
     #[test]

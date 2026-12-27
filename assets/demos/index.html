@@ -119,7 +119,7 @@ footer{padding:16px 0 27px;border-top:1px solid var(--line)}
       </div>
       <div id="step" class="row step" hidden>
         <button id="previous" aria-label="Previous frame">‹ Previous</button>
-        <button id="jump" title="Pause on the detail change in the current chapter"></button>
+        <button id="jump" title="Pause at the marked frame in this chapter"></button>
         <button id="following" aria-label="Next frame">Next ›</button>
         <span id="frame"></span>
       </div>
@@ -230,6 +230,7 @@ function show(key) {
   element("file").href=film.file;
   video.setAttribute("aria-label",film.label);
   element("step").hidden=!film.frames;
+  element("jump").title=film===films.stress?"Pause one frame before the earlier loader catches up":"Pause on the detail change in this chapter";
   element("format").textContent=film.format+" · Silent";
   element("heading").textContent=film.frames?"Matched camera paths":"Chapters";
   element("note").textContent=film.note;

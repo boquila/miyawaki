@@ -20,6 +20,9 @@ pub use builder::Builder;
 pub struct Scope {
     pub center: Vec3,
     pub radius: f32,
+    /// Camera travel from the wide end of an off-centre scroll to the
+    /// narrow end, in ground coordinates. Other views use one centre.
+    pub(crate) sweep: Vec2,
     pub walk: bool,
     pub near: bool,
     pub laptop: bool,
@@ -60,9 +63,36 @@ impl Scope {
     // cutoffs. Otherwise a wide view just beyond a cutoff can still
     // rebuild thousands of hidden branches on every growth tick.
     const ZOOM_MARGIN: f32 = 1.09;
+    // At a fixed pointer, zooming also pans. Cover the next small stretch
+    // of that path while a new band is being built. Both endpoints snap
+    // to the same grid so the path survives a reversal or a change of speed.
+    const SCROLL_MARGIN: f32 = 1.12;
+    const SCROLL_GRID: f32 = 2.;
 
     fn minimum_span(radius: f32) -> f32 {
         radius / Self::ZOOM_MARGIN * 2_f32.powf(-0.25)
+    }
+
+    fn scroll_range(radius: f32) -> (f32, f32) {
+        (
+            Self::minimum_span(radius) / Self::SCROLL_MARGIN,
+            radius * Self::ZOOM_MARGIN * Self::SCROLL_MARGIN,
+        )
+    }
+
+    fn midpoint(self) -> Vec3 {
+        self.center + vec3(self.sweep.x, 0., self.sweep.y) * 0.5
+    }
+
+    fn footprint(self) -> Vec3 {
+        if self.sweep == Vec2::ZERO {
+            return self.center;
+        }
+        // The extra endpoints prepare *detail*. Centre the outer disk on
+        // the widest actual view in the band, before extrapolating past it.
+        let (small, large) = Self::scroll_range(self.radius);
+        let t = (large - self.radius * Self::ZOOM_MARGIN) / (large - small);
+        self.center + vec3(self.sweep.x, 0., self.sweep.y) * t
     }
 
     fn step(radius: f32, near: bool) -> f32 {
@@ -120,14 +150,36 @@ impl Scope {
         let step = Self::step(radius, near);
         let snap = |p: Vec2| (p / step).round() * step;
         let padding = lod::overhead_padding(step);
-        let center = [3., 2., 1.]
-            .into_iter()
-            .map(|frames| snap(eye.at + (eye.at - last.at) * frames))
-            .find(|at| at.distance_squared(eye.at) <= padding * padding)
-            .unwrap_or_else(|| snap(eye.at));
+        let travel = eye.at - last.at;
+        let delta = eye.span - last.span;
+        // An orthographic zoom about the pointer moves the focus linearly
+        // with ground span. Ignore tiny deltas, nearly centred scrolls and
+        // simultaneous drags faster than a pointer at the corner could cause.
+        let anchored = !near
+            && eye.zoom != last.zoom
+            && delta.abs() > 0.001 * radius
+            && travel.length_squared() <= delta * delta
+            && travel.length_squared() > delta * delta * 0.01;
+        let (center, sweep) = if anchored {
+            let at = |span: f32| {
+                let p = eye.at + travel * ((span - eye.span) / delta);
+                (p / Self::SCROLL_GRID).round() * Self::SCROLL_GRID
+            };
+            let (small, large) = Self::scroll_range(radius);
+            let start = at(large);
+            (start, at(small) - start)
+        } else {
+            let center = [3., 2., 1.]
+                .into_iter()
+                .map(|frames| snap(eye.at + travel * frames))
+                .find(|at| at.distance_squared(eye.at) <= padding * padding)
+                .unwrap_or_else(|| snap(eye.at));
+            (center, Vec2::ZERO)
+        };
         Self {
             center: vec3(center.x, 0., center.y),
             radius,
+            sweep,
             walk: cam.walk,
             near,
             laptop: false,
@@ -175,18 +227,28 @@ pub(crate) struct Layout {
 
 impl Layout {
     pub(crate) fn new(plan: &Plan, cat: &Catalog, scope: Scope, park: &crate::park::Park) -> Self {
+        let patches = lod::Patch::new(park, plan, scope);
+        let mut sampled = false;
+        let outer = scope.footprint();
         let mut visible: Vec<_> = plan
             .plants
             .iter()
             .filter_map(|plant| {
-                let d =
-                    (plant.at[0] - scope.center.x).powi(2) + (plant.at[1] - scope.center.z).powi(2);
-                (scope.radius == 0. || d <= scope.radius.powi(2)).then_some((d, *plant))
+                let distance = |p: Vec3| (plant.at[0] - p.x).powi(2) + (plant.at[1] - p.z).powi(2);
+                if scope.radius != 0. && distance(outer) > scope.radius.powi(2) {
+                    return None;
+                }
+                // Cull by projected size before allocating and partitioning
+                // candidates. A single patch can contain 600,000 stems.
+                if !scope.walk && !patches[plant.patch].visible(plant.seed) {
+                    sampled = true;
+                    return None;
+                }
+                Some((distance(scope.center), *plant))
             })
             .collect();
         let mut transitions = Vec::new();
         let manual = lod::manual(park, cat, scope, &mut transitions);
-        let patches = lod::Patch::new(park, plan, scope);
         let medium: usize = if scope.laptop { 460 } else { 1200 };
         // Distance ordering only distributes the foreground jobs. Neither
         // the set of plants nor the blend weights depend on this rank.
@@ -199,7 +261,6 @@ impl Layout {
         }
         let mut plants = Vec::with_capacity(visible.len().min(42_000));
         let mut details = Vec::with_capacity(plants.capacity());
-        let mut sampled = false;
         for (d, plant) in visible {
             let Some(detail) = patches[plant.patch].plant(
                 plant,

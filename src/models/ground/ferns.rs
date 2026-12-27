@@ -203,12 +203,15 @@ pub(in crate::models) fn proxy(
     let count = if middle { 10 } else { 6 };
     let height = height * s.retention(m.season).max(0.07).sqrt();
     for i in 0..count {
+        // Keep six of the original ten directions and inclinations so the
+        // surviving fronds stay put across the transition.
+        let i = if middle { i } else { [0, 1, 2, 4, 7, 9][i] };
         let dir = radial(phase + i as f32 * GOLDEN_ANGLE);
         let axis = Axis {
             root: Vec3::ZERO,
             reach: dir * radius,
             height,
-            upright: (i * 7 % count) as f32 / (count - 1) as f32,
+            upright: (i * 7 % 10) as f32 / 9.,
         };
         let width = UP.cross(dir)
             * radius
@@ -217,8 +220,6 @@ pub(in crate::models) fn proxy(
             } else {
                 0.27
             };
-        let mid = base + axis.at(0.56);
-        let tip = base + axis.at(1.);
         if middle {
             let mut last = base;
             for j in 1..=6 {
@@ -234,6 +235,9 @@ pub(in crate::models) fn proxy(
                 last = p;
             }
         } else {
+            let mid = base + axis.at(0.61);
+            let tip = base + axis.at(1.);
+            let width = width * if m.woodland { 0.57 } else { 0.81 };
             m.tri(base, mid + width, mid - width, s.foliage);
             m.tri(mid + width, mid - width, tip, shade(s.foliage, 1.13));
         }

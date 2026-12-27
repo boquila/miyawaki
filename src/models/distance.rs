@@ -132,16 +132,26 @@ impl Proxy<'_> {
                 }
                 return;
             }
+            // A solid shell covers the gaps between branches. Open it gradually
+            // with the middle crown, more slowly on narrow conifers.
+            let filling = (self.year * s.scaffold_rate() / if cone { 9. } else { 6. }).min(1.);
+            if m.woodland && !tree {
+                self.trunk(m, base + y * 0.28, girth);
+            }
             m.material = Material::Crown;
             if m.woodland && !cone {
                 let mut leaves = Random::new(seed);
-                let height = if tree {
+                let height = if s.form == Form::Weeping {
+                    0.46
+                } else if tree {
                     (1. - shoulder).min(if umbrella { 0.24 } else { 0.37 })
                 } else {
                     // Keep the shrub skirt near its roots, even in a thin stand.
-                    0.50
+                    0.44
                 };
-                let extent = self.r * (0.50 + 0.50 * retain);
+                let extent = self.r
+                    * (0.50 + 0.50 * retain)
+                    * if umbrella { 1. } else { 0.79 + filling * 0.15 };
                 let tint = self.bloom.map_or_else(
                     || mix(self.leaf, self.accent, 0.2),
                     |c| mix(self.leaf, c, 0.11),
@@ -163,6 +173,8 @@ impl Proxy<'_> {
                     .enumerate()
                 {
                     let tip = base + y * top;
+                    let width = width
+                        * ((if s.form == Form::Column { 0.62 } else { 0.53 }) + filling * 0.22);
                     let ring = |i: usize| {
                         base + y * (level + 0.037 * (i % 3) as f32)
                             + radial(self.phase + tier as f32 * GOLDEN + (i % 6) as f32 * TAU / 6.)
@@ -184,8 +196,16 @@ impl Proxy<'_> {
                 } else {
                     fork
                 };
-            let center = base + y * shoulder;
-            let radius = self.r * (0.53 + retain * 0.47);
+            let center = base + y * (shoulder + 0.04).min(0.86);
+            let radius = self.r
+                * (0.53 + retain * 0.47)
+                * if cone {
+                    0.79 + filling * 0.045
+                } else if umbrella {
+                    1.
+                } else {
+                    0.95 + filling * 0.13
+                };
             let upper = self.bloom.map_or(self.accent, |c| mix(self.leaf, c, 0.29));
             let ring = rim.map(|d| center + d * radius);
             for j in 0..4 {
@@ -347,6 +367,14 @@ impl Proxy<'_> {
         } else {
             count.min(7)
         };
+        // Each far whorl stands in for several tiers. Scale its width by the
+        // square root of that ratio, continuously across tier birthdays.
+        let layers = ((self.year / interval + 0.62) / 7.).clamp(1., 16. / 7.);
+        let width = if self.mid {
+            0.105
+        } else {
+            0.34 * layers.sqrt()
+        };
         for i in 0..tiers {
             let tier = i * (count - 1) / (tiers - 1).max(1);
             let birth = (tier as f32 - 0.62) * interval;
@@ -369,7 +397,7 @@ impl Proxy<'_> {
                 let a = self.phase + tier as f32 * GOLDEN + j as f32 * TAU / spokes as f32;
                 let axis = radial(a) * self.r * vigor;
                 let tip = node + axis + lift;
-                let w = UP.cross(axis) * if self.mid { 0.105 } else { 0.26 };
+                let w = UP.cross(axis) * width;
                 if self.mid {
                     let knee = node + axis * 0.72 + lift * 0.24;
                     let ridge = knee + UP * w.length();
@@ -378,10 +406,13 @@ impl Proxy<'_> {
                         m.tri(ridge, edge, tip, self.accent);
                     }
                 } else {
+                    // Preserve the upturned profile even when seen edge-on.
+                    let rise =
+                        (w.length() * (0.25 + 0.23 * (layers - 1.))).min((self.y.y - level) * 0.24);
                     m.tri(
-                        node - w,
-                        node + w,
-                        tip,
+                        node,
+                        node + axis * 0.77 - w,
+                        tip + w + UP * rise,
                         if j == 0 { self.leaf } else { self.accent },
                     );
                 }
@@ -415,9 +446,9 @@ impl Proxy<'_> {
             let width = UP.cross(axis) * self.r * vigor * if divided { 0.24 } else { 0.13 };
             if !self.mid {
                 m.tri(
-                    stem - width,
-                    stem + width,
-                    tip,
+                    stem,
+                    mid - width * if m.woodland { 0.64 } else { 1.27 },
+                    tip + width * 0.48,
                     if divided { self.leaf } else { self.accent },
                 );
                 continue;
@@ -504,24 +535,34 @@ impl Proxy<'_> {
         }
         let rush = s.inflorescence == Inflorescence::Rush;
         let foliage = self.retention.max(0.06);
-        let (initial, blades) = if !self.mid {
-            (4, 6)
-        } else if grass {
+        let (initial, blades) = if grass {
             (12, 31)
-        } else {
+        } else if self.mid {
             (7, 15)
+        } else {
+            (6, 6)
         };
         let mature = s.crown_opening(self.year);
         // Flower data often uses the accent color. Keep it off juvenile leaves.
         let light = shade(self.leaf, 1.14);
-        let blade_width = if rosette || compact {
+        // Widen the six surviving blades as the middle tuft fills in. From
+        // ground level the curved blades already cover more of the view.
+        let blade_width = if !self.mid && grass {
+            let width = if rush { 0.12 } else { 0.21 };
+            width * (0.45 + 0.55 * mature) * if m.woodland { 0.58 } else { 1. }
+        } else if !self.mid {
+            (if m.woodland { 0.28 } else { 0.38 }) * (0.72 + 0.28 * mature)
+        } else if rosette || compact {
             0.15
         } else if grass {
             if rush { 0.019 } else { 0.041 }
         } else {
             0.12
         };
-        for j in 0..blades {
+        // Take alternate grass blades so surviving stems keep their heading and pitch.
+        let stride = if !self.mid && grass { 2 } else { 1 };
+        for i in 0..if self.mid { blades } else { 6 } {
+            let j = i * stride;
             let t = (j % initial) as f32 / (initial - 1) as f32;
             let growth = if j < initial {
                 1.
@@ -534,15 +575,7 @@ impl Proxy<'_> {
             let y = self.y * foliage * growth;
             let radius = self.r * foliage.sqrt() * growth;
             let u = radial(self.phase + j as f32 * GOLDEN);
-            let edge = u.cross(UP)
-                * radius
-                * if self.mid {
-                    blade_width
-                } else if grass {
-                    0.15
-                } else {
-                    0.31
-                };
+            let edge = u.cross(UP) * radius * blade_width;
             let rise = if compact {
                 0.13 + 0.85 * t
             } else if grass {
@@ -554,16 +587,16 @@ impl Proxy<'_> {
             };
             let reach = if rush { 0.74 - t * 0.47 } else { 1. - t * 0.79 };
             let tip = self.base + u * radius * reach + y * rise;
+            let mid = self.base.lerp(tip, 0.54) + y * if grass && !rush { 0.21 } else { 0.098 };
             if self.mid {
-                let mid = self.base.lerp(tip, 0.54) + y * if grass && !rush { 0.21 } else { 0.098 };
                 m.tri(self.base, mid + edge, mid - edge, self.leaf);
                 m.tri(mid + edge, mid - edge, tip, light);
             } else {
                 m.tri(
-                    self.base - edge,
-                    self.base + edge,
-                    tip,
-                    if j % 2 == 0 { self.leaf } else { light },
+                    self.base,
+                    mid - edge,
+                    tip + edge * 0.70,
+                    if i % 2 == 0 { self.leaf } else { light },
                 );
             }
         }
@@ -629,28 +662,32 @@ impl Proxy<'_> {
                 }
             }
         } else {
-            let n = if self.mid { 5 } else { 1 };
+            let (n, step) = if self.mid { (5, 0.058) } else { (2, 0.116) };
             let mut rng = Random::new(42);
             for j in 0..n {
                 let u = radial(self.phase + j as f32 * GOLDEN);
                 let edge = u.cross(UP) * self.r;
-                let at = self.base + u * self.r * 0.34 + full * (0.9 - 0.058 * j as f32);
-                let w = edge * if self.mid { 0.025 } else { 0.075 };
+                let at = self.base + u * self.r * 0.34 + full * (0.9 - step * j as f32);
+                let w = edge * if self.mid { 0.025 } else { 0.055 };
                 m.tri(self.base - w, self.base + w, at, stalk);
-                if self.mid && grass {
+                if grass {
                     let width = edge * if rush { 0.049 } else { 0.075 };
                     let top = at + full * if rush { 0.057 } else { 0.099 };
                     m.tri(at - width, at + width, top, color);
-                    let across = u * width.length();
-                    m.tri(at - across, at + across, top, shade(color, 1.18));
+                    if self.mid {
+                        let across = u * width.length();
+                        m.tri(at - across, at + across, top, shade(color, 1.18));
+                    }
                 } else if self.mid {
                     let r = self.r * 0.16 * s.flower_scale.clamp(0.6, 1.5);
                     crown::<3>(m, &mut rng, at, vec3(r, full.y * 0.092, r), color);
                 } else {
+                    let spread = s.flower_scale.clamp(0.6, 1.5);
+                    let side = edge * (0.40 * spread);
                     m.tri(
-                        at - edge * 0.32,
-                        at + edge * 0.32,
-                        at + full * 0.1 + axis * self.r * 0.2,
+                        at - side - full * 0.085,
+                        at + side - full * 0.085,
+                        at + full * 0.092 + u * self.r * 0.23 * spread,
                         color,
                     );
                 }
@@ -674,6 +711,40 @@ mod tests {
 
     fn draw(s: &Species, year: f32, season: Season, mid: bool) -> Vec<Vertex> {
         draw_at(s, year, season, mid, false)
+    }
+
+    #[test]
+    fn distant_whorls_keep_their_side_profile() {
+        use glam::vec2;
+        let catalog = Catalog::embedded();
+        let s = catalog.get("araucaria").unwrap();
+        for year in [10., 20.] {
+            let (h, d) = s.size(year);
+            let coverage = |mid| {
+                // Count each pixel only once, even where tiers overlap.
+                let mut pixels = [false; 48 * 48];
+                let vertices = draw_at(s, year, Season::Spring, mid, true);
+                for tri in vertices.as_chunks::<3>().0 {
+                    let [a, b, c] = tri.map(|v| vec2(v[0] / d + 0.5, v[1] / h) * 48.);
+                    let det = (b - a).perp_dot(c - a);
+                    if det.abs() < 1e-6 {
+                        continue;
+                    }
+                    for (i, covered) in pixels.iter_mut().enumerate() {
+                        let p = vec2((i % 48) as f32 + 0.5, (i / 48) as f32 + 0.5) - a;
+                        let u = p.perp_dot(c - a) / det;
+                        let v = (b - a).perp_dot(p) / det;
+                        *covered |= u >= 0. && v >= 0. && u + v <= 1.;
+                    }
+                }
+                pixels.into_iter().filter(|v| *v).count() as f32
+            };
+            let ratio = coverage(false) / coverage(true);
+            assert!(
+                (0.65..1.35).contains(&ratio),
+                "year {year}, far/middle area {ratio}"
+            );
+        }
     }
 
     #[test]
